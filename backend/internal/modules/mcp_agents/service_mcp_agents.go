@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
+	"referenzo/backend/assets"
 	"referenzo/backend/internal/modules/workspaces"
 	"referenzo/backend/internal/shared"
 )
@@ -18,6 +18,8 @@ type McpAgentServiceInterface interface {
 	Revoke(ctx context.Context, workspaceID, agentID, actorID uuid.UUID) error
 	UpdatePermissions(ctx context.Context, workspaceID, agentID, actorID uuid.UUID, scopes []string) (*AgentDTO, error)
 	AuthenticateSecret(ctx context.Context, rawSecret string) (*McpAgent, []string, error)
+	ListCatalog(ctx context.Context) ([]AgentCatalogDTO, error)
+	GetCatalogIcon(ctx context.Context, slug string) ([]byte, error)
 }
 
 type McpAgentService struct {
@@ -119,8 +121,20 @@ func (s *McpAgentService) Register(ctx context.Context, workspaceID, actorID uui
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
+	catalogSlug := strings.TrimSpace(req.CatalogSlug)
+	var catalogEntry *McpAgentCatalog
+	if catalogSlug != "" {
+		entry, err := s.Repository.FindCatalogBySlug(ctx, catalogSlug)
+		if err != nil {
+			return nil, shared.MapRepoError(err, ErrCatalogNotFound, "MCP agent catalog entry not found")
+		}
+		catalogEntry = entry
+	}
+
 	profile := &McpAgentProfile{
 		AgentID:     agentID,
+		CatalogSlug: catalogSlug,
+		AvatarURL:   strings.TrimSpace(req.AvatarURL),
 		SymbolKey:   symbol,
 		AccentColor: color,
 		Animated:    animated,
@@ -147,7 +161,7 @@ func (s *McpAgentService) Register(ctx context.Context, workspaceID, actorID uui
 		return nil, shared.NewInternalError(err)
 	}
 
-	dto := buildAgentDTO(agent, profile, cleanScopes, cred)
+	dto := buildAgentDTO(agent, profile, catalogEntry, cleanScopes, cred)
 	return &AgentWithSecretDTO{Agent: dto, Secret: secret}, nil
 }
 
@@ -182,18 +196,41 @@ func (s *McpAgentService) List(ctx context.Context, workspaceID, actorID uuid.UU
 		return nil, shared.NewInternalError(err)
 	}
 
+	slugs := make([]string, 0, len(profiles))
+	seenSlugs := make(map[string]struct{}, len(profiles))
+	for _, prof := range profiles {
+		if prof.CatalogSlug == "" {
+			continue
+		}
+		if _, ok := seenSlugs[prof.CatalogSlug]; ok {
+			continue
+		}
+		seenSlugs[prof.CatalogSlug] = struct{}{}
+		slugs = append(slugs, prof.CatalogSlug)
+	}
+	catalogMap, err := s.Repository.FindCatalogBySlugs(ctx, slugs)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+
 	out := make([]AgentDTO, 0, len(agents))
 	for i := range agents {
 		id := agents[i].ID.String()
 		var profPtr *McpAgentProfile
+		var catPtr *McpAgentCatalog
 		if prof, ok := profiles[id]; ok {
 			profPtr = &prof
+			if prof.CatalogSlug != "" {
+				if cat, ok := catalogMap[prof.CatalogSlug]; ok {
+					catPtr = &cat
+				}
+			}
 		}
 		var credPtr *McpCredential
 		if cr, ok := credsMap[id]; ok {
 			credPtr = &cr
 		}
-		out = append(out, buildAgentDTO(&agents[i], profPtr, permsMap[id], credPtr))
+		out = append(out, buildAgentDTO(&agents[i], profPtr, catPtr, permsMap[id], credPtr))
 	}
 	return out, nil
 }
@@ -324,10 +361,52 @@ func (s *McpAgentService) AuthenticateSecret(ctx context.Context, rawSecret stri
 	return agent, scopes, nil
 }
 
+func (s *McpAgentService) ListCatalog(ctx context.Context) ([]AgentCatalogDTO, error) {
+	items, err := s.Repository.ListCatalog(ctx)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	out := make([]AgentCatalogDTO, 0, len(items))
+	for _, item := range items {
+		out = append(out, AgentCatalogDTO{
+			Slug:          item.Slug,
+			CanonicalName: item.CanonicalName,
+			Vendor:        item.Vendor,
+			AgentType:     item.AgentType,
+			IconURL:       item.IconURL,
+			IconSource:    item.IconSource,
+			IconLicense:   item.IconLicense,
+			WebsiteURL:    item.WebsiteURL,
+		})
+	}
+	return out, nil
+}
+
+func (s *McpAgentService) GetCatalogIcon(ctx context.Context, slug string) ([]byte, error) {
+	entry, err := s.Repository.FindCatalogBySlug(ctx, strings.TrimSpace(slug))
+	if err != nil {
+		return nil, shared.MapRepoError(err, ErrCatalogNotFound, "MCP agent catalog icon not found")
+	}
+	data, err := assets.ReadAgentIcon(entry.IconFile)
+	if err != nil {
+		return nil, shared.NewNotFoundError("MCP agent catalog icon asset not found")
+	}
+	return data, nil
+}
+
 func (s *McpAgentService) hydrateAgentDTO(ctx context.Context, agent *McpAgent) (AgentDTO, error) {
 	profile, err := s.Repository.FindProfile(ctx, agent.ID)
 	if err != nil {
 		return AgentDTO{}, shared.NewInternalError(err)
+	}
+	var catalogEntry *McpAgentCatalog
+	if profile != nil && profile.CatalogSlug != "" {
+		entry, err := s.Repository.FindCatalogBySlug(ctx, profile.CatalogSlug)
+		if err == nil {
+			catalogEntry = entry
+		} else if err != ErrCatalogNotFound {
+			return AgentDTO{}, shared.NewInternalError(err)
+		}
 	}
 	perms, err := s.Repository.ListPermissions(ctx, agent.ID)
 	if err != nil {
@@ -342,10 +421,10 @@ func (s *McpAgentService) hydrateAgentDTO(ctx context.Context, agent *McpAgent) 
 	for _, p := range perms {
 		scopes = append(scopes, p.Scope)
 	}
-	return buildAgentDTO(agent, profile, scopes, cred), nil
+	return buildAgentDTO(agent, profile, catalogEntry, scopes, cred), nil
 }
 
-func buildAgentDTO(agent *McpAgent, profile *McpAgentProfile, scopes []string, cred *McpCredential) AgentDTO {
+func buildAgentDTO(agent *McpAgent, profile *McpAgentProfile, catalog *McpAgentCatalog, scopes []string, cred *McpCredential) AgentDTO {
 	dto := AgentDTO{
 		ID:              agent.ID.String(),
 		WorkspaceID:     agent.WorkspaceID.String(),
@@ -360,9 +439,17 @@ func buildAgentDTO(agent *McpAgent, profile *McpAgentProfile, scopes []string, c
 		CreatedAt:       agent.CreatedAt,
 	}
 	if profile != nil {
+		dto.CatalogSlug = profile.CatalogSlug
+		dto.AvatarURL = profile.AvatarURL
 		dto.SymbolKey = profile.SymbolKey
 		dto.AccentColor = profile.AccentColor
 		dto.Animated = profile.Animated
+	}
+	if catalog != nil {
+		dto.CanonicalName = catalog.CanonicalName
+		dto.Vendor = catalog.Vendor
+		dto.IconURL = catalog.IconURL
+		dto.IconSource = catalog.IconSource
 	}
 	if cred != nil && cred.RevokedAt == nil {
 		dto.KeyPrefix = cred.KeyPrefix

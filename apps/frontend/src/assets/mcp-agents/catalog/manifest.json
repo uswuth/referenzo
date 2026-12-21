@@ -1,0 +1,564 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-22",
+  "source": "https://dashboardicons.com/api/mcp",
+  "entries": [
+    {
+      "slug": "claude-code",
+      "canonicalName": "Claude Code",
+      "vendor": "Anthropic",
+      "file": "claude-code.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/claudecode-color.svg",
+      "license": "MIT",
+      "websiteUrl": "https://www.anthropic.com/claude-code",
+      "aliases": [
+        "claude-code",
+        "claude code",
+        "claudecode"
+      ]
+    },
+    {
+      "slug": "claude",
+      "canonicalName": "Claude",
+      "vendor": "Anthropic",
+      "file": "claude.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/claude-color.svg",
+      "license": "MIT",
+      "websiteUrl": "https://claude.ai",
+      "aliases": [
+        "claude",
+        "claude-ai",
+        "claude desktop"
+      ]
+    },
+    {
+      "slug": "anthropic",
+      "canonicalName": "Anthropic",
+      "vendor": "Anthropic",
+      "file": "anthropic.svg",
+      "source": "native",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/anthropic.svg",
+      "license": "Apache-2.0",
+      "websiteUrl": "https://www.anthropic.com",
+      "aliases": [
+        "anthropic"
+      ]
+    },
+    {
+      "slug": "codex",
+      "canonicalName": "Codex",
+      "vendor": "OpenAI",
+      "file": "codex.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/codex-color.svg",
+      "license": "MIT",
+      "websiteUrl": "https://openai.com/codex",
+      "aliases": [
+        "codex",
+        "openai-codex",
+        "openai codex"
+      ]
+    },
+    {
+      "slug": "openai",
+      "canonicalName": "OpenAI",
+      "vendor": "OpenAI",
+      "file": "openai.svg",
+      "source": "native",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/openai.svg",
+      "license": "Apache-2.0",
+      "websiteUrl": "https://openai.com",
+      "aliases": [
+        "openai",
+        "chatgpt"
+      ]
+    },
+    {
+      "slug": "cursor",
+      "canonicalName": "Cursor",
+      "vendor": "Anysphere",
+      "file": "cursor.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/cursor.svg",
+      "license": "MIT",
+      "websiteUrl": "https://cursor.com",
+      "aliases": [
+        "cursor",
+        "cursor-ide",
+        "cursor ai"
+      ]
+    },
+    {
+      "slug": "windsurf",
+      "canonicalName": "Windsurf",
+      "vendor": "Codeium",
+      "file": "windsurf.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/windsurf.svg",
+      "license": "MIT",
+      "websiteUrl": "https://windsurf.com",
+      "aliases": [
+        "windsurf",
+        "codeium",
+        "codeium-windsurf"
+      ]
+    },
+    {
+      "slug": "trae",
+      "canonicalName": "TRAE",
+      "vendor": "ByteDance",
+      "file": "trae.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/trae-color.svg",
+      "license": "MIT",
+      "websiteUrl": "https://trae.ai",
+      "aliases": [
+        "trae",
+        "trae-ide"
+      ]
+    },
+    {
+      "slug": "kiro",
+      "canonicalName": "Kiro",
+      "vendor": "AWS",
+      "file": "kiro.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/kiro-color.svg",
+      "license": "MIT",
+      "websiteUrl": "https://kiro.dev",
+      "aliases": [
+        "kiro",
+        "aws-kiro"
+      ]
+    },
+    {
+      "slug": "zed",
+      "canonicalName": "Zed",
+      "vendor": "Zed Industries",
+      "file": "zed.svg",
+      "source": "selfhst",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/selfhst/icons/svg/zed.svg",
+      "license": "CC BY 4.0",
+      "websiteUrl": "https://zed.dev",
+      "aliases": [
+        "zed",
+        "zed-editor"
+      ]
+    },
+    {
+      "slug": "antigravity",
+      "canonicalName": "Antigravity",
+      "vendor": "Google",
+      "file": "antigravity.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/antigravity-color.svg",
+      "license": "MIT",
+      "websiteUrl": "https://antigravity.google",
+      "aliases": [
+        "antigravity",
+        "google-antigravity"
+      ]
+    },
+    {
+      "slug": "vscode",
+      "canonicalName": "VS Code",
+      "vendor": "Microsoft",
+      "file": "vscode.svg",
+      "source": "native",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/vscode.svg",
+      "license": "Apache-2.0",
+      "websiteUrl": "https://code.visualstudio.com",
+      "aliases": [
+        "vscode",
+        "vs-code",
+        "visual-studio-code",
+        "visual studio code"
+      ]
+    },
+    {
+      "slug": "jetbrains",
+      "canonicalName": "JetBrains",
+      "vendor": "JetBrains",
+      "file": "jetbrains.svg",
+      "source": "selfhst",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/selfhst/icons/svg/jetbrains.svg",
+      "license": "CC BY 4.0",
+      "websiteUrl": "https://www.jetbrains.com",
+      "aliases": [
+        "jetbrains"
+      ]
+    },
+    {
+      "slug": "webstorm",
+      "canonicalName": "WebStorm",
+      "vendor": "JetBrains",
+      "file": "webstorm.svg",
+      "source": "simpleicons",
+      "sourceRef": "https://cdn.simpleicons.org/webstorm/000000",
+      "license": "CC0-1.0",
+      "websiteUrl": "https://www.jetbrains.com/webstorm",
+      "aliases": [
+        "webstorm"
+      ]
+    },
+    {
+      "slug": "pycharm",
+      "canonicalName": "PyCharm",
+      "vendor": "JetBrains",
+      "file": "pycharm.svg",
+      "source": "simpleicons",
+      "sourceRef": "https://cdn.simpleicons.org/pycharm/000000",
+      "license": "CC0-1.0",
+      "websiteUrl": "https://www.jetbrains.com/pycharm",
+      "aliases": [
+        "pycharm"
+      ]
+    },
+    {
+      "slug": "intellij-idea",
+      "canonicalName": "IntelliJ IDEA",
+      "vendor": "JetBrains",
+      "file": "intellij-idea.svg",
+      "source": "simpleicons",
+      "sourceRef": "https://cdn.simpleicons.org/intellijidea/000000",
+      "license": "CC0-1.0",
+      "websiteUrl": "https://www.jetbrains.com/idea",
+      "aliases": [
+        "intellij-idea",
+        "intellij idea",
+        "intellijidea",
+        "idea"
+      ]
+    },
+    {
+      "slug": "neovim",
+      "canonicalName": "Neovim",
+      "vendor": "Neovim",
+      "file": "neovim.svg",
+      "source": "native",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/neovim.svg",
+      "license": "Apache-2.0",
+      "websiteUrl": "https://neovim.io",
+      "aliases": [
+        "neovim",
+        "nvim"
+      ]
+    },
+    {
+      "slug": "cline",
+      "canonicalName": "Cline",
+      "vendor": "Cline",
+      "file": "cline.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/cline.svg",
+      "license": "MIT",
+      "websiteUrl": "https://cline.bot",
+      "aliases": [
+        "cline",
+        "claude-dev"
+      ]
+    },
+    {
+      "slug": "roo-code",
+      "canonicalName": "Roo Code",
+      "vendor": "Roo Code",
+      "file": "roo-code.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/roocode.svg",
+      "license": "MIT",
+      "websiteUrl": "https://roocode.com",
+      "aliases": [
+        "roo-code",
+        "roo code",
+        "roocode"
+      ]
+    },
+    {
+      "slug": "kilo-code",
+      "canonicalName": "Kilo Code",
+      "vendor": "Kilo Code",
+      "file": "kilo-code.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/kilocode.svg",
+      "license": "MIT",
+      "websiteUrl": "https://kilocode.ai",
+      "aliases": [
+        "kilo-code",
+        "kilo code",
+        "kilocode"
+      ]
+    },
+    {
+      "slug": "github-copilot",
+      "canonicalName": "GitHub Copilot",
+      "vendor": "GitHub",
+      "file": "github-copilot.svg",
+      "source": "native",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/github-copilot.svg",
+      "license": "Apache-2.0",
+      "websiteUrl": "https://github.com/features/copilot",
+      "aliases": [
+        "github-copilot",
+        "github copilot",
+        "copilot"
+      ]
+    },
+    {
+      "slug": "sourcegraph",
+      "canonicalName": "Sourcegraph",
+      "vendor": "Sourcegraph",
+      "file": "sourcegraph.svg",
+      "source": "native",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/sourcegraph.svg",
+      "license": "Apache-2.0",
+      "websiteUrl": "https://sourcegraph.com",
+      "aliases": [
+        "sourcegraph",
+        "cody"
+      ]
+    },
+    {
+      "slug": "opencode",
+      "canonicalName": "OpenCode",
+      "vendor": "OpenCode",
+      "file": "opencode.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/opencode.svg",
+      "license": "MIT",
+      "websiteUrl": "https://opencode.ai",
+      "aliases": [
+        "opencode",
+        "open-code"
+      ]
+    },
+    {
+      "slug": "goose",
+      "canonicalName": "Goose",
+      "vendor": "Block",
+      "file": "goose.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/goose.svg",
+      "license": "MIT",
+      "websiteUrl": "https://block.github.io/goose",
+      "aliases": [
+        "goose",
+        "codename-goose"
+      ]
+    },
+    {
+      "slug": "amp",
+      "canonicalName": "Amp",
+      "vendor": "Sourcegraph",
+      "file": "amp.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/amp-color.svg",
+      "license": "MIT",
+      "websiteUrl": "https://ampcode.com",
+      "aliases": [
+        "amp",
+        "ampcode"
+      ]
+    },
+    {
+      "slug": "devin",
+      "canonicalName": "Devin",
+      "vendor": "Cognition",
+      "file": "devin.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/devin-color.svg",
+      "license": "MIT",
+      "websiteUrl": "https://devin.ai",
+      "aliases": [
+        "devin",
+        "cognition-devin"
+      ]
+    },
+    {
+      "slug": "openhands",
+      "canonicalName": "OpenHands",
+      "vendor": "All Hands AI",
+      "file": "openhands.svg",
+      "source": "selfhst",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/selfhst/icons/svg/openhands.svg",
+      "license": "CC BY 4.0",
+      "websiteUrl": "https://openhands.dev",
+      "aliases": [
+        "openhands",
+        "open-hands",
+        "opendevin"
+      ]
+    },
+    {
+      "slug": "qodo",
+      "canonicalName": "Qodo",
+      "vendor": "Qodo",
+      "file": "qodo.svg",
+      "source": "simpleicons",
+      "sourceRef": "https://cdn.simpleicons.org/qodo/7968FA",
+      "license": "CC0-1.0",
+      "websiteUrl": "https://www.qodo.ai",
+      "aliases": [
+        "qodo",
+        "codiumai"
+      ]
+    },
+    {
+      "slug": "junie",
+      "canonicalName": "Junie",
+      "vendor": "JetBrains",
+      "file": "junie.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/junie-color.svg",
+      "license": "MIT",
+      "websiteUrl": "https://www.jetbrains.com/junie",
+      "aliases": [
+        "junie",
+        "jetbrains-junie"
+      ]
+    },
+    {
+      "slug": "coderabbit",
+      "canonicalName": "CodeRabbit",
+      "vendor": "CodeRabbit",
+      "file": "coderabbit.svg",
+      "source": "simpleicons",
+      "sourceRef": "https://cdn.simpleicons.org/coderabbit/FF570A",
+      "license": "CC0-1.0",
+      "websiteUrl": "https://www.coderabbit.ai",
+      "aliases": [
+        "coderabbit",
+        "code-rabbit"
+      ]
+    },
+    {
+      "slug": "replit",
+      "canonicalName": "Replit",
+      "vendor": "Replit",
+      "file": "replit.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/replit-color.svg",
+      "license": "MIT",
+      "websiteUrl": "https://replit.com",
+      "aliases": [
+        "replit",
+        "replit-agent"
+      ]
+    },
+    {
+      "slug": "lovable",
+      "canonicalName": "Lovable",
+      "vendor": "Lovable",
+      "file": "lovable.svg",
+      "source": "native",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/lovable.svg",
+      "license": "Apache-2.0",
+      "websiteUrl": "https://lovable.dev",
+      "aliases": [
+        "lovable",
+        "gpt-engineer"
+      ]
+    },
+    {
+      "slug": "v0",
+      "canonicalName": "v0",
+      "vendor": "Vercel",
+      "file": "v0.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/v0.svg",
+      "license": "MIT",
+      "websiteUrl": "https://v0.dev",
+      "aliases": [
+        "v0",
+        "vercel-v0"
+      ]
+    },
+    {
+      "slug": "manus",
+      "canonicalName": "Manus",
+      "vendor": "Manus",
+      "file": "manus.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/manus.svg",
+      "license": "MIT",
+      "websiteUrl": "https://manus.im",
+      "aliases": [
+        "manus",
+        "manus-ai"
+      ]
+    },
+    {
+      "slug": "google-gemini",
+      "canonicalName": "Google Gemini",
+      "vendor": "Google",
+      "file": "google-gemini.svg",
+      "source": "native",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/google-gemini.svg",
+      "license": "Apache-2.0",
+      "websiteUrl": "https://gemini.google.com",
+      "aliases": [
+        "google-gemini",
+        "gemini"
+      ]
+    },
+    {
+      "slug": "gemini-cli",
+      "canonicalName": "Gemini CLI",
+      "vendor": "Google",
+      "file": "gemini-cli.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/geminicli-color.svg",
+      "license": "MIT",
+      "websiteUrl": "https://github.com/google-gemini/gemini-cli",
+      "aliases": [
+        "gemini-cli",
+        "gemini cli",
+        "geminicli"
+      ]
+    },
+    {
+      "slug": "openclaw",
+      "canonicalName": "OpenClaw",
+      "vendor": "OpenClaw",
+      "file": "openclaw.svg",
+      "source": "native",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/openclaw.svg",
+      "license": "Apache-2.0",
+      "websiteUrl": "https://openclaw.ai",
+      "aliases": [
+        "openclaw",
+        "open-claw"
+      ]
+    },
+    {
+      "slug": "hermes",
+      "canonicalName": "Hermes",
+      "vendor": "Nous Research",
+      "file": "hermes.svg",
+      "source": "native",
+      "sourceRef": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/hermes.svg",
+      "license": "Apache-2.0",
+      "websiteUrl": "https://nousresearch.com",
+      "aliases": [
+        "hermes",
+        "hermes-agent"
+      ]
+    },
+    {
+      "slug": "pi",
+      "canonicalName": "Pi",
+      "vendor": "Inflection AI",
+      "file": "pi.svg",
+      "source": "lobehub",
+      "sourceRef": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/pi.svg",
+      "license": "MIT",
+      "websiteUrl": "https://pi.ai",
+      "aliases": [
+        "pi",
+        "pi-ai",
+        "inflection-pi"
+      ]
+    }
+  ]
+}

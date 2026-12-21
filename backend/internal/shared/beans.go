@@ -34,7 +34,8 @@ const (
 	BeanWorkspaceService    = "workspaces.service"
 	BeanWorkspaceController = "workspaces.controller"
 
-	BeanMcpAgentRepository = "mcp_agents.repository"
-	BeanMcpAgentService    = "mcp_agents.service"
-	BeanMcpAgentController = "mcp_agents.controller"
+	BeanMcpAgentRepository    = "mcp_agents.repository"
+	BeanMcpAgentService       = "mcp_agents.service"
+	BeanMcpAgentController    = "mcp_agents.controller"
+	BeanMcpAgentCatalogSeeder = "mcp_agents.catalog_seeder"
 )

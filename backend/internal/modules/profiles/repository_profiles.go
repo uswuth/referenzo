@@ -70,11 +70,12 @@ func (r *ProfileRepository) UpdateProfile(ctx context.Context, profile *UserProf
 
 func (r *ProfileRepository) FindAddressByUserID(ctx context.Context, userID uuid.UUID) (*UserAddress, error) {
 	var addr UserAddress
-	if err := r.DB.WithContext(ctx).First(&addr, "user_id = ?", userID.String()).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
-		return nil, err
+	res := r.DB.WithContext(ctx).Where("user_id = ?", userID.String()).Limit(1).Find(&addr)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil, nil
 	}
 	return &addr, nil
 }

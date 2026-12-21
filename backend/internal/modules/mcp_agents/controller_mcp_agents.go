@@ -110,3 +110,22 @@ func (ctrl *McpAgentController) UpdatePermissions(c fiber.Ctx) error {
 	}
 	return shared.OK(c, updated)
 }
+
+func (ctrl *McpAgentController) ListCatalog(c fiber.Ctx) error {
+	items, err := ctrl.Service.ListCatalog(c.Context())
+	if err != nil {
+		return err
+	}
+	return shared.OK(c, items)
+}
+
+func (ctrl *McpAgentController) GetCatalogIcon(c fiber.Ctx) error {
+	data, err := ctrl.Service.GetCatalogIcon(c.Context(), c.Params("slug"))
+	if err != nil {
+		return err
+	}
+	c.Set(fiber.HeaderContentType, "image/svg+xml; charset=utf-8")
+	c.Set(fiber.HeaderCacheControl, "public, max-age=86400")
+	c.Set("X-Content-Type-Options", "nosniff")
+	return c.Send(data)
+}

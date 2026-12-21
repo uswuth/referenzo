@@ -2,8 +2,11 @@ package app_test
 
 import (
 	"context"
+	"io"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"referenzo/backend/internal/app"
@@ -89,13 +92,35 @@ func TestRunSeedsIsIdempotentAndSeedsOnlyMissingCountries(t *testing.T) {
 
 	ctx := context.Background()
 
-	// First run should seed from dataset.
+	// First run should seed both geography and mcp_agent_catalog.
 	first, err := application.RunSeeds(ctx)
 	if err != nil {
 		t.Fatalf("first RunSeeds failed: %v", err)
 	}
-	if len(first) != 1 || first[0].Module != "geography" || first[0].Skipped {
-		t.Fatalf("expected geography to be seeded on first run, got %+v", first)
+	if len(first) != 2 || first[0].Module != "geography" || first[0].Skipped || first[1].Module != "mcp_agent_catalog" || first[1].Skipped {
+		t.Fatalf("expected geography and mcp_agent_catalog to be seeded on first run, got %+v", first)
+	}
+
+	// Verify server-hosted catalog list & SVG icon endpoints work.
+	catResp, err := application.Fiber.Test(httptest.NewRequest("GET", "/api/v1/agent-catalog", nil))
+	if err != nil || catResp.StatusCode != 200 {
+		t.Fatalf("expected 200 on /api/v1/agent-catalog, got resp=%v err=%v", catResp, err)
+	}
+	catBody, _ := io.ReadAll(catResp.Body)
+	if !strings.Contains(string(catBody), "/api/v1/agent-catalog/claude-code/icon") {
+		t.Fatalf("expected claude-code icon URL in catalog response, got %s", string(catBody))
+	}
+
+	iconResp, err := application.Fiber.Test(httptest.NewRequest("GET", "/api/v1/agent-catalog/claude-code/icon", nil))
+	if err != nil || iconResp.StatusCode != 200 {
+		t.Fatalf("expected 200 on /api/v1/agent-catalog/claude-code/icon, got resp=%v err=%v", iconResp, err)
+	}
+	if ct := iconResp.Header.Get("Content-Type"); !strings.Contains(ct, "image/svg+xml") {
+		t.Fatalf("expected image/svg+xml content-type, got %q", ct)
+	}
+	iconBody, _ := io.ReadAll(iconResp.Body)
+	if !strings.Contains(string(iconBody), "<svg") {
+		t.Fatalf("expected SVG markup from icon endpoint")
 	}
 
 	// Verify dr5hn state "iso2" code was mapped to State.StateCode.
@@ -112,13 +137,13 @@ func TestRunSeedsIsIdempotentAndSeedsOnlyMissingCountries(t *testing.T) {
 		t.Fatalf("expected state code BDS, got states=%+v err=%v", states, err)
 	}
 
-	// Second run should skip because all dataset countries already exist.
+	// Second run should skip because all records already exist.
 	second, err := application.RunSeeds(ctx)
 	if err != nil {
 		t.Fatalf("second RunSeeds failed: %v", err)
 	}
-	if len(second) != 1 || second[0].Module != "geography" || !second[0].Skipped {
-		t.Fatalf("expected geography to be skipped on second run, got %+v", second)
+	if len(second) != 2 || second[0].Module != "geography" || !second[0].Skipped || second[1].Module != "mcp_agent_catalog" || !second[1].Skipped {
+		t.Fatalf("expected geography and mcp_agent_catalog to be skipped on second run, got %+v", second)
 	}
 
 	// Passing a mix of an existing country (IN) and a new country (NZ) should insert only NZ.

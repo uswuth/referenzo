@@ -51,7 +51,7 @@ function normalizeDensity(value: unknown): DensityMode {
     return value;
   }
   // Migrate values persisted before density keys were aligned with the shadcn presets.
-  if (value === "comfortable") {
+  if (value === "comfortable" || value === "luma") {
     return "mira";
   }
   if (value === "compact") {

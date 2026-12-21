@@ -28,6 +28,57 @@ body {
   background-color: var(--rfz-selection);
 }
 
+/* Global Custom Scrollbar */
+html {
+  scrollbar-gutter: auto;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rfz-scrollbar-thumb) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  *::-webkit-scrollbar {
+    width: var(--rfz-scrollbar-size);
+    height: var(--rfz-scrollbar-size);
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--rfz-scrollbar-thumb);
+    border: var(--rfz-scrollbar-inset) solid transparent;
+    border-radius: var(--rfz-scrollbar-radius);
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--rfz-scrollbar-thumb-hover);
+    border: var(--rfz-scrollbar-inset) solid transparent;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:active {
+    background: var(--rfz-scrollbar-thumb-active);
+    border: var(--rfz-scrollbar-inset) solid transparent;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-button,
+  *::-webkit-scrollbar-corner,
+  *::-webkit-scrollbar-resizer {
+    display: none;
+  }
+}
+
 /* Adaptive Panel Surface (respects Mira / Lyra density) */
 .rfz-panel {
   background-color: var(--rfz-surface-primary);
@@ -58,6 +109,75 @@ body {
   background-color: var(--rfz-slider-track);
 }
 
+/* Anchor the fill directly to Radix's thumb wrapper without creating a
+ * stacking context so: fill (z-0) < step ticks (z-1) < thumb (z-2). */
+[data-slot="slider"] > span:has(> [data-slot="slider-thumb"])::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: calc(var(--rfz-slider-inset) * -1);
+  width: 9999px;
+  height: var(--rfz-slider-track-h, var(--rfz-slider-height));
+  transform: translateY(-50%);
+  border-radius: 0 var(--rfz-slider-radius) var(--rfz-slider-radius) 0;
+  background: var(--rfz-slider-active-fill, var(--rfz-slider-fill));
+  transition: border-radius var(--rfz-duration-layout) var(--rfz-ease-standard);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.rfz-slider-thumb {
+  background: var(--rfz-slider-thumb);
+  box-shadow: var(--rfz-slider-thumb-shadow);
+}
+
+/* Pure CSS magnetic detent smoothing for stepped sliders */
+[data-slot="slider"][data-stepped="true"] > span:has(> [data-slot="slider-thumb"]) {
+  transition: left var(--rfz-slider-snap-duration) var(--rfz-slider-magnet-ease);
+  will-change: left;
+}
+
+[data-slot="slider"][data-stepped="true"]:has([data-slot="slider-thumb"]:active)
+  > span:has(> [data-slot="slider-thumb"]) {
+  transition-duration: 150ms;
+}
+
+/* Step markers inside stepped slider track (vertical line; rounded in Mira, sharp in Lyra) */
+[data-slot="slider-ticks"] .rfz-slider-tick {
+  width: 2px;
+  height: 36%;
+  border-radius: var(--rfz-radius-pill);
+  background-color: var(--rfz-slider-tick-bg);
+  mix-blend-mode: var(--rfz-slider-tick-blend);
+  opacity: 0.85;
+  transform: translate(-50%, -50%);
+}
+
+[data-slot="slider"][data-disabled] .rfz-slider-tick {
+  opacity: 0.35;
+}
+
+/* Reduced motion: remove magnetic step snapping, keep default slider transitions */
+[data-reduced-motion="true"] [data-slot="slider"][data-stepped="true"] [data-slot="slider-range"],
+[data-reduced-motion="true"]
+  [data-slot="slider"][data-stepped="true"]
+  > span:has(> [data-slot="slider-thumb"]) {
+  transition: none;
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduced-motion="false"])
+    [data-slot="slider"][data-stepped="true"]
+    [data-slot="slider-range"],
+  :root:not([data-reduced-motion="false"])
+    [data-slot="slider"][data-stepped="true"]
+    > span:has(> [data-slot="slider-thumb"]) {
+    transition: none;
+    will-change: auto;
+  }
+}
+
 @supports (backdrop-filter: blur(1px)) {
   [data-transparency="true"] .rfz-mica-workspace {
     background-color: var(--rfz-mica-workspace);
@@ -81,5 +201,67 @@ body {
     background-color: var(--rfz-slider-track-translucent);
     backdrop-filter: blur(var(--rfz-blur-md));
     -webkit-backdrop-filter: blur(var(--rfz-blur-md));
+  }
+}
+
+/* Mini Agent Avatar fallback animations (from mini-agent-avatar.zip) */
+@keyframes aa-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
+}
+@keyframes aa-antenna {
+  0%, 100% { transform: translateY(0); opacity: 1; }
+  50% { transform: translateY(-3px); opacity: 0.7; }
+}
+@keyframes aa-mouth {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(0.75); }
+}
+@keyframes aa-ring-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes aa-orbit {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(4px); }
+}
+@keyframes aa-trace {
+  to { stroke-dashoffset: -40; }
+}
+
+.aa-animated .aa-eyes {
+  animation: aa-blink 4.2s ease-in-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.aa-animated .aa-antenna {
+  animation: aa-antenna 2.4s ease-in-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.aa-animated .aa-mouth {
+  animation: aa-mouth 3s ease-in-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.aa-animated .aa-orbit {
+  animation: aa-orbit 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+}
+.aa-animated .aa-orbit-spin {
+  animation: aa-ring-spin 6s linear infinite;
+  transform-origin: 60px 62px;
+}
+.aa-animated .aa-trace {
+  stroke-dasharray: 8 8;
+  animation: aa-trace 1.6s linear infinite;
+}
+
+[data-reduced-motion="true"] .aa-animated * {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduced-motion="false"]) .aa-animated * {
+    animation: none !important;
   }
 }
