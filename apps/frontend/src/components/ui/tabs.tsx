@@ -1,0 +1,47 @@
+import { Tabs as TabsPrimitive } from "radix-ui";
+import type { ComponentProps } from "react";
+import { cn } from "@/lib/utils";
+
+export const Tabs = TabsPrimitive.Root;
+
+export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) {
+  return (
+    <TabsPrimitive.List
+      className={cn(
+        "inline-flex h-[var(--rfz-control-height)] items-center justify-center rounded-[var(--rfz-radius-md)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-secondary)] p-0.5 text-[var(--rfz-fg-muted)]",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function TabsTrigger({
+  className,
+  ...props
+}: ComponentProps<typeof TabsPrimitive.Trigger>) {
+  return (
+    <TabsPrimitive.Trigger
+      className={cn(
+        "inline-flex items-center justify-center whitespace-nowrap rounded-[var(--rfz-radius-sm)] px-3 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rfz-ring)] disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--rfz-surface-elevated)] data-[state=active]:text-[var(--rfz-fg)] data-[state=active]:shadow-[var(--rfz-shadow-sm)]",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function TabsContent({
+  className,
+  ...props
+}: ComponentProps<typeof TabsPrimitive.Content>) {
+  return (
+    <TabsPrimitive.Content
+      className={cn(
+        "mt-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rfz-ring)]",
+        className,
+      )}
+      {...props}
+    />
+  );
+}

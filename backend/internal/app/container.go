@@ -1,0 +1,235 @@
+package app
+
+import (
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/goioc/di"
+	"gorm.io/gorm"
+
+	"referenzo/backend/internal/middleware"
+	"referenzo/backend/internal/modules/auth"
+	"referenzo/backend/internal/modules/geography"
+	"referenzo/backend/internal/modules/health"
+	"referenzo/backend/internal/modules/identity"
+	mcpagents "referenzo/backend/internal/modules/mcp_agents"
+	"referenzo/backend/internal/modules/profiles"
+	"referenzo/backend/internal/modules/sessions"
+	"referenzo/backend/internal/modules/workspaces"
+	"referenzo/backend/internal/platform/config"
+	"referenzo/backend/internal/platform/database"
+	"referenzo/backend/internal/platform/logger"
+	"referenzo/backend/internal/platform/mailer"
+	"referenzo/backend/internal/router"
+	"referenzo/backend/internal/shared"
+)
+
+var containerMu sync.Mutex
+
+func AllModels() []any {
+	return []any{
+		&identity.User{},
+		&identity.UserCredential{},
+		&identity.UserEmail{},
+		&identity.ExternalIdentity{},
+		&identity.EmailVerification{},
+		&identity.PasswordResetToken{},
+		&sessions.Session{},
+		&sessions.RefreshToken{},
+		&sessions.SessionDevice{},
+		&sessions.AuthenticationEvent{},
+		&profiles.UserProfile{},
+		&profiles.UserAddress{},
+		&geography.Country{},
+		&geography.CountryCallingCode{},
+		&geography.State{},
+		&geography.County{},
+		&geography.City{},
+		&geography.PostalCode{},
+		&geography.Timezone{},
+		&geography.CountryTimezone{},
+		&geography.GeoImport{},
+		&workspaces.Workspace{},
+		&workspaces.WorkspaceMember{},
+		&workspaces.WorkspaceInvitation{},
+		&mcpagents.McpAgent{},
+		&mcpagents.McpAgentProfile{},
+		&mcpagents.McpCredential{},
+		&mcpagents.McpPermission{},
+		&mcpagents.McpConnectionEvent{},
+	}
+}
+
+func initializeContainer(cfg config.Config) (*Application, error) {
+	di.Close()
+
+	cfgCopy := cfg
+	if err := cfgCopy.Validate(); err != nil {
+		return nil, fmt.Errorf("invalid configuration: %w", err)
+	}
+	log := logger.New(cfgCopy.LogLevel, cfgCopy.Env)
+
+	db, err := database.New(database.Options{
+		Driver:          cfgCopy.DBDriver,
+		URL:             cfgCopy.DatabaseURL,
+		Path:            cfgCopy.DatabasePath,
+		MaxOpenConns:    cfgCopy.DBMaxOpenConns,
+		MaxIdleConns:    cfgCopy.DBMaxIdleConns,
+		ConnMaxLifetime: cfgCopy.DBConnMaxLife,
+		LogLevel:        cfgCopy.LogLevel,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("initialize database: %w", err)
+	}
+
+	if err := database.Migrate(db, AllModels()...); err != nil {
+		_ = database.Close(db)
+		return nil, fmt.Errorf("auto-migrate database schemas: %w", err)
+	}
+
+	validator := shared.NewValidator()
+	jwtMgr := shared.NewJWTManager(cfgCopy.JWTSecret, cfgCopy.JWTIssuer, cfgCopy.JWTAudience, cfgCopy.AccessTokenTTL)
+	var mailClient mailer.Mailer
+	if cfgCopy.SMTPHost != "" {
+		mailClient = mailer.NewSMTPMailer(mailer.SMTPConfig{
+			Host:     cfgCopy.SMTPHost,
+			Port:     cfgCopy.SMTPPort,
+			Username: cfgCopy.SMTPUsername,
+			Password: cfgCopy.SMTPPassword,
+			From:     cfgCopy.SMTPFrom,
+		})
+	} else {
+		mailClient = mailer.NewMemoryMailer(log, cfgCopy.Env == "test")
+	}
+
+	infraBeans := []struct {
+		id       string
+		instance interface{}
+	}{
+		{shared.BeanConfig, &cfgCopy},
+		{shared.BeanLogger, log},
+		{shared.BeanDB, db},
+		{shared.BeanValidator, validator},
+		{shared.BeanJWTManager, jwtMgr},
+		{shared.BeanMailer, mailClient},
+	}
+	for _, bean := range infraBeans {
+		if err := shared.RegisterInstance(bean.id, bean.instance); err != nil {
+			di.Close()
+			_ = database.Close(db)
+			return nil, err
+		}
+	}
+
+	for _, register := range []func() error{
+		health.RegisterBeans,
+		identity.RegisterBeans,
+		sessions.RegisterBeans,
+		profiles.RegisterBeans,
+		auth.RegisterBeans,
+		geography.RegisterBeans,
+		workspaces.RegisterBeans,
+		mcpagents.RegisterBeans,
+	} {
+		if err := register(); err != nil {
+			di.Close()
+			_ = database.Close(db)
+			return nil, err
+		}
+	}
+
+	if err := di.InitializeContainer(); err != nil {
+		di.Close()
+		_ = database.Close(db)
+		return nil, fmt.Errorf("initialize di container: %w", err)
+	}
+
+	resolvedLog, err := shared.Resolve[*slog.Logger](shared.BeanLogger)
+	if err != nil {
+		return nil, err
+	}
+	resolvedDB, err := shared.Resolve[*gorm.DB](shared.BeanDB)
+	if err != nil {
+		return nil, err
+	}
+	healthCtrl, err := shared.Resolve[*health.HealthController](shared.BeanHealthController)
+	if err != nil {
+		return nil, err
+	}
+	sessionSvc, err := shared.Resolve[*sessions.SessionService](shared.BeanSessionService)
+	if err != nil {
+		return nil, err
+	}
+	sessionCtrl, err := shared.Resolve[*sessions.SessionController](shared.BeanSessionController)
+	if err != nil {
+		return nil, err
+	}
+	authCtrl, err := shared.Resolve[*auth.AuthController](shared.BeanAuthController)
+	if err != nil {
+		return nil, err
+	}
+	profileCtrl, err := shared.Resolve[*profiles.ProfileController](shared.BeanProfileController)
+	if err != nil {
+		return nil, err
+	}
+	geoCtrl, err := shared.Resolve[*geography.GeographyController](shared.BeanGeographyController)
+	if err != nil {
+		return nil, err
+	}
+	wsCtrl, err := shared.Resolve[*workspaces.WorkspaceController](shared.BeanWorkspaceController)
+	if err != nil {
+		return nil, err
+	}
+	mcpCtrl, err := shared.Resolve[*mcpagents.McpAgentController](shared.BeanMcpAgentController)
+	if err != nil {
+		return nil, err
+	}
+
+	fiberCfg := fiber.Config{
+		AppName:      cfgCopy.AppName + " v" + cfgCopy.AppVersion,
+		ErrorHandler: middleware.ErrorHandler(resolvedLog),
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  60 * time.Second,
+		BodyLimit:    2 * 1024 * 1024,
+	}
+	if cfgCopy.TrustProxy {
+		fiberCfg.TrustProxy = true
+		fiberCfg.ProxyHeader = fiber.HeaderXForwardedFor
+		if len(cfgCopy.TrustedProxies) > 0 {
+			fiberCfg.TrustProxyConfig = fiber.TrustProxyConfig{
+				Proxies: cfgCopy.TrustedProxies,
+			}
+		}
+	}
+	fiberApp := fiber.New(fiberCfg)
+	fiberApp.Use(middleware.RequestID())
+	fiberApp.Use(middleware.Recover(resolvedLog))
+	fiberApp.Use(middleware.SecurityHeaders(cfgCopy.CookieSecure))
+	fiberApp.Use(middleware.CORS(cfgCopy.CORSOrigins))
+	fiberApp.Use(middleware.RequestLogger(resolvedLog))
+
+	authMW := middleware.RequireAuth(jwtMgr, sessionSvc)
+	authRateLimit := middleware.RateLimit(cfgCopy.AuthRateLimitPerMin, time.Minute)
+	publicRateLimit := middleware.RateLimit(120, time.Minute)
+
+	api := router.BaseGroup(fiberApp, cfgCopy.IsDevOrTest())
+	api.Use(publicRateLimit)
+	health.RegisterRoutes(api, healthCtrl)
+	auth.RegisterRoutes(api, authCtrl, authMW, authRateLimit)
+	sessions.RegisterRoutes(api, sessionCtrl, authMW)
+	profiles.RegisterRoutes(api, profileCtrl, authMW)
+	geography.RegisterRoutes(api, geoCtrl)
+	workspaces.RegisterRoutes(api, wsCtrl, authMW)
+	mcpagents.RegisterRoutes(api, mcpCtrl, authMW)
+
+	return &Application{
+		Config: cfgCopy,
+		Logger: resolvedLog,
+		DB:     resolvedDB,
+		Fiber:  fiberApp,
+	}, nil
+}

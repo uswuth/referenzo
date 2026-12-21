@@ -1,0 +1,236 @@
+package workspaces
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"referenzo/backend/internal/modules/identity"
+	"referenzo/backend/internal/platform/mailer"
+	"referenzo/backend/internal/shared"
+)
+
+type WorkspaceServiceInterface interface {
+	Create(ctx context.Context, userID uuid.UUID, req CreateWorkspaceRequest) (*WorkspaceDTO, error)
+	ListMine(ctx context.Context, userID uuid.UUID) ([]WorkspaceDTO, error)
+	GetMine(ctx context.Context, workspaceID, userID uuid.UUID) (*WorkspaceDTO, error)
+	ListMembers(ctx context.Context, workspaceID, userID uuid.UUID) ([]MemberDTO, error)
+	InviteMember(ctx context.Context, workspaceID, actorID uuid.UUID, req InviteMemberRequest) error
+	AcceptInvitation(ctx context.Context, userID uuid.UUID, rawToken string) (*WorkspaceDTO, error)
+	RequireRole(ctx context.Context, workspaceID, userID uuid.UUID, minRoles ...Role) (*WorkspaceMember, error)
+}
+
+type WorkspaceService struct {
+	Repository WorkspaceRepositoryInterface      `di.inject:"workspaces.repository"`
+	Identity   identity.IdentityServiceInterface `di.inject:"identity.service"`
+	Mailer     mailer.Mailer                     `di.inject:"platform.mailer"`
+}
+
+func (s *WorkspaceService) Create(ctx context.Context, userID uuid.UUID, req CreateWorkspaceRequest) (*WorkspaceDTO, error) {
+	primaryEmail, err := s.Identity.GetPrimaryEmail(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !primaryEmail.Verified {
+		return nil, shared.NewForbiddenError("Verify your email address before creating a workspace")
+	}
+	now := time.Now().UTC()
+	wsID := uuid.New()
+	name := strings.TrimSpace(req.Name)
+	slug := slugify(name) + "-" + wsID.String()[:6]
+
+	ws := &Workspace{
+		ID:          wsID,
+		Name:        name,
+		Slug:        slug,
+		Description: strings.TrimSpace(req.Description),
+		OwnerID:     userID,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+	owner := &WorkspaceMember{
+		ID:          uuid.New(),
+		WorkspaceID: wsID,
+		UserID:      userID,
+		Role:        RoleOwner,
+		Status:      "active",
+		JoinedAt:    now,
+	}
+
+	if err := s.Repository.CreateWithOwner(ctx, ws, owner); err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+
+	return &WorkspaceDTO{
+		ID:          ws.ID.String(),
+		Name:        ws.Name,
+		Slug:        ws.Slug,
+		Description: ws.Description,
+		OwnerID:     ws.OwnerID.String(),
+		MyRole:      RoleOwner,
+		CreatedAt:   ws.CreatedAt,
+		UpdatedAt:   ws.UpdatedAt,
+	}, nil
+}
+
+func (s *WorkspaceService) ListMine(ctx context.Context, userID uuid.UUID) ([]WorkspaceDTO, error) {
+	items, err := s.Repository.ListForUser(ctx, userID)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	return items, nil
+}
+
+func (s *WorkspaceService) GetMine(ctx context.Context, workspaceID, userID uuid.UUID) (*WorkspaceDTO, error) {
+	member, err := s.RequireRole(ctx, workspaceID, userID, RoleOwner, RoleAdmin, RoleMember, RoleViewer)
+	if err != nil {
+		return nil, err
+	}
+	ws, err := s.Repository.FindByID(ctx, workspaceID)
+	if err != nil {
+		return nil, shared.MapRepoError(err, ErrWorkspaceNotFound, "Workspace not found")
+	}
+	return &WorkspaceDTO{
+		ID:          ws.ID.String(),
+		Name:        ws.Name,
+		Slug:        ws.Slug,
+		Description: ws.Description,
+		OwnerID:     ws.OwnerID.String(),
+		MyRole:      member.Role,
+		CreatedAt:   ws.CreatedAt,
+		UpdatedAt:   ws.UpdatedAt,
+	}, nil
+}
+
+func (s *WorkspaceService) ListMembers(ctx context.Context, workspaceID, userID uuid.UUID) ([]MemberDTO, error) {
+	if _, err := s.RequireRole(ctx, workspaceID, userID, RoleOwner, RoleAdmin, RoleMember, RoleViewer); err != nil {
+		return nil, err
+	}
+	members, err := s.Repository.ListMembers(ctx, workspaceID)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	out := make([]MemberDTO, 0, len(members))
+	for _, m := range members {
+		out = append(out, MemberDTO{
+			UserID:   m.UserID.String(),
+			Role:     m.Role,
+			Status:   m.Status,
+			JoinedAt: m.JoinedAt,
+		})
+	}
+	return out, nil
+}
+
+func (s *WorkspaceService) InviteMember(ctx context.Context, workspaceID, actorID uuid.UUID, req InviteMemberRequest) error {
+	if _, err := s.RequireRole(ctx, workspaceID, actorID, RoleOwner, RoleAdmin); err != nil {
+		return err
+	}
+	ws, err := s.Repository.FindByID(ctx, workspaceID)
+	if err != nil {
+		return shared.MapRepoError(err, ErrWorkspaceNotFound, "Workspace not found")
+	}
+	rawToken, err := shared.GenerateOpaqueToken(24)
+	if err != nil {
+		return shared.NewInternalError(err)
+	}
+	now := time.Now().UTC()
+	inv := &WorkspaceInvitation{
+		ID:          uuid.New(),
+		WorkspaceID: workspaceID,
+		Email:       strings.ToLower(strings.TrimSpace(req.Email)),
+		Role:        req.Role,
+		TokenHash:   shared.HashToken(rawToken),
+		InvitedBy:   actorID,
+		ExpiresAt:   now.Add(72 * time.Hour),
+		CreatedAt:   now,
+	}
+	if err := s.Repository.CreateInvitation(ctx, inv); err != nil {
+		return shared.NewInternalError(err)
+	}
+	if err := s.Mailer.SendWorkspaceInvitation(ctx, inv.Email, ws.Name, rawToken); err != nil {
+		return shared.NewInternalError(err)
+	}
+	return nil
+}
+
+func (s *WorkspaceService) AcceptInvitation(ctx context.Context, userID uuid.UUID, rawToken string) (*WorkspaceDTO, error) {
+	inv, err := s.Repository.FindInvitationByHash(ctx, shared.HashToken(rawToken))
+	if err != nil {
+		return nil, shared.NewBadRequestError("Invalid workspace invitation token")
+	}
+	now := time.Now().UTC()
+	if inv.AcceptedAt != nil || now.After(inv.ExpiresAt) {
+		return nil, shared.NewBadRequestError("Invitation has expired or already been accepted")
+	}
+
+	primaryEmail, err := s.Identity.GetPrimaryEmail(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !primaryEmail.Verified {
+		return nil, shared.NewForbiddenError("Verify your email address before accepting a workspace invitation")
+	}
+	if !strings.EqualFold(primaryEmail.Email, inv.Email) {
+		return nil, shared.NewForbiddenError("Invitation email does not match your account email")
+	}
+
+	if existing, err := s.Repository.FindMember(ctx, inv.WorkspaceID, userID); err == nil && existing != nil {
+		return nil, shared.NewConflictError("You are already a member of this workspace")
+	}
+
+	member := &WorkspaceMember{
+		ID:          uuid.New(),
+		WorkspaceID: inv.WorkspaceID,
+		UserID:      userID,
+		Role:        inv.Role,
+		Status:      "active",
+		JoinedAt:    now,
+	}
+	if err := s.Repository.AcceptInvitation(ctx, inv.ID, member, now); err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	return s.GetMine(ctx, inv.WorkspaceID, userID)
+}
+
+func (s *WorkspaceService) RequireRole(ctx context.Context, workspaceID, userID uuid.UUID, allowed ...Role) (*WorkspaceMember, error) {
+	member, err := s.Repository.FindMember(ctx, workspaceID, userID)
+	if err != nil {
+		if errors.Is(err, ErrMembershipNotFound) {
+			return nil, shared.NewForbiddenError("Workspace access denied")
+		}
+		return nil, shared.NewInternalError(err)
+	}
+	if member.Status != "active" {
+		return nil, shared.NewForbiddenError("Workspace membership is inactive")
+	}
+	for _, r := range allowed {
+		if member.Role == r {
+			return member, nil
+		}
+	}
+	return nil, shared.NewForbiddenError("Insufficient workspace permissions")
+}
+
+func slugify(name string) string {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	var b strings.Builder
+	prevDash := false
+	for _, ch := range lower {
+		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') {
+			b.WriteRune(ch)
+			prevDash = false
+		} else if !prevDash {
+			b.WriteByte('-')
+			prevDash = true
+		}
+	}
+	s := strings.Trim(b.String(), "-")
+	if s == "" {
+		return "workspace"
+	}
+	return s
+}

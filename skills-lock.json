@@ -1,0 +1,341 @@
+{
+  "skills": {
+    "add-app-to-server": {
+      "commit": "28501ce9f6db6f3adf170915ebdbb2dac6915da3",
+      "computedHash": "0c2ca7c8f70693f4574802c78c5f0c6de3f9d1096a5230735d6204305ded8fee",
+      "skillPath": "plugins/mcp-apps/skills/add-app-to-server/SKILL.md",
+      "source": "modelcontextprotocol/ext-apps",
+      "sourceType": "github"
+    },
+    "cinematic-gsap-lenis-motion-system": {
+      "commit": "e822e1e038c94172ed35ecf986c81249795bb7a8",
+      "computedHash": "fbb714a9d82c6d34bb27f20919773897c73c9ddb3744f032c9ea484ebbfd6102",
+      "skillPath": "agent-skills/web-design/cinematic-gsap-lenis-motion-system/SKILL.md",
+      "source": "MengTo/Skills",
+      "sourceType": "github"
+    },
+    "component-docs": {
+      "commit": "2984d7950bfdb09e25b3a1389092d76b696d2511",
+      "computedHash": "c0ff93cd23de5f55a3159aa70688595cbe3237ca98af50340074ecbcb05f4f1b",
+      "skillPath": "skills/component-docs/SKILL.md",
+      "source": "storybookjs/skills",
+      "sourceType": "github"
+    },
+    "convert-web-app": {
+      "commit": "28501ce9f6db6f3adf170915ebdbb2dac6915da3",
+      "computedHash": "b73508dd0eb573f70f0cf41773be997b8057d3a446b73fb129c2d8d21c02f76e",
+      "skillPath": "plugins/mcp-apps/skills/convert-web-app/SKILL.md",
+      "source": "modelcontextprotocol/ext-apps",
+      "sourceType": "github"
+    },
+    "create-mcp-app": {
+      "commit": "28501ce9f6db6f3adf170915ebdbb2dac6915da3",
+      "computedHash": "eb1d9d225daff62f0c59efcf278eb72faa524c2b4021e075c0c406d3851b02d3",
+      "skillPath": "plugins/mcp-apps/skills/create-mcp-app/SKILL.md",
+      "source": "modelcontextprotocol/ext-apps",
+      "sourceType": "github"
+    },
+    "feature-arch": {
+      "commit": "d21b8fc0588601020c15e618446be9ac0ac5fc45",
+      "computedHash": "6ed5c4b692b628d9d11298b5dabc69b6d957a2e702d1dac7b3cec7f608241f66",
+      "skillPath": "skills/feature-arch/SKILL.md",
+      "source": "PyModel/react-frontend-skills",
+      "sourceType": "github"
+    },
+    "go-code-review": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "6d938b026fe5b8af568923c99d9b9e9fa500b678cfef9bef6ab0219e53dc9b7f",
+      "skillPath": "skills/go-code-review/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-concurrency": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "ac07c7b67a44683b1c7e46616141e46d8c14fa02e14ff3e40634f1b73011b1f1",
+      "skillPath": "skills/go-concurrency/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-context": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "d7f282d409a607606ed1003b19a270a279d81dec699ed070881965eb0f93bc8a",
+      "skillPath": "skills/go-context/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-control-flow": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "c50f09ec670cbdcadc55cfbeea5fc70bc7a259fae1321dcb934705d4898af6eb",
+      "skillPath": "skills/go-control-flow/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-data-structures": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "01e0c2e59d5b68d63990b26ed85387d834263530912d53bcebe018ffae6903f4",
+      "skillPath": "skills/go-data-structures/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-declarations": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "b0a766667dd5ea4d415cff8df034bd20a5b7c818f41d3cf9f9d66a589af5b74a",
+      "skillPath": "skills/go-declarations/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-defensive": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "d74016849726fd202b653b465d141d64cd49c640eec91a809c05dc42abdcee4e",
+      "skillPath": "skills/go-defensive/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-documentation": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "7314b3d178907d6cec9c77a77754b9b2b88a50e5ef90ff5401fa0d8019f4c19e",
+      "skillPath": "skills/go-documentation/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-error-handling": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "6b3cf62eb6e8f4a396c400751f87b0ae5738d4487ba18460d32821d7852cfdbc",
+      "skillPath": "skills/go-error-handling/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-functional-options": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "bc7b76aa0efbf0638b4f4d7eb84db3574b7cb0c19e1fdcab4b609e81ebf02774",
+      "skillPath": "skills/go-functional-options/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-functions": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "c180749280299808d09241ebeb7e8bf4806405022f3d8c628277e56984d137f3",
+      "skillPath": "skills/go-functions/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-generics": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "071acf8584968b5bbb5398850a8f747012561f49a6ca45a877f60d3a481ce0a5",
+      "skillPath": "skills/go-generics/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-interfaces": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "e86214042e30efc1f9846480b7d7efac18cec439c9459d17952e2e2704627964",
+      "skillPath": "skills/go-interfaces/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-linting": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "5b89d0d041477973a4a31c916e705459af68d0c55000b47b5709be6fa53b4450",
+      "skillPath": "skills/go-linting/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-logging": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "95b8ed7c0a90907c9033ad3fbd0379af3832f2a66c2f1eb451de827c092df04f",
+      "skillPath": "skills/go-logging/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-naming": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "8d6f4a872e1e6f367072dde31e87abe9e5ef04384bdc6e6e3817402b8d2458fa",
+      "skillPath": "skills/go-naming/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-packages": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "59584392b145337955c2e3d12d8f36d8d454657225d0eddefff212a6d9273f95",
+      "skillPath": "skills/go-packages/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-performance": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "d3e1e37a650b54ddfdd5a301ad6144d4b424c88c1cd530346b03706a99bd47fd",
+      "skillPath": "skills/go-performance/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-style-core": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "8941ea48f2abd35087d203afa51763d897a2c686906d84b5c3ce67423e8134c8",
+      "skillPath": "skills/go-style-core/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "go-testing": {
+      "commit": "91f0c2eef559a3168f9d3c38f5f99936d472b508",
+      "computedHash": "590121554b4338b2721ba095da86de2bd773567bc9761234c1af9f9306a472ce",
+      "skillPath": "skills/go-testing/SKILL.md",
+      "source": "cxuu/golang-skills",
+      "sourceType": "github"
+    },
+    "migrate-oai-app": {
+      "commit": "28501ce9f6db6f3adf170915ebdbb2dac6915da3",
+      "computedHash": "4ba9084437991a1ea5defdd99806e01db9604a7c0617663712614aef29a6ee6b",
+      "skillPath": "plugins/mcp-apps/skills/migrate-oai-app/SKILL.md",
+      "source": "modelcontextprotocol/ext-apps",
+      "sourceType": "github"
+    },
+    "playwright": {
+      "commit": "d21b8fc0588601020c15e618446be9ac0ac5fc45",
+      "computedHash": "64ff0ab878e387eeeb87ab10a22fb4a77644a1c20f07b700a38183dadb61b056",
+      "skillPath": "skills/playwright/SKILL.md",
+      "source": "PyModel/react-frontend-skills",
+      "sourceType": "github"
+    },
+    "postgres-best-practices": {
+      "commit": "63c9c429b5363ab9328bf881b37012fa6ca833b1",
+      "computedHash": "e2c8365ab52b11d281681d53b085f35fc51267e98b9a2853e13e2262f67fc6b9",
+      "skillPath": "skills/postgres-best-practices/SKILL.md",
+      "source": "neondatabase/postgres-skills",
+      "sourceType": "github"
+    },
+    "react": {
+      "commit": "d21b8fc0588601020c15e618446be9ac0ac5fc45",
+      "computedHash": "d18cff46b8581c0f261ec0255a39ef21457b88c7a4fdcf8222018b2d9917ad1b",
+      "skillPath": "skills/react/SKILL.md",
+      "source": "PyModel/react-frontend-skills",
+      "sourceType": "github"
+    },
+    "react-flow": {
+      "commit": "b060a63f9dd8ee08b1100fc8a23877173b66fc95",
+      "computedHash": "82864f46b5e76c6f862b0fd18ba8c4ecaba794fe6771031a634a52c09b1720c5",
+      "skillPath": "SKILL.md",
+      "source": "framara/react-flow-skill",
+      "sourceType": "github"
+    },
+    "react-hook-form": {
+      "commit": "d21b8fc0588601020c15e618446be9ac0ac5fc45",
+      "computedHash": "356e383b4b10a21e0011bc567648b907440d3be11590122ecf0db64b5a49fea1",
+      "skillPath": "skills/react-hook-form/SKILL.md",
+      "source": "PyModel/react-frontend-skills",
+      "sourceType": "github"
+    },
+    "security-and-hardening": {
+      "commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
+      "computedHash": "30f4b2984e65686deceaad03db83eb928a2b1ba254609d3a89832bdddf8f4b7c",
+      "skillPath": "skills/security-and-hardening/SKILL.md",
+      "source": "addyosmani/agent-skills",
+      "sourceType": "github"
+    },
+    "shadcn": {
+      "commit": "d21b8fc0588601020c15e618446be9ac0ac5fc45",
+      "computedHash": "9c37b8142ce6b755f010f2893d6561f7e60f2be7bd28491684287e1aa6fb28ff",
+      "skillPath": "skills/shadcn/SKILL.md",
+      "source": "PyModel/react-frontend-skills",
+      "sourceType": "github"
+    },
+    "storybook-setup": {
+      "commit": "2984d7950bfdb09e25b3a1389092d76b696d2511",
+      "computedHash": "220a3f72bc51ba17a5c8acafd007b0f7fe2595dce49554a8e1dc336810484159",
+      "skillPath": "skills/storybook-setup/SKILL.md",
+      "source": "storybookjs/skills",
+      "sourceType": "github"
+    },
+    "stripe-best-practices": {
+      "commit": "8d96446740143586ef7f4d88e65873669764ab8b",
+      "computedHash": "a6e95f5bc43462f0c34fb0c4f8800e112c297805abc396678a9833c27b7db3e1",
+      "skillPath": "skills/stripe-best-practices/SKILL.md",
+      "source": "stripe/ai",
+      "sourceType": "github"
+    },
+    "supabase": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "2fbff32fd63b7d31585cacf0ed43e5bf8d05dd20d6c0c751d256cb967a00eec1",
+      "skillPath": "skills/supabase/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    },
+    "supabase-postgres-best-practices": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
+      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    },
+    "tailwind": {
+      "commit": "d21b8fc0588601020c15e618446be9ac0ac5fc45",
+      "computedHash": "48970e0d3348c1785a161f63d7ea3ad3d11d4b0bf0c050e3b2b842ae77ec70e3",
+      "skillPath": "skills/tailwind/SKILL.md",
+      "source": "PyModel/react-frontend-skills",
+      "sourceType": "github"
+    },
+    "tanstack-query": {
+      "commit": "d21b8fc0588601020c15e618446be9ac0ac5fc45",
+      "computedHash": "f8c8a1732516e3439d9811d6e4a63307dc8a97e65ff3a2b12cf361722fe2274c",
+      "skillPath": "skills/tanstack-query/SKILL.md",
+      "source": "PyModel/react-frontend-skills",
+      "sourceType": "github"
+    },
+    "test-stories": {
+      "commit": "2984d7950bfdb09e25b3a1389092d76b696d2511",
+      "computedHash": "eaef98166ba3cc644e5bc6c90a9ab0dfd2c3490c339dee992789123aa50ad203",
+      "skillPath": "skills/test-stories/SKILL.md",
+      "source": "storybookjs/skills",
+      "sourceType": "github"
+    },
+    "typescript": {
+      "commit": "d21b8fc0588601020c15e618446be9ac0ac5fc45",
+      "computedHash": "62842665b2aad317ff1387080aaebddba22b4e0b49bfe4f55adf60325c1688db",
+      "skillPath": "skills/typescript/SKILL.md",
+      "source": "PyModel/react-frontend-skills",
+      "sourceType": "github"
+    },
+    "ui-review": {
+      "commit": "2984d7950bfdb09e25b3a1389092d76b696d2511",
+      "computedHash": "815d054e688fa19e6b4b77421a8d9a0f74aabd55b7ca835c14379912bb82b2a4",
+      "skillPath": "skills/ui-review/SKILL.md",
+      "source": "storybookjs/skills",
+      "sourceType": "github"
+    },
+    "vercel-composition-patterns": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "b65525acaa709f7565aefd21d5def822cb4169cb1e78cd0e4fef630f084ff088",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vitest": {
+      "commit": "d21b8fc0588601020c15e618446be9ac0ac5fc45",
+      "computedHash": "181770f7435113fd2b05fb70ec27f4204fd99a801e328dad99c665f880abedc5",
+      "skillPath": "skills/vitest/SKILL.md",
+      "source": "PyModel/react-frontend-skills",
+      "sourceType": "github"
+    },
+    "write-stories": {
+      "commit": "2984d7950bfdb09e25b3a1389092d76b696d2511",
+      "computedHash": "05567f5a8d34cd182f1388ccab05a11cff7419240e290489324cbec446947279",
+      "skillPath": "skills/write-stories/SKILL.md",
+      "source": "storybookjs/skills",
+      "sourceType": "github"
+    },
+    "zod": {
+      "commit": "d21b8fc0588601020c15e618446be9ac0ac5fc45",
+      "computedHash": "3b12f342ef58c1461014c231df61bd9534a60bcffb2ce6e9c32fd21e48785417",
+      "skillPath": "skills/zod/SKILL.md",
+      "source": "PyModel/react-frontend-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

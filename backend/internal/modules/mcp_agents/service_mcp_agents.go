@@ -1,0 +1,372 @@
+package mcpagents
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"referenzo/backend/internal/modules/workspaces"
+	"referenzo/backend/internal/shared"
+)
+
+type McpAgentServiceInterface interface {
+	Register(ctx context.Context, workspaceID, actorID uuid.UUID, req CreateAgentRequest) (*AgentWithSecretDTO, error)
+	List(ctx context.Context, workspaceID, actorID uuid.UUID) ([]AgentDTO, error)
+	RotateCredential(ctx context.Context, workspaceID, agentID, actorID uuid.UUID) (*AgentWithSecretDTO, error)
+	Revoke(ctx context.Context, workspaceID, agentID, actorID uuid.UUID) error
+	UpdatePermissions(ctx context.Context, workspaceID, agentID, actorID uuid.UUID, scopes []string) (*AgentDTO, error)
+	AuthenticateSecret(ctx context.Context, rawSecret string) (*McpAgent, []string, error)
+}
+
+type McpAgentService struct {
+	Repository McpAgentRepositoryInterface          `di.inject:"mcp_agents.repository"`
+	Workspaces workspaces.WorkspaceServiceInterface `di.inject:"workspaces.service"`
+}
+
+const defaultCredentialTTL = 90 * 24 * time.Hour
+
+var allowedMcpScopes = map[string]struct{}{
+	"context:read":  {},
+	"context:write": {},
+	"nodes:inspect": {},
+	"nodes:write":   {},
+	"search:query":  {},
+	"assets:read":   {},
+	"mcp:invoke":    {},
+}
+
+func validateAndBuildPermissions(agentID uuid.UUID, scopes []string, now time.Time) ([]McpPermission, []string, error) {
+	seen := make(map[string]struct{}, len(scopes))
+	perms := make([]McpPermission, 0, len(scopes))
+	cleanScopes := make([]string, 0, len(scopes))
+	for _, raw := range scopes {
+		scope := strings.TrimSpace(raw)
+		if scope == "" {
+			continue
+		}
+		if _, ok := allowedMcpScopes[scope]; !ok {
+			return nil, nil, shared.NewValidationError("Unsupported MCP scope: "+scope, nil)
+		}
+		if _, exists := seen[scope]; exists {
+			continue
+		}
+		seen[scope] = struct{}{}
+		cleanScopes = append(cleanScopes, scope)
+		perms = append(perms, McpPermission{
+			ID:        uuid.New(),
+			AgentID:   agentID,
+			Scope:     scope,
+			Allowed:   true,
+			UpdatedAt: now,
+		})
+	}
+	return perms, cleanScopes, nil
+}
+
+func (s *McpAgentService) Register(ctx context.Context, workspaceID, actorID uuid.UUID, req CreateAgentRequest) (*AgentWithSecretDTO, error) {
+	if _, err := s.Workspaces.RequireRole(ctx, workspaceID, actorID, workspaces.RoleOwner, workspaces.RoleAdmin); err != nil {
+		return nil, err
+	}
+
+	rawToken, err := shared.GenerateOpaqueToken(32)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	secret := "rfz_mcp_" + rawToken
+	prefix := secret[:14]
+
+	now := time.Now().UTC()
+	agentID := uuid.New()
+
+	category := strings.TrimSpace(req.Category)
+	if category == "" {
+		category = "coding_harness"
+	}
+	symbol := strings.TrimSpace(req.SymbolKey)
+	if symbol == "" {
+		symbol = "orbit"
+	}
+	color := strings.TrimSpace(req.AccentColor)
+	if color == "" {
+		color = "#3B82F6"
+	}
+	animated := true
+	if req.Animated != nil {
+		animated = *req.Animated
+	}
+
+	scopes := req.Scopes
+	if len(scopes) == 0 {
+		scopes = []string{"context:read", "nodes:inspect", "search:query"}
+	}
+	perms, cleanScopes, err := validateAndBuildPermissions(agentID, scopes, now)
+	if err != nil {
+		return nil, err
+	}
+	expiresAt := now.Add(defaultCredentialTTL)
+
+	agent := &McpAgent{
+		ID:          agentID,
+		WorkspaceID: workspaceID,
+		OwnerUserID: actorID,
+		Name:        strings.TrimSpace(req.Name),
+		Description: strings.TrimSpace(req.Description),
+		Category:    category,
+		Transport:   req.Transport,
+		Status:      AgentStatusIdle,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+	profile := &McpAgentProfile{
+		AgentID:     agentID,
+		SymbolKey:   symbol,
+		AccentColor: color,
+		Animated:    animated,
+		UpdatedAt:   now,
+	}
+	cred := &McpCredential{
+		ID:         uuid.New(),
+		AgentID:    agentID,
+		KeyPrefix:  prefix,
+		SecretHash: shared.HashToken(secret),
+		ExpiresAt:  &expiresAt,
+		CreatedAt:  now,
+	}
+	evt := &McpConnectionEvent{
+		ID:        uuid.New(),
+		AgentID:   agentID,
+		ActorID:   actorID,
+		EventType: "agent_registered",
+		Detail:    string(req.Transport),
+		CreatedAt: now,
+	}
+
+	if err := s.Repository.CreateAgent(ctx, agent, profile, cred, perms, evt); err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+
+	dto := buildAgentDTO(agent, profile, cleanScopes, cred)
+	return &AgentWithSecretDTO{Agent: dto, Secret: secret}, nil
+}
+
+func (s *McpAgentService) List(ctx context.Context, workspaceID, actorID uuid.UUID) ([]AgentDTO, error) {
+	if _, err := s.Workspaces.RequireRole(ctx, workspaceID, actorID, workspaces.RoleOwner, workspaces.RoleAdmin, workspaces.RoleMember, workspaces.RoleViewer); err != nil {
+		return nil, err
+	}
+
+	agents, err := s.Repository.ListByWorkspace(ctx, workspaceID)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	if len(agents) == 0 {
+		return []AgentDTO{}, nil
+	}
+
+	agentIDs := make([]string, len(agents))
+	for i := range agents {
+		agentIDs[i] = agents[i].ID.String()
+	}
+
+	profiles, err := s.Repository.FindProfilesByAgentIDs(ctx, agentIDs)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	permsMap, err := s.Repository.ListPermissionsByAgentIDs(ctx, agentIDs)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	credsMap, err := s.Repository.ListActiveCredentialsByAgentIDs(ctx, agentIDs)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+
+	out := make([]AgentDTO, 0, len(agents))
+	for i := range agents {
+		id := agents[i].ID.String()
+		var profPtr *McpAgentProfile
+		if prof, ok := profiles[id]; ok {
+			profPtr = &prof
+		}
+		var credPtr *McpCredential
+		if cr, ok := credsMap[id]; ok {
+			credPtr = &cr
+		}
+		out = append(out, buildAgentDTO(&agents[i], profPtr, permsMap[id], credPtr))
+	}
+	return out, nil
+}
+
+func (s *McpAgentService) RotateCredential(ctx context.Context, workspaceID, agentID, actorID uuid.UUID) (*AgentWithSecretDTO, error) {
+	if _, err := s.Workspaces.RequireRole(ctx, workspaceID, actorID, workspaces.RoleOwner, workspaces.RoleAdmin); err != nil {
+		return nil, err
+	}
+
+	agent, err := s.Repository.FindByID(ctx, workspaceID, agentID)
+	if err != nil {
+		return nil, shared.MapRepoError(err, ErrAgentNotFound, "MCP agent not found")
+	}
+	if agent.Status == AgentStatusRevoked {
+		return nil, shared.NewBadRequestError("Cannot rotate credentials for a revoked agent")
+	}
+
+	rawToken, err := shared.GenerateOpaqueToken(32)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	secret := "rfz_mcp_" + rawToken
+	now := time.Now().UTC()
+	expiresAt := now.Add(defaultCredentialTTL)
+
+	next := &McpCredential{
+		ID:         uuid.New(),
+		AgentID:    agentID,
+		KeyPrefix:  secret[:14],
+		SecretHash: shared.HashToken(secret),
+		ExpiresAt:  &expiresAt,
+		CreatedAt:  now,
+	}
+	evt := &McpConnectionEvent{
+		ID:        uuid.New(),
+		AgentID:   agentID,
+		ActorID:   actorID,
+		EventType: "credential_rotated",
+		CreatedAt: now,
+	}
+
+	if err := s.Repository.RotateCredential(ctx, agentID, next, evt, now); err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+
+	dto, err := s.hydrateAgentDTO(ctx, agent)
+	if err != nil {
+		return nil, err
+	}
+	return &AgentWithSecretDTO{
+		Agent:  dto,
+		Secret: secret,
+	}, nil
+}
+
+func (s *McpAgentService) Revoke(ctx context.Context, workspaceID, agentID, actorID uuid.UUID) error {
+	if _, err := s.Workspaces.RequireRole(ctx, workspaceID, actorID, workspaces.RoleOwner, workspaces.RoleAdmin); err != nil {
+		return err
+	}
+	if _, err := s.Repository.FindByID(ctx, workspaceID, agentID); err != nil {
+		return shared.MapRepoError(err, ErrAgentNotFound, "MCP agent not found")
+	}
+
+	now := time.Now().UTC()
+	evt := &McpConnectionEvent{
+		ID:        uuid.New(),
+		AgentID:   agentID,
+		ActorID:   actorID,
+		EventType: "agent_revoked",
+		CreatedAt: now,
+	}
+	if err := s.Repository.RevokeAgent(ctx, agentID, evt, now); err != nil {
+		return shared.NewInternalError(err)
+	}
+	return nil
+}
+
+func (s *McpAgentService) UpdatePermissions(ctx context.Context, workspaceID, agentID, actorID uuid.UUID, scopes []string) (*AgentDTO, error) {
+	if _, err := s.Workspaces.RequireRole(ctx, workspaceID, actorID, workspaces.RoleOwner, workspaces.RoleAdmin); err != nil {
+		return nil, err
+	}
+	agent, err := s.Repository.FindByID(ctx, workspaceID, agentID)
+	if err != nil {
+		return nil, shared.MapRepoError(err, ErrAgentNotFound, "MCP agent not found")
+	}
+
+	now := time.Now().UTC()
+	perms, cleanScopes, err := validateAndBuildPermissions(agentID, scopes, now)
+	if err != nil {
+		return nil, err
+	}
+	evt := &McpConnectionEvent{
+		ID:        uuid.New(),
+		AgentID:   agentID,
+		ActorID:   actorID,
+		EventType: "permissions_updated",
+		Detail:    strings.Join(cleanScopes, ","),
+		CreatedAt: now,
+	}
+
+	if err := s.Repository.ReplacePermissions(ctx, agentID, perms, evt); err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	dto, err := s.hydrateAgentDTO(ctx, agent)
+	if err != nil {
+		return nil, err
+	}
+	return &dto, nil
+}
+
+func (s *McpAgentService) AuthenticateSecret(ctx context.Context, rawSecret string) (*McpAgent, []string, error) {
+	cred, agent, err := s.Repository.FindCredentialByHash(ctx, shared.HashToken(rawSecret))
+	if err != nil {
+		return nil, nil, shared.NewUnauthorizedError("Invalid MCP agent credential")
+	}
+	now := time.Now().UTC()
+	if cred.RevokedAt != nil || (cred.ExpiresAt != nil && now.After(*cred.ExpiresAt)) || agent.Status == AgentStatusRevoked {
+		return nil, nil, shared.NewUnauthorizedError("MCP agent credential revoked or expired")
+	}
+	perms, err := s.Repository.ListPermissions(ctx, agent.ID)
+	if err != nil {
+		return nil, nil, shared.NewInternalError(err)
+	}
+	scopes := make([]string, 0, len(perms))
+	for _, p := range perms {
+		scopes = append(scopes, p.Scope)
+	}
+	return agent, scopes, nil
+}
+
+func (s *McpAgentService) hydrateAgentDTO(ctx context.Context, agent *McpAgent) (AgentDTO, error) {
+	profile, err := s.Repository.FindProfile(ctx, agent.ID)
+	if err != nil {
+		return AgentDTO{}, shared.NewInternalError(err)
+	}
+	perms, err := s.Repository.ListPermissions(ctx, agent.ID)
+	if err != nil {
+		return AgentDTO{}, shared.NewInternalError(err)
+	}
+	cred, err := s.Repository.FindActiveCredential(ctx, agent.ID)
+	if err != nil && err != ErrCredentialNotFound {
+		return AgentDTO{}, shared.NewInternalError(err)
+	}
+
+	scopes := make([]string, 0, len(perms))
+	for _, p := range perms {
+		scopes = append(scopes, p.Scope)
+	}
+	return buildAgentDTO(agent, profile, scopes, cred), nil
+}
+
+func buildAgentDTO(agent *McpAgent, profile *McpAgentProfile, scopes []string, cred *McpCredential) AgentDTO {
+	dto := AgentDTO{
+		ID:              agent.ID.String(),
+		WorkspaceID:     agent.WorkspaceID.String(),
+		OwnerUserID:     agent.OwnerUserID.String(),
+		Name:            agent.Name,
+		Description:     agent.Description,
+		Category:        agent.Category,
+		Transport:       agent.Transport,
+		Status:          agent.Status,
+		Scopes:          scopes,
+		LastConnectedAt: agent.LastConnectedAt,
+		CreatedAt:       agent.CreatedAt,
+	}
+	if profile != nil {
+		dto.SymbolKey = profile.SymbolKey
+		dto.AccentColor = profile.AccentColor
+		dto.Animated = profile.Animated
+	}
+	if cred != nil && cred.RevokedAt == nil {
+		dto.KeyPrefix = cred.KeyPrefix
+		dto.CredentialValid = true
+	}
+	return dto
+}
