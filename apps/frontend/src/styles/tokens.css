@@ -1,0 +1,230 @@
+/* Referenzo Design Token Architecture
+ * Semantic layers: App -> Workspace -> Primary -> Secondary -> Elevated -> Floating -> Overlay
+ * Controlled via <html data-theme data-density data-transparency data-reduced-motion>
+ */
+
+:root,
+[data-theme="dark"] {
+  /* Surface Hierarchy (Dark) */
+  --rfz-surface-app: #090b10;
+  --rfz-surface-workspace: #0e1118;
+  --rfz-surface-primary: #131722;
+  --rfz-surface-secondary: #181d2a;
+  --rfz-surface-elevated: #1e2433;
+  --rfz-surface-floating: #232a3b;
+  --rfz-surface-overlay: #1a202e;
+
+  /* Foreground Hierarchy */
+  --rfz-fg: #f3f5f8;
+  --rfz-fg-secondary: #cbd2df;
+  --rfz-fg-muted: #8b95a8;
+  --rfz-fg-subtle: #646f84;
+
+  /* Brand & Interactive */
+  --rfz-primary: #3b82f6;
+  --rfz-primary-hover: #2563eb;
+  --rfz-primary-fg: #ffffff;
+  --rfz-accent: #1e293b;
+  --rfz-accent-fg: #e2e8f0;
+  --rfz-ring: #60a5fa;
+  --rfz-selection: rgba(59, 130, 246, 0.22);
+
+  /* Semantic Status */
+  --rfz-success: #10b981;
+  --rfz-success-subtle: rgba(16, 185, 129, 0.14);
+  --rfz-warning: #f59e0b;
+  --rfz-warning-subtle: rgba(245, 158, 11, 0.14);
+  --rfz-destructive: #ef4444;
+  --rfz-destructive-subtle: rgba(239, 68, 68, 0.14);
+  --rfz-info: #38bdf8;
+  --rfz-info-subtle: rgba(56, 189, 248, 0.14);
+
+  /* Borders & Inputs */
+  --rfz-border: rgba(148, 163, 184, 0.14);
+  --rfz-border-strong: rgba(148, 163, 184, 0.26);
+  --rfz-border-subtle: rgba(148, 163, 184, 0.08);
+  --rfz-input-bg: #0c0f17;
+
+  /* Mica Translucent Tokens (Dark) */
+  --rfz-mica-workspace: rgba(14, 17, 24, 0.72);
+  --rfz-mica-floating: rgba(28, 34, 48, 0.78);
+  --rfz-mica-overlay: rgba(20, 25, 36, 0.84);
+
+  /* Elevation Shadows */
+  --rfz-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --rfz-shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.48);
+  --rfz-shadow-lg: 0 18px 44px -8px rgba(0, 0, 0, 0.62);
+  --rfz-shadow-overlay: 0 24px 64px -12px rgba(0, 0, 0, 0.75);
+
+  /* Thick Translucent Slider (Dark) */
+  --rfz-slider-track: #141925;
+  --rfz-slider-track-translucent: rgba(20, 25, 37, 0.56);
+  --rfz-slider-fill: #05070c;
+  --rfz-slider-indicator: rgba(243, 245, 248, 0.9);
+  --rfz-slider-border: rgba(148, 163, 184, 0.22);
+}
+
+[data-theme="light"] {
+  /* Surface Hierarchy (Light — layered warm-cool neutrals, never flat white everywhere) */
+  --rfz-surface-app: #eef1f6;
+  --rfz-surface-workspace: #e6eaf1;
+  --rfz-surface-primary: #f8f9fc;
+  --rfz-surface-secondary: #f1f4f9;
+  --rfz-surface-elevated: #ffffff;
+  --rfz-surface-floating: #ffffff;
+  --rfz-surface-overlay: #ffffff;
+
+  /* Foreground Hierarchy */
+  --rfz-fg: #0f172a;
+  --rfz-fg-secondary: #334155;
+  --rfz-fg-muted: #64748b;
+  --rfz-fg-subtle: #94a3b8;
+
+  /* Brand & Interactive */
+  --rfz-primary: #2563eb;
+  --rfz-primary-hover: #1d4ed8;
+  --rfz-primary-fg: #ffffff;
+  --rfz-accent: #e2e8f0;
+  --rfz-accent-fg: #0f172a;
+  --rfz-ring: #2563eb;
+  --rfz-selection: rgba(37, 99, 235, 0.14);
+
+  /* Semantic Status */
+  --rfz-success: #059669;
+  --rfz-success-subtle: rgba(5, 150, 105, 0.12);
+  --rfz-warning: #d97706;
+  --rfz-warning-subtle: rgba(217, 119, 6, 0.12);
+  --rfz-destructive: #dc2626;
+  --rfz-destructive-subtle: rgba(220, 38, 38, 0.11);
+  --rfz-info: #0284c7;
+  --rfz-info-subtle: rgba(2, 132, 199, 0.12);
+
+  /* Borders & Inputs */
+  --rfz-border: rgba(15, 23, 42, 0.1);
+  --rfz-border-strong: rgba(15, 23, 42, 0.2);
+  --rfz-border-subtle: rgba(15, 23, 42, 0.06);
+  --rfz-input-bg: #ffffff;
+
+  /* Mica Translucent Tokens (Light) */
+  --rfz-mica-workspace: rgba(230, 234, 241, 0.74);
+  --rfz-mica-floating: rgba(255, 255, 255, 0.78);
+  --rfz-mica-overlay: rgba(250, 251, 254, 0.86);
+
+  /* Elevation Shadows */
+  --rfz-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --rfz-shadow-md: 0 8px 24px -4px rgba(15, 23, 42, 0.1);
+  --rfz-shadow-lg: 0 18px 40px -8px rgba(15, 23, 42, 0.14);
+  --rfz-shadow-overlay: 0 24px 60px -12px rgba(15, 23, 42, 0.18);
+
+  /* Thick Translucent Slider (Light) */
+  --rfz-slider-track: #f1f4f9;
+  --rfz-slider-track-translucent: rgba(255, 255, 255, 0.64);
+  --rfz-slider-fill: #070a12;
+  --rfz-slider-indicator: rgba(255, 255, 255, 0.92);
+  --rfz-slider-border: rgba(15, 23, 42, 0.14);
+}
+
+/* Typography & Base Spacing Tokens */
+:root {
+  --rfz-font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --rfz-font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --rfz-space-1: 0.25rem;  /* 4px */
+  --rfz-space-2: 0.5rem;   /* 8px */
+  --rfz-space-3: 0.75rem;  /* 12px */
+  --rfz-space-4: 1rem;     /* 16px */
+  --rfz-space-5: 1.25rem;  /* 20px */
+  --rfz-space-6: 1.5rem;   /* 24px */
+  --rfz-space-8: 2rem;     /* 32px */
+  --rfz-space-12: 3rem;    /* 48px */
+
+  /* Radius Scale */
+  --rfz-radius-sm: 0.25rem;
+  --rfz-radius-md: 0.5rem;
+  --rfz-radius-lg: 0.75rem;
+  --rfz-radius-dialog: 0.875rem;
+  --rfz-radius-popover: 0.625rem;
+  --rfz-radius-full: 9999px;
+
+  /* Motion Tokens */
+  --rfz-duration-fast: 140ms;
+  --rfz-duration-base: 250ms;
+  --rfz-duration-layout: 300ms;
+  --rfz-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --rfz-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Backdrop Blur */
+  --rfz-blur-sm: 10px;
+  --rfz-blur-md: 18px;
+  --rfz-blur-lg: 26px;
+}
+
+/* Density Mode: Mira / official shadcn base-mira (Comfortable) */
+:root,
+[data-density="comfortable"],
+[data-density="mira"],
+[data-shadcn-style="mira"] {
+  --rfz-panel-gap: 1rem;
+  --rfz-panel-padding: 1rem;     /* --spacing(4) */
+  --rfz-panel-margin: 0.75rem;
+  --rfz-section-gap: 2rem;
+  --rfz-dialog-gap: 1rem;
+  --rfz-control-height: 1.75rem; /* h-7 (28px) */
+  --rfz-control-px: 0.5rem;      /* px-2 (8px) */
+  --rfz-switch-h: 1.25rem;
+  --rfz-switch-w: 2.25rem;
+  --rfz-switch-thumb: 1rem;
+  --rfz-switch-translate: 1rem;
+  --rfz-slider-height: 2.5rem;
+  --rfz-slider-radius: 0.75rem;
+  --rfz-radius-sm: 0.125rem;     /* rounded-sm */
+  --rfz-radius-md: 0.375rem;     /* rounded-md */
+  --rfz-radius-lg: 0.5rem;       /* rounded-lg */
+  --rfz-radius-dialog: 0.5rem;   /* rounded-lg */
+  --rfz-radius-popover: 0.375rem;/* rounded-md */
+  --rfz-radius-panel: 0.5rem;    /* rounded-lg */
+  --rfz-radius-pill: 9999px;
+  --rfz-row-height: 2.25rem;
+}
+
+/* Density Mode: Lyra / official shadcn base-lyra (Compact, sharp 0px geometry) */
+[data-density="compact"],
+[data-density="lyra"],
+[data-shadcn-style="lyra"] {
+  --rfz-panel-gap: 0px;
+  --rfz-panel-padding: 1rem;     /* --spacing(4) */
+  --rfz-panel-margin: 0px;
+  --rfz-section-gap: 1rem;
+  --rfz-dialog-gap: 0.75rem;
+  --rfz-control-height: 2rem;    /* h-8 (32px) */
+  --rfz-control-px: 0.625rem;    /* px-2.5 (10px) */
+  --rfz-switch-h: 1rem;
+  --rfz-switch-w: 1.75rem;
+  --rfz-switch-thumb: 0.75rem;
+  --rfz-switch-translate: 0.75rem;
+  --rfz-slider-height: 2rem;
+  --rfz-slider-radius: 0px;
+  --rfz-radius-sm: 0px;          /* rounded-none */
+  --rfz-radius-md: 0px;          /* rounded-none */
+  --rfz-radius-lg: 0px;          /* rounded-none */
+  --rfz-radius-dialog: 0px;      /* rounded-none */
+  --rfz-radius-popover: 0px;     /* rounded-none */
+  --rfz-radius-panel: 0px;       /* rounded-none */
+  --rfz-radius-pill: 0px;        /* rounded-none */
+  --rfz-row-height: 2rem;
+}
+
+/* Reduced Motion */
+[data-reduced-motion="true"] {
+  --rfz-duration-fast: 0ms;
+  --rfz-duration-base: 0ms;
+  --rfz-duration-layout: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduced-motion="false"]) {
+    --rfz-duration-fast: 0ms;
+    --rfz-duration-base: 0ms;
+    --rfz-duration-layout: 0ms;
+  }
+}

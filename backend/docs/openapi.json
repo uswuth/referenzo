@@ -1,0 +1,221 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Referenzo API",
+    "version": "0.1.0",
+    "description": "Referenzo Context Engineering Platform API"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "responses": {
+          "200": { "description": "Service and database health status" }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "summary": "Register a new Referenzo account",
+        "responses": {
+          "201": { "description": "Account created; email verification required" },
+          "409": { "description": "Email already exists" },
+          "422": { "description": "Validation error" }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Authenticate with email and password",
+        "responses": {
+          "200": { "description": "Session cookies and access token issued" },
+          "401": { "description": "Invalid credentials" },
+          "403": { "description": "Email not verified or account inactive" },
+          "429": { "description": "Rate limited or account locked" }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "summary": "Rotate refresh token cookie and issue fresh session",
+        "responses": {
+          "200": { "description": "Session refreshed" },
+          "401": { "description": "Invalid, expired, or reused refresh token" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Revoke current session",
+        "responses": { "200": { "description": "Logged out" } }
+      }
+    },
+    "/auth/logout-all": {
+      "post": {
+        "summary": "Revoke all active sessions for current user",
+        "responses": { "200": { "description": "All sessions revoked" } }
+      }
+    },
+    "/auth/verify-email": {
+      "post": {
+        "summary": "Verify email address using token",
+        "responses": { "200": { "description": "Email verified" } }
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "summary": "Request password reset email",
+        "responses": { "200": { "description": "Request accepted" } }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "summary": "Reset password and revoke all active sessions",
+        "responses": { "200": { "description": "Password reset" } }
+      }
+    },
+    "/auth/change-email": {
+      "post": {
+        "summary": "Request primary email change verification",
+        "responses": { "200": { "description": "Verification sent" } }
+      }
+    },
+    "/auth/deactivate": {
+      "post": {
+        "summary": "Deactivate current account",
+        "responses": { "200": { "description": "Account deactivated" } }
+      }
+    },
+    "/auth/account": {
+      "delete": {
+        "summary": "Delete current account",
+        "responses": { "200": { "description": "Account deleted" } }
+      }
+    },
+    "/sessions": {
+      "get": {
+        "summary": "List active sessions for current user",
+        "responses": { "200": { "description": "Active sessions" } }
+      }
+    },
+    "/sessions/{id}": {
+      "delete": {
+        "summary": "Revoke a specific active session",
+        "responses": { "200": { "description": "Session revoked" } }
+      }
+    },
+    "/profiles/me": {
+      "get": {
+        "summary": "Get personal account profile",
+        "responses": { "200": { "description": "Personal account profile" } }
+      },
+      "put": {
+        "summary": "Update personal profile",
+        "responses": { "200": { "description": "Updated personal account profile" } }
+      }
+    },
+    "/profiles/me/address": {
+      "put": {
+        "summary": "Update personal billing/contact address",
+        "responses": { "200": { "description": "Updated address" } }
+      }
+    },
+    "/geography/countries": {
+      "get": {
+        "summary": "Search countries",
+        "responses": { "200": { "description": "Matching countries" } }
+      }
+    },
+    "/geography/countries/{iso2}/states": {
+      "get": {
+        "summary": "List states for a country",
+        "responses": { "200": { "description": "Matching states" } }
+      }
+    },
+    "/geography/states/{stateId}/cities": {
+      "get": {
+        "summary": "List cities for a state",
+        "responses": { "200": { "description": "Matching cities" } }
+      }
+    },
+    "/geography/countries/{iso2}/postal-codes": {
+      "get": {
+        "summary": "Search postal codes in a country",
+        "responses": { "200": { "description": "Matching postal codes" } }
+      }
+    },
+    "/geography/countries/{iso2}/timezones": {
+      "get": {
+        "summary": "List timezones for a country",
+        "responses": { "200": { "description": "Country timezones" } }
+      }
+    },
+    "/workspaces": {
+      "get": {
+        "summary": "List workspaces for current user",
+        "responses": { "200": { "description": "Workspace list" } }
+      },
+      "post": {
+        "summary": "Create a workspace",
+        "responses": { "201": { "description": "Workspace created" } }
+      }
+    },
+    "/workspaces/invitations/accept": {
+      "post": {
+        "summary": "Accept workspace invitation",
+        "responses": { "200": { "description": "Joined workspace" } }
+      }
+    },
+    "/workspaces/{id}": {
+      "get": {
+        "summary": "Get workspace details",
+        "responses": { "200": { "description": "Workspace details" } }
+      }
+    },
+    "/workspaces/{id}/members": {
+      "get": {
+        "summary": "List workspace members",
+        "responses": { "200": { "description": "Workspace members" } }
+      }
+    },
+    "/workspaces/{id}/invitations": {
+      "post": {
+        "summary": "Invite member to workspace",
+        "responses": { "201": { "description": "Invitation sent" } }
+      }
+    },
+    "/workspaces/{workspaceId}/agents": {
+      "get": {
+        "summary": "List MCP agents in workspace",
+        "responses": { "200": { "description": "MCP agents" } }
+      },
+      "post": {
+        "summary": "Register an MCP agent",
+        "responses": { "201": { "description": "MCP agent registered with secret" } }
+      }
+    },
+    "/workspaces/{workspaceId}/agents/{agentId}/rotate-credential": {
+      "post": {
+        "summary": "Rotate MCP agent credential",
+        "responses": { "200": { "description": "New secret issued" } }
+      }
+    },
+    "/workspaces/{workspaceId}/agents/{agentId}/revoke": {
+      "post": {
+        "summary": "Revoke MCP agent",
+        "responses": { "200": { "description": "Agent revoked" } }
+      }
+    },
+    "/workspaces/{workspaceId}/agents/{agentId}/permissions": {
+      "put": {
+        "summary": "Replace MCP agent scopes",
+        "responses": { "200": { "description": "Updated agent permissions" } }
+      }
+    }
+  }
+}

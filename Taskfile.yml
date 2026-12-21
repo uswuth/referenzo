@@ -1,0 +1,91 @@
+version: "3"
+
+tasks:
+  install:
+    desc: Install frontend and backend dependencies
+    cmds:
+      - pnpm --dir apps/frontend install
+      - cmd: go mod tidy
+        dir: backend
+
+  dev:backend:
+    desc: Start Go Fiber v3 backend server
+    dir: backend
+    cmds:
+      - go run ./cmd/server
+
+  dev:backend:watch:
+    desc: Start Go Fiber v3 backend with Air hot reload
+    dir: backend
+    cmds:
+      - air -c .air.toml
+
+  dev:frontend:
+    desc: Start React Vite+ dev server
+    dir: apps/frontend
+    cmds:
+      - vp dev
+
+  dev:desktop:
+    desc: Start Wails v3 desktop application
+    dir: apps/desktop
+    cmds:
+      - wails3 dev
+
+  dev:storybook:
+    desc: Start Storybook dev server and MCP endpoint
+    dir: apps/frontend
+    cmds:
+      - pnpm run storybook
+
+  build:storybook:
+    desc: Build static Storybook site
+    dir: apps/frontend
+    cmds:
+      - pnpm run build-storybook
+
+  build:web:
+    desc: Build standalone React web application with Vite+
+    dir: apps/frontend
+    cmds:
+      - vp build
+
+  build:backend:
+    desc: Build Go backend server binary
+    dir: backend
+    cmds:
+      - go build -o bin/server.exe ./cmd/server
+
+  build:desktop:
+    desc: Build Wails v3 desktop application
+    dir: apps/desktop
+    cmds:
+      - wails3 build
+
+  migrate:
+    desc: Sync SQLite schemas from Go structs using GORM AutoMigrate
+    dir: backend
+    cmds:
+      - go run ./cmd/migrate
+
+  seed:
+    desc: Run all registered module seeders (idempotent)
+    dir: backend
+    cmds:
+      - go run ./cmd/seed
+
+  test:
+    desc: Run Go and frontend checks
+    cmds:
+      - cmd: go test -v ./...
+        dir: backend
+      - cmd: vp test
+        dir: apps/frontend
+
+  lint:
+    desc: Run Go vet and Vite+ lint
+    cmds:
+      - cmd: go vet ./...
+        dir: backend
+      - cmd: vp lint
+        dir: apps/frontend

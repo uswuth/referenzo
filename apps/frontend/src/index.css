@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@import "lenis/dist/lenis.css";
+@import "./styles/tokens.css";
+
+* {
+  border-color: var(--rfz-border);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--rfz-surface-app);
+  color: var(--rfz-fg);
+  font-family: var(--rfz-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition:
+    background-color var(--rfz-duration-base) var(--rfz-ease-standard),
+    color var(--rfz-duration-base) var(--rfz-ease-standard);
+}
+
+::selection {
+  background-color: var(--rfz-selection);
+}
+
+/* Adaptive Panel Surface (respects Mira / Lyra density) */
+.rfz-panel {
+  background-color: var(--rfz-surface-primary);
+  border: 1px solid var(--rfz-border);
+  border-radius: var(--rfz-radius-panel);
+  padding: var(--rfz-panel-padding);
+  transition:
+    background-color var(--rfz-duration-base) var(--rfz-ease-standard),
+    border-color var(--rfz-duration-base) var(--rfz-ease-standard),
+    border-radius var(--rfz-duration-layout) var(--rfz-ease-standard),
+    padding var(--rfz-duration-layout) var(--rfz-ease-standard);
+}
+
+/* Mica / Translucent Surface Helpers */
+.rfz-mica-workspace {
+  background-color: var(--rfz-surface-workspace);
+}
+
+.rfz-mica-floating {
+  background-color: var(--rfz-surface-floating);
+}
+
+.rfz-mica-overlay {
+  background-color: var(--rfz-surface-overlay);
+}
+
+.rfz-slider-track {
+  background-color: var(--rfz-slider-track);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  [data-transparency="true"] .rfz-mica-workspace {
+    background-color: var(--rfz-mica-workspace);
+    backdrop-filter: blur(var(--rfz-blur-md));
+    -webkit-backdrop-filter: blur(var(--rfz-blur-md));
+  }
+
+  [data-transparency="true"] .rfz-mica-floating {
+    background-color: var(--rfz-mica-floating);
+    backdrop-filter: blur(var(--rfz-blur-md));
+    -webkit-backdrop-filter: blur(var(--rfz-blur-md));
+  }
+
+  [data-transparency="true"] .rfz-mica-overlay {
+    background-color: var(--rfz-mica-overlay);
+    backdrop-filter: blur(var(--rfz-blur-lg));
+    -webkit-backdrop-filter: blur(var(--rfz-blur-lg));
+  }
+
+  [data-transparency="true"] .rfz-slider-track {
+    background-color: var(--rfz-slider-track-translucent);
+    backdrop-filter: blur(var(--rfz-blur-md));
+    -webkit-backdrop-filter: blur(var(--rfz-blur-md));
+  }
+}
