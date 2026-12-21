@@ -11,5 +11,6 @@ func RegisterBeans() error {
 		shared.BeanDef{ID: shared.BeanMcpAgentRepository, Type: reflect.TypeOf((*McpAgentRepository)(nil))},
 		shared.BeanDef{ID: shared.BeanMcpAgentService, Type: reflect.TypeOf((*McpAgentService)(nil))},
 		shared.BeanDef{ID: shared.BeanMcpAgentController, Type: reflect.TypeOf((*McpAgentController)(nil))},
+		shared.BeanDef{ID: shared.BeanMcpAgentCatalogSeeder, Type: reflect.TypeOf((*McpAgentCatalogSeeder)(nil))},
 	)
 }

@@ -12,6 +12,7 @@ import (
 var (
 	ErrAgentNotFound      = errors.New("mcp agent not found")
 	ErrCredentialNotFound = errors.New("mcp credential not found")
+	ErrCatalogNotFound    = errors.New("mcp agent catalog entry not found")
 )
 
 type McpAgentRepositoryInterface interface {
@@ -28,6 +29,10 @@ type McpAgentRepositoryInterface interface {
 	RotateCredential(ctx context.Context, agentID uuid.UUID, next *McpCredential, evt *McpConnectionEvent, now time.Time) error
 	RevokeAgent(ctx context.Context, agentID uuid.UUID, evt *McpConnectionEvent, now time.Time) error
 	ReplacePermissions(ctx context.Context, agentID uuid.UUID, perms []McpPermission, evt *McpConnectionEvent) error
+	ListCatalog(ctx context.Context) ([]McpAgentCatalog, error)
+	FindCatalogBySlug(ctx context.Context, slug string) (*McpAgentCatalog, error)
+	FindCatalogBySlugs(ctx context.Context, slugs []string) (map[string]McpAgentCatalog, error)
+	UpsertCatalogEntries(ctx context.Context, entries []McpAgentCatalog) (inserted int, updated int, err error)
 }
 
 type McpAgentRepository struct {
@@ -216,4 +221,89 @@ func (r *McpAgentRepository) ReplacePermissions(ctx context.Context, agentID uui
 		}
 		return nil
 	})
+}
+
+func (r *McpAgentRepository) ListCatalog(ctx context.Context) ([]McpAgentCatalog, error) {
+	items := make([]McpAgentCatalog, 0)
+	err := r.DB.WithContext(ctx).Order("canonical_name ASC").Find(&items).Error
+	return items, err
+}
+
+func (r *McpAgentRepository) FindCatalogBySlug(ctx context.Context, slug string) (*McpAgentCatalog, error) {
+	var entry McpAgentCatalog
+	if err := r.DB.WithContext(ctx).First(&entry, "slug = ?", slug).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrCatalogNotFound
+		}
+		return nil, err
+	}
+	return &entry, nil
+}
+
+func (r *McpAgentRepository) FindCatalogBySlugs(ctx context.Context, slugs []string) (map[string]McpAgentCatalog, error) {
+	out := make(map[string]McpAgentCatalog, len(slugs))
+	if len(slugs) == 0 {
+		return out, nil
+	}
+	var rows []McpAgentCatalog
+	if err := r.DB.WithContext(ctx).Where("slug IN ?", slugs).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.Slug] = row
+	}
+	return out, nil
+}
+
+func (r *McpAgentRepository) UpsertCatalogEntries(ctx context.Context, entries []McpAgentCatalog) (int, int, error) {
+	inserted, updated := 0, 0
+	err := r.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var existing []McpAgentCatalog
+		if err := tx.Find(&existing).Error; err != nil {
+			return err
+		}
+		present := make(map[string]McpAgentCatalog, len(existing))
+		for _, row := range existing {
+			present[row.Slug] = row
+		}
+		for i := range entries {
+			next := entries[i]
+			prev, ok := present[next.Slug]
+			if !ok {
+				if err := tx.Create(&next).Error; err != nil {
+					return err
+				}
+				present[next.Slug] = next
+				inserted++
+				continue
+			}
+			if prev.CanonicalName == next.CanonicalName &&
+				prev.Vendor == next.Vendor &&
+				prev.AgentType == next.AgentType &&
+				prev.IconFile == next.IconFile &&
+				prev.IconURL == next.IconURL &&
+				prev.IconSource == next.IconSource &&
+				prev.IconLicense == next.IconLicense &&
+				prev.WebsiteURL == next.WebsiteURL {
+				continue
+			}
+			if err := tx.Model(&McpAgentCatalog{}).Where("id = ?", prev.ID.String()).Updates(map[string]any{
+				"canonical_name": next.CanonicalName,
+				"vendor":         next.Vendor,
+				"agent_type":     next.AgentType,
+				"icon_file":      next.IconFile,
+				"icon_url":       next.IconURL,
+				"icon_source":    next.IconSource,
+				"icon_license":   next.IconLicense,
+				"website_url":    next.WebsiteURL,
+				"updated_at":     next.UpdatedAt,
+			}).Error; err != nil {
+				return err
+			}
+			present[next.Slug] = next
+			updated++
+		}
+		return nil
+	})
+	return inserted, updated, err
 }

@@ -1,39 +1,109 @@
+import { cva, type VariantProps } from "class-variance-authority";
 import { Slider as SliderPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-export function Slider({ className, ...props }: ComponentProps<typeof SliderPrimitive.Root>) {
+const sliderRootVariants = cva(
+  "group/slider rfz-slider-track relative isolate flex w-full touch-none select-none items-center overflow-hidden rounded-[var(--rfz-slider-radius)] px-[var(--rfz-slider-inset)] transition-[border-radius,height,background-color] duration-[var(--rfz-duration-layout)] ease-[var(--rfz-ease-standard)] has-[[data-disabled]]:cursor-not-allowed has-[[data-disabled]]:opacity-50",
+  {
+    variants: {
+      size: {
+        sm: "h-[calc(var(--rfz-slider-height)-0.5rem)] [--rfz-slider-track-h:calc(var(--rfz-slider-height)-0.5rem)]",
+        default: "h-[var(--rfz-slider-height)] [--rfz-slider-track-h:var(--rfz-slider-height)]",
+        lg: "h-[calc(var(--rfz-slider-height)+0.5rem)] [--rfz-slider-track-h:calc(var(--rfz-slider-height)+0.5rem)]",
+      },
+      variant: {
+        default: "[--rfz-slider-active-fill:var(--rfz-slider-fill)]",
+        accent: "[--rfz-slider-active-fill:var(--rfz-primary)]",
+      },
+    },
+    defaultVariants: {
+      size: "default",
+      variant: "default",
+    },
+  },
+);
+
+const sliderThumbVariants = cva(
+  "rfz-slider-thumb block cursor-grab rounded-[var(--rfz-slider-thumb-radius)] outline-none transition-[transform,box-shadow,border-radius,height,width] duration-[var(--rfz-duration-fast)] ease-[var(--rfz-ease-standard)] focus-visible:ring-2 focus-visible:ring-[var(--rfz-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--rfz-slider-track)] active:scale-[0.97] active:cursor-grabbing disabled:pointer-events-none disabled:opacity-50",
+  {
+    variants: {
+      size: {
+        sm: "h-[calc(var(--rfz-slider-height)-0.5rem-var(--rfz-slider-inset)*2)] w-[calc(var(--rfz-slider-thumb-w)-0.375rem)]",
+        default: "h-[calc(var(--rfz-slider-height)-var(--rfz-slider-inset)*2)] w-[var(--rfz-slider-thumb-w)]",
+        lg: "h-[calc(var(--rfz-slider-height)+0.5rem-var(--rfz-slider-inset)*2)] w-[calc(var(--rfz-slider-thumb-w)+0.25rem)]",
+      },
+    },
+    defaultVariants: {
+      size: "default",
+    },
+  },
+);
+
+export type SliderProps = ComponentProps<typeof SliderPrimitive.Root> &
+  VariantProps<typeof sliderRootVariants> & {
+    showTicks?: boolean;
+  };
+
+export function Slider({
+  className,
+  size,
+  variant,
+  min = 0,
+  max = 100,
+  step = 1,
+  showTicks,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  ...props
+}: SliderProps) {
+  const span = max - min;
+  const intervalCount = step > 0 && span > 0 ? Math.floor(span / step) : 0;
+  const isStepped = step > 1 && intervalCount >= 2 && intervalCount <= 20;
+  const shouldShowTicks = showTicks ?? isStepped;
+  const tickStops =
+    shouldShowTicks && intervalCount >= 2 && intervalCount <= 20
+      ? Array.from({ length: intervalCount + 1 }, (_, i) => ((i * step) / span) * 100)
+      : [];
+
   return (
-    <SliderPrimitive.Root
-      className={cn(
-        "group/slider relative flex h-[var(--rfz-slider-height)] w-full touch-none select-none items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
-        className,
-      )}
-      {...props}
-    >
-      <SliderPrimitive.Track
-        className={cn(
-          "rfz-slider-track relative h-full w-full grow overflow-hidden rounded-[var(--rfz-slider-radius)] border border-[var(--rfz-slider-border)] shadow-[var(--rfz-shadow-sm)] transition-[border-radius,height,background-color] duration-[var(--rfz-duration-layout)] ease-[var(--rfz-ease-standard)]",
-        )}
+    <div className={cn(sliderRootVariants({ size, variant }), className)}>
+      <SliderPrimitive.Root
+        data-slot="slider"
+        data-stepped={isStepped ? "true" : undefined}
+        min={min}
+        max={max}
+        step={step}
+        className="relative flex h-full w-full touch-none select-none items-center"
+        {...props}
       >
-        <SliderPrimitive.Range
-          className={cn(
-            "absolute h-full rounded-[var(--rfz-slider-radius)] bg-[var(--rfz-slider-fill)] transition-[border-radius] duration-[var(--rfz-duration-layout)] ease-[var(--rfz-ease-standard)]",
-          )}
-        />
-      </SliderPrimitive.Track>
-      <SliderPrimitive.Thumb
-        className={cn(
-          "flex h-[var(--rfz-slider-height)] w-5 cursor-grab items-center justify-center rounded-[var(--rfz-slider-radius)] outline-none transition-transform duration-[var(--rfz-duration-fast)] ease-[var(--rfz-ease-standard)] focus-visible:ring-2 focus-visible:ring-[var(--rfz-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--rfz-surface-app)] active:cursor-grabbing disabled:pointer-events-none disabled:opacity-50",
+        <SliderPrimitive.Track data-slot="slider-track" className="relative h-full w-full grow">
+          <SliderPrimitive.Range data-slot="slider-range" className="sr-only" />
+        </SliderPrimitive.Track>
+
+        {tickStops.length > 0 && (
+          <span
+            data-slot="slider-ticks"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-[calc(var(--rfz-slider-thumb-w)/2)] right-[calc(var(--rfz-slider-thumb-w)/2)] z-[1]"
+          >
+            {tickStops.map((percent) => (
+              <span
+                key={percent}
+                className="rfz-slider-tick absolute top-1/2"
+                style={{ left: `${percent}%` }}
+              />
+            ))}
+          </span>
         )}
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "block h-[56%] w-[3px] rounded-[var(--rfz-radius-pill)] bg-[var(--rfz-slider-indicator)] shadow-[var(--rfz-shadow-sm)] transition-transform duration-[var(--rfz-duration-fast)] ease-[var(--rfz-ease-standard)] group-hover/slider:scale-y-105 group-active/slider:scale-y-95",
-          )}
+
+        <SliderPrimitive.Thumb
+          data-slot="slider-thumb"
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledBy}
+          className={cn(sliderThumbVariants({ size }), "relative z-[2]")}
         />
-      </SliderPrimitive.Thumb>
-    </SliderPrimitive.Root>
+      </SliderPrimitive.Root>
+    </div>
   );
 }

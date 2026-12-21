@@ -56,6 +56,7 @@ func AllModels() []any {
 		&workspaces.WorkspaceMember{},
 		&workspaces.WorkspaceInvitation{},
 		&mcpagents.McpAgent{},
+		&mcpagents.McpAgentCatalog{},
 		&mcpagents.McpAgentProfile{},
 		&mcpagents.McpCredential{},
 		&mcpagents.McpPermission{},
