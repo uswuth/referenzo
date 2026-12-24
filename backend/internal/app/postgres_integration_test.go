@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -348,7 +349,7 @@ func TestPostgresConcurrencyAndIntegrity(t *testing.T) {
 					for j := 0; j < 5; j++ {
 						if _, err := nodeSvc.CreateChild(ctx, wsID, spaceID, graphID, rootA, actor, nodes.CreateRequest{
 							NodeType: nodes.NodeTypeDocumentation,
-							Name:     "Lock Child",
+							Name:     fmt.Sprintf("Lock Child %d-%d", idx, j),
 						}); err != nil {
 							t.Errorf("create child failed: %v", err)
 						}
