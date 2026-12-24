@@ -43,6 +43,7 @@ export const authResponseSchema = z.object({
 
 export const addressSchema = z.object({
   country_id: z.string(),
+  country_name: z.string().optional(),
   state_id: z.string(),
   city_id: z.string(),
   postal_code: z.string(),
@@ -80,6 +81,7 @@ export const countrySchema = z.object({
   ISO2: z.string(),
   ISO3: z.string(),
   Name: z.string(),
+  FlagEmoji: z.string().optional(),
 });
 
 export const stateSchema = z.object({
@@ -88,11 +90,27 @@ export const stateSchema = z.object({
   StateCode: z.string(),
 });
 
+export const citySchema = z.object({
+  ID: z.number(),
+  Name: z.string(),
+});
+
+export const postalCodeSchema = z.object({
+  ID: z.number(),
+  CountryID: z.number(),
+  StateID: z.number().nullable().optional(),
+  CityID: z.number().nullable().optional(),
+  PostalCode: z.string(),
+});
+
 export type HealthInfo = z.infer<typeof healthSchema>;
 export type AuthResponse = z.infer<typeof authResponseSchema>;
 export type Address = z.infer<typeof addressSchema>;
 export type PersonalAccount = z.infer<typeof personalAccountSchema>;
 export type SessionInfo = z.infer<typeof sessionSchema>;
+export type CountryOption = z.infer<typeof countrySchema>;
+export type StateOption = z.infer<typeof stateSchema>;
+export type CityOption = z.infer<typeof citySchema>;
 
 export class ApiClientError extends Error {
   readonly code: string;
@@ -193,18 +211,111 @@ export function redactSensitivePayload(value: unknown): unknown {
   return value;
 }
 
-async function request<T>(
+export interface RequestOptions {
+  /** External AbortSignal (e.g. from TanStack Query or component lifecycle). */
+  signal?: AbortSignal;
+  /** Cancel any previous in-flight request sharing the same cancelKey (default: true for GET). */
+  cancelPrevious?: boolean;
+  /** Group key for cancellation (defaults to `${method}:${pathWithoutQuery}`). */
+  cancelKey?: string;
+  /**
+   * When true, this request runs in the background and is NEVER aborted by newer
+   * requests or `cancelPendingRequests()` (e.g. long-running generation tasks).
+   */
+  background?: boolean;
+}
+
+const inFlightControllers = new Map<string, AbortController>();
+
+function defaultCancelKey(method: string, path: string): string {
+  const basePath = path.split("?")[0] ?? path;
+  return `${method}:${basePath}`;
+}
+
+export function isCancelledError(error: unknown): boolean {
+  if (error instanceof ApiClientError && error.code === "CANCELLED") {
+    return true;
+  }
+  if (axios.isCancel(error)) {
+    return true;
+  }
+  if (error instanceof AxiosError && error.code === "ERR_CANCELED") {
+    return true;
+  }
+  if (error instanceof DOMException && error.name === "AbortError") {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Gracefully aborts all tracked non-background in-flight API requests.
+ * Background requests (`background: true`) are intentionally left running.
+ */
+export function cancelPendingRequests(keyPrefix?: string): number {
+  let cancelled = 0;
+  for (const [key, controller] of inFlightControllers.entries()) {
+    if (!keyPrefix || key.startsWith(keyPrefix)) {
+      controller.abort("navigation");
+      inFlightControllers.delete(key);
+      cancelled++;
+    }
+  }
+  return cancelled;
+}
+
+export function getInFlightRequestCount(): number {
+  return inFlightControllers.size;
+}
+
+export async function apiRequest<T>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   schema: z.ZodType<T>,
   data?: unknown,
+  options?: RequestOptions,
 ): Promise<T> {
   const url = `${getApiBaseUrl()}${path}`;
   const startedAt = performance.now();
   const recordLog = useInspectorStore.getState().addLog;
 
+  const isBackground = options?.background === true;
+  const shouldCancelPrevious = !isBackground && (options?.cancelPrevious ?? method === "GET");
+  const cancelKey = options?.cancelKey ?? defaultCancelKey(method, path);
+
+  let controller: AbortController | null = null;
+  let detachExternalAbort: (() => void) | null = null;
+  let requestSignal: AbortSignal | undefined = options?.signal;
+
+  if (!isBackground) {
+    if (shouldCancelPrevious) {
+      const existing = inFlightControllers.get(cancelKey);
+      if (existing) {
+        existing.abort("superseded");
+        inFlightControllers.delete(cancelKey);
+      }
+    }
+    controller = new AbortController();
+    inFlightControllers.set(cancelKey, controller);
+    if (options?.signal) {
+      if (options.signal.aborted) {
+        controller.abort(options.signal.reason);
+      } else {
+        const onExternalAbort = () => controller?.abort(options.signal?.reason);
+        options.signal.addEventListener("abort", onExternalAbort, { once: true });
+        detachExternalAbort = () => options.signal?.removeEventListener("abort", onExternalAbort);
+      }
+    }
+    requestSignal = controller.signal;
+  }
+
   try {
-    const response = await httpClient.request<unknown>({ method, url, data });
+    const response = await httpClient.request<unknown>({
+      method,
+      url,
+      data,
+      signal: requestSignal,
+    });
     const durationMs = Math.round(performance.now() - startedAt);
     const parsed = createSuccessSchema(schema).safeParse(response.data);
 
@@ -242,6 +353,16 @@ async function request<T>(
   } catch (error) {
     if (error instanceof ApiClientError) {
       throw error;
+    }
+
+    if (isCancelledError(error)) {
+      throw new ApiClientError({
+        message: "Request cancelled",
+        code: "CANCELLED",
+        status: 0,
+        requestId: "",
+        retryable: false,
+      });
     }
 
     const durationMs = Math.round(performance.now() - startedAt);
@@ -295,22 +416,31 @@ async function request<T>(
       requestId: "",
       retryable: true,
     });
+  } finally {
+    detachExternalAbort?.();
+    if (controller && inFlightControllers.get(cancelKey) === controller) {
+      inFlightControllers.delete(cancelKey);
+    }
   }
 }
 
+const request = apiRequest;
+
 export const api = {
-  getHealth: () => request("GET", "/health", healthSchema),
+  getHealth: (options?: RequestOptions) => request("GET", "/health", healthSchema, undefined, options),
 
   register: (payload: { full_name: string; display_name?: string; email: string; password: string }) =>
     request("POST", "/auth/register", registerResponseSchema, payload),
   login: (payload: { email: string; password: string }) =>
     request("POST", "/auth/login", authResponseSchema, payload),
   logout: async () => {
+    cancelPendingRequests();
     const res = await request("POST", "/auth/logout", z.object({ logged_out: z.boolean() }));
     useInspectorStore.getState().clearLogs();
     return res;
   },
   logoutAll: async () => {
+    cancelPendingRequests();
     const res = await request("POST", "/auth/logout-all", z.object({ logged_out_all: z.boolean() }));
     useInspectorStore.getState().clearLogs();
     return res;
@@ -322,35 +452,89 @@ export const api = {
   forgotPassword: (email: string) =>
     request("POST", "/auth/forgot-password", z.object({ accepted: z.boolean() }), { email }),
   deactivateAccount: async () => {
+    cancelPendingRequests();
     const res = await request("POST", "/auth/deactivate", z.object({ deactivated: z.boolean() }));
     useInspectorStore.getState().clearLogs();
     return res;
   },
 
-  getMyProfile: () => request("GET", "/profiles/me", personalAccountSchema),
-  updateMyProfile: (payload: {
-    full_name?: string;
-    display_name?: string;
-    username?: string;
-    phone_number?: string;
-    profile_image?: string;
-  }) => request("PATCH", "/profiles/me", personalAccountSchema, payload),
-  updateMyAddress: (payload: {
-    country_id?: string;
-    state_id?: string;
-    city_id?: string;
-    postal_code?: string;
-    street_line?: string;
-  }) => request("PATCH", "/profiles/me/address", addressSchema, payload),
+  getMyProfile: (options?: RequestOptions) =>
+    request("GET", "/profiles/me", personalAccountSchema, undefined, options),
+  updateMyProfile: (
+    payload: {
+      full_name?: string;
+      display_name?: string;
+      username?: string;
+      phone_number?: string;
+      profile_image?: string;
+    },
+    options?: RequestOptions,
+  ) => request("PATCH", "/profiles/me", personalAccountSchema, payload, options),
+  updateMyAddress: (
+    payload: {
+      country_id?: string;
+      state_id?: string;
+      city_id?: string;
+      postal_code?: string;
+      street_line?: string;
+    },
+    options?: RequestOptions,
+  ) => request("PATCH", "/profiles/me/address", addressSchema, payload, options),
 
-  listSessions: () => request("GET", "/sessions", z.array(sessionSchema)),
+  listSessions: (options?: RequestOptions) =>
+    request("GET", "/sessions", z.array(sessionSchema), undefined, options),
   revokeSession: (id: string) =>
     request("DELETE", `/sessions/${id}`, z.object({ revoked: z.boolean(), id: z.string() })),
   revokeAllSessions: () =>
     request("POST", "/sessions/revoke-all", z.object({ revoked_all: z.boolean() })),
 
-  listCountries: (q = "") =>
-    request("GET", `/geography/countries?q=${encodeURIComponent(q)}`, z.array(countrySchema)),
-  listStates: (iso2: string) =>
-    request("GET", `/geography/countries/${encodeURIComponent(iso2)}/states`, z.array(stateSchema)),
+  getCountry: (iso2: string, options?: RequestOptions) =>
+    request(
+      "GET",
+      `/geography/countries/${encodeURIComponent(iso2)}`,
+      countrySchema,
+      undefined,
+      options,
+    ),
+  listCountries: (q = "", limit = 30, options?: RequestOptions) =>
+    request(
+      "GET",
+      `/geography/countries?q=${encodeURIComponent(q)}&limit=${limit}`,
+      z.array(countrySchema),
+      undefined,
+      { cancelKey: "GET:/geography/countries", ...options },
+    ),
+  listStates: (iso2: string, q = "", limit = 30, options?: RequestOptions) =>
+    request(
+      "GET",
+      `/geography/countries/${encodeURIComponent(iso2)}/states?q=${encodeURIComponent(q)}&limit=${limit}`,
+      z.array(stateSchema),
+      undefined,
+      { cancelKey: "GET:/geography/states", ...options },
+    ),
+  listCities: (stateId: number, q = "", limit = 30, options?: RequestOptions) =>
+    request(
+      "GET",
+      `/geography/states/${stateId}/cities?q=${encodeURIComponent(q)}&limit=${limit}`,
+      z.array(citySchema),
+      undefined,
+      { cancelKey: "GET:/geography/cities", ...options },
+    ),
+  listPostalCodes: (
+    countryCode: string,
+    params: { cityId?: number; q?: string; limit?: number } = {},
+    options?: RequestOptions,
+  ) => {
+    const qs = new URLSearchParams({ country_code: countryCode });
+    if (params.cityId) qs.set("city_id", String(params.cityId));
+    if (params.q) qs.set("q", params.q);
+    if (params.limit) qs.set("limit", String(params.limit));
+    return request(
+      "GET",
+      `/geography/postal-codes?${qs.toString()}`,
+      z.array(postalCodeSchema),
+      undefined,
+      { cancelKey: "GET:/geography/postal-codes", ...options },
+    );
+  },
 };

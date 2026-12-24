@@ -1,0 +1,41 @@
+# Local MCP client / agent session config (never commit secrets)
+opencode.json
+.opencode/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local databases & runtime data
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+backend/data/
+
+# Build outputs & binaries
+bin/
+dist/
+dist-ssr/
+tmp/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage/
+coverage.*
+
+# Logs
+*.log
+
+# Editor & OS
+.vscode/
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

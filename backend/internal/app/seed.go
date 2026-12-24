@@ -13,6 +13,7 @@ func SeedBeans() []string {
 	return []string{
 		shared.BeanGeographySeeder,
 		shared.BeanMcpAgentCatalogSeeder,
+		shared.BeanAuthDevSeeder,
 	}
 }
 

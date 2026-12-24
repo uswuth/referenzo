@@ -92,13 +92,13 @@ func TestRunSeedsIsIdempotentAndSeedsOnlyMissingCountries(t *testing.T) {
 
 	ctx := context.Background()
 
-	// First run should seed both geography and mcp_agent_catalog.
+	// First run should seed geography and mcp_agent_catalog; dev_account is skipped in test env.
 	first, err := application.RunSeeds(ctx)
 	if err != nil {
 		t.Fatalf("first RunSeeds failed: %v", err)
 	}
-	if len(first) != 2 || first[0].Module != "geography" || first[0].Skipped || first[1].Module != "mcp_agent_catalog" || first[1].Skipped {
-		t.Fatalf("expected geography and mcp_agent_catalog to be seeded on first run, got %+v", first)
+	if len(first) != 3 || first[0].Module != "geography" || first[0].Skipped || first[1].Module != "mcp_agent_catalog" || first[1].Skipped || first[2].Module != "dev_account" || !first[2].Skipped {
+		t.Fatalf("expected geography and mcp_agent_catalog seeded and dev_account skipped on first run, got %+v", first)
 	}
 
 	// Verify server-hosted catalog list & SVG icon endpoints work.
@@ -142,8 +142,8 @@ func TestRunSeedsIsIdempotentAndSeedsOnlyMissingCountries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second RunSeeds failed: %v", err)
 	}
-	if len(second) != 2 || second[0].Module != "geography" || !second[0].Skipped || second[1].Module != "mcp_agent_catalog" || !second[1].Skipped {
-		t.Fatalf("expected geography and mcp_agent_catalog to be skipped on second run, got %+v", second)
+	if len(second) != 3 || second[0].Module != "geography" || !second[0].Skipped || second[1].Module != "mcp_agent_catalog" || !second[1].Skipped || second[2].Module != "dev_account" || !second[2].Skipped {
+		t.Fatalf("expected all seeders skipped on second run, got %+v", second)
 	}
 
 	// Passing a mix of an existing country (IN) and a new country (NZ) should insert only NZ.

@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -23,4 +24,25 @@ func BindAndValidate[T any](c fiber.Ctx, validator *Validator) (T, error) {
 		return req, err
 	}
 	return req, nil
+}
+
+// ParsePaginationParams extracts limit and offset query parameters and clamps them.
+func ParsePaginationParams(c fiber.Ctx, defaultLimit, maxLimit int) (limit, offset int) {
+	limit, _ = strconv.Atoi(strings.TrimSpace(c.Query("limit")))
+	offset, _ = strconv.Atoi(strings.TrimSpace(c.Query("offset")))
+	return NormalizePagination(limit, offset, defaultLimit, maxLimit)
+}
+
+// NormalizePagination clamps pagination limit/offset into safe bounds.
+func NormalizePagination(limit, offset, defaultLimit, maxLimit int) (int, int) {
+	if limit <= 0 {
+		limit = defaultLimit
+	}
+	if limit > maxLimit {
+		limit = maxLimit
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	return limit, offset
 }

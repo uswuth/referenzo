@@ -1,6 +1,9 @@
 package mcpagents
 
 import (
+	"context"
+	"sync"
+
 	"github.com/gofiber/fiber/v3"
 
 	"referenzo/backend/internal/middleware"
@@ -9,7 +12,26 @@ import (
 
 type McpAgentController struct {
 	Service   McpAgentServiceInterface `di.inject:"mcp_agents.service"`
+	Events    EventPublisher           `di.inject:"mcp_agents.events"`
 	Validator *shared.Validator        `di.inject:"shared.validator"`
+
+	ctxMu       sync.RWMutex
+	shutdownCtx context.Context
+}
+
+// SetShutdownContext attaches an application-scoped context that terminates
+// long-lived SSE streams cleanly on graceful shutdown.
+func (ctrl *McpAgentController) SetShutdownContext(ctx context.Context) {
+	ctrl.ctxMu.Lock()
+	ctrl.shutdownCtx = ctx
+	ctrl.ctxMu.Unlock()
+}
+
+func (ctrl *McpAgentController) getShutdownContext() context.Context {
+	ctrl.ctxMu.RLock()
+	ctx := ctrl.shutdownCtx
+	ctrl.ctxMu.RUnlock()
+	return ctx
 }
 
 func (ctrl *McpAgentController) Register(c fiber.Ctx) error {

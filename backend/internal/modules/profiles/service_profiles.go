@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/nyaruka/phonenumbers"
 
+	"referenzo/backend/internal/modules/geography"
 	"referenzo/backend/internal/modules/identity"
 	"referenzo/backend/internal/shared"
 )
@@ -22,8 +23,9 @@ type ProfileServiceInterface interface {
 }
 
 type ProfileService struct {
-	Repository ProfileRepositoryInterface        `di.inject:"profiles.repository"`
-	Identity   identity.IdentityServiceInterface `di.inject:"identity.service"`
+	Repository ProfileRepositoryInterface          `di.inject:"profiles.repository"`
+	Identity   identity.IdentityServiceInterface   `di.inject:"identity.service"`
+	Geography  geography.GeographyServiceInterface `di.inject:"geography.service"`
 }
 
 func (s *ProfileService) CreateInitial(ctx context.Context, userID uuid.UUID, fullName, displayName string) error {
@@ -58,13 +60,7 @@ func (s *ProfileService) GetPersonal(ctx context.Context, userID uuid.UUID) (*Pe
 
 	var addrDTO *AddressDTO
 	if addr != nil {
-		addrDTO = &AddressDTO{
-			CountryID:  addr.CountryID,
-			StateID:    addr.StateID,
-			CityID:     addr.CityID,
-			PostalCode: addr.PostalCode,
-			StreetLine: addr.StreetLine,
-		}
+		addrDTO = s.buildAddressDTO(ctx, addr)
 	}
 
 	return &PersonalAccountDTO{
@@ -194,11 +190,21 @@ func (s *ProfileService) UpdateAddress(ctx context.Context, userID uuid.UUID, re
 	if err := s.Repository.UpsertAddress(ctx, addr); err != nil {
 		return nil, shared.NewInternalError(err)
 	}
-	return &AddressDTO{
+	return s.buildAddressDTO(ctx, addr), nil
+}
+
+func (s *ProfileService) buildAddressDTO(ctx context.Context, addr *UserAddress) *AddressDTO {
+	dto := &AddressDTO{
 		CountryID:  addr.CountryID,
 		StateID:    addr.StateID,
 		CityID:     addr.CityID,
 		PostalCode: addr.PostalCode,
 		StreetLine: addr.StreetLine,
-	}, nil
+	}
+	if addr.CountryID != "" && s.Geography != nil {
+		if country, err := s.Geography.GetCountryByISO2(ctx, addr.CountryID); err == nil && country != nil {
+			dto.CountryName = country.Name
+		}
+	}
+	return dto
 }

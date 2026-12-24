@@ -2,6 +2,7 @@ package database
 
 import (
 	"database/sql"
+	"log/slog"
 	"time"
 
 	"gorm.io/gorm"
@@ -15,6 +16,7 @@ type Options struct {
 	MaxIdleConns    int
 	ConnMaxLifetime time.Duration
 	LogLevel        string
+	Logger          *slog.Logger
 }
 
 type Adapter interface {

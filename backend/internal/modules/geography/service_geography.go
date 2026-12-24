@@ -11,9 +11,10 @@ import (
 
 type GeographyServiceInterface interface {
 	SearchCountries(ctx context.Context, query string, limit int) ([]Country, error)
+	GetCountryByISO2(ctx context.Context, iso2 string) (*Country, error)
 	ListStates(ctx context.Context, iso2, query string, limit int) ([]State, error)
 	ListCities(ctx context.Context, stateID uint, query string, limit int) ([]City, error)
-	SearchPostalCodes(ctx context.Context, iso2, query string, limit int) ([]PostalCode, error)
+	SearchPostalCodes(ctx context.Context, iso2, query string, cityID *uint, limit int) ([]PostalCode, error)
 	ListTimezones(ctx context.Context, iso2 string) ([]Timezone, error)
 	ImportDataset(ctx context.Context, source, license, version string, rows []ImportCountryInput) (*GeoImport, error)
 }
@@ -28,6 +29,17 @@ func (s *GeographyService) SearchCountries(ctx context.Context, query string, li
 		return nil, shared.NewInternalError(err)
 	}
 	return items, nil
+}
+
+func (s *GeographyService) GetCountryByISO2(ctx context.Context, iso2 string) (*Country, error) {
+	country, err := s.Repository.FindCountryByISO2(ctx, iso2)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, shared.NewNotFoundError("Country not found")
+		}
+		return nil, shared.NewInternalError(err)
+	}
+	return country, nil
 }
 
 func (s *GeographyService) ListStates(ctx context.Context, iso2, query string, limit int) ([]State, error) {
@@ -53,7 +65,7 @@ func (s *GeographyService) ListCities(ctx context.Context, stateID uint, query s
 	return items, nil
 }
 
-func (s *GeographyService) SearchPostalCodes(ctx context.Context, iso2, query string, limit int) ([]PostalCode, error) {
+func (s *GeographyService) SearchPostalCodes(ctx context.Context, iso2, query string, cityID *uint, limit int) ([]PostalCode, error) {
 	country, err := s.Repository.FindCountryByISO2(ctx, iso2)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -61,7 +73,7 @@ func (s *GeographyService) SearchPostalCodes(ctx context.Context, iso2, query st
 		}
 		return nil, shared.NewInternalError(err)
 	}
-	items, err := s.Repository.SearchPostalCodes(ctx, country.ID, query, clampLimit(limit, 50))
+	items, err := s.Repository.SearchPostalCodes(ctx, country.ID, query, cityID, clampLimit(limit, 50))
 	if err != nil {
 		return nil, shared.NewInternalError(err)
 	}

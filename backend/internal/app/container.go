@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -12,6 +13,7 @@ import (
 
 	"referenzo/backend/internal/middleware"
 	"referenzo/backend/internal/modules/auth"
+	"referenzo/backend/internal/modules/contextspaces"
 	"referenzo/backend/internal/modules/geography"
 	"referenzo/backend/internal/modules/health"
 	"referenzo/backend/internal/modules/identity"
@@ -24,13 +26,14 @@ import (
 	"referenzo/backend/internal/platform/logger"
 	"referenzo/backend/internal/platform/mailer"
 	"referenzo/backend/internal/router"
+	secauthz "referenzo/backend/internal/security/authorization"
 	"referenzo/backend/internal/shared"
 )
 
 var containerMu sync.Mutex
 
 func AllModels() []any {
-	return []any{
+	models := []any{
 		&identity.User{},
 		&identity.UserCredential{},
 		&identity.UserEmail{},
@@ -61,7 +64,10 @@ func AllModels() []any {
 		&mcpagents.McpCredential{},
 		&mcpagents.McpPermission{},
 		&mcpagents.McpConnectionEvent{},
+		&mcpagents.McpAgentConnection{},
+		&mcpagents.McpRequestEvent{},
 	}
+	return append(models, contextspaces.AllModels()...)
 }
 
 func initializeContainer(cfg config.Config) (*Application, error) {
@@ -71,7 +77,13 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 	if err := cfgCopy.Validate(); err != nil {
 		return nil, fmt.Errorf("invalid configuration: %w", err)
 	}
-	log := logger.New(cfgCopy.LogLevel, cfgCopy.Env)
+	log := logger.NewWithOptions(logger.Options{
+		Level:   cfgCopy.LogLevel,
+		Env:     cfgCopy.Env,
+		Format:  cfgCopy.LogFormat,
+		Verbose: cfgCopy.LogVerbose,
+		NoColor: cfgCopy.LogNoColor,
+	})
 
 	db, err := database.New(database.Options{
 		Driver:          cfgCopy.DBDriver,
@@ -81,6 +93,7 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 		MaxIdleConns:    cfgCopy.DBMaxIdleConns,
 		ConnMaxLifetime: cfgCopy.DBConnMaxLife,
 		LogLevel:        cfgCopy.LogLevel,
+		Logger:          log,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("initialize database: %w", err)
@@ -126,6 +139,7 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 	}
 
 	for _, register := range []func() error{
+		secauthz.RegisterBeans,
 		health.RegisterBeans,
 		identity.RegisterBeans,
 		sessions.RegisterBeans,
@@ -134,6 +148,7 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 		geography.RegisterBeans,
 		workspaces.RegisterBeans,
 		mcpagents.RegisterBeans,
+		contextspaces.RegisterBeans,
 	} {
 		if err := register(); err != nil {
 			di.Close()
@@ -188,6 +203,34 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 	if err != nil {
 		return nil, err
 	}
+	csRouter, err := shared.Resolve[*contextspaces.Router](shared.BeanContextSpacesRouter)
+	if err != nil {
+		return nil, err
+	}
+	mcpServer, err := shared.Resolve[*mcpagents.McpProtocolServer](shared.BeanMcpProtocolServer)
+	if err != nil {
+		return nil, err
+	}
+	mcpRepo, err := shared.Resolve[*mcpagents.McpAgentRepository](shared.BeanMcpAgentRepository)
+	if err != nil {
+		return nil, err
+	}
+	mcpEvents, err := shared.Resolve[mcpagents.EventPublisher](shared.BeanMcpEventPublisher)
+	if err != nil {
+		return nil, err
+	}
+	shutdownCtx, shutdownStop := context.WithCancel(context.Background())
+	mcpCtrl.SetShutdownContext(shutdownCtx)
+
+	reaper := &mcpagents.StaleConnectionReaper{
+		Repository:          mcpRepo,
+		Events:              mcpEvents,
+		Logger:              resolvedLog,
+		SessionEvictor:      mcpServer.EvictSession,
+		InactivityThreshold: cfgCopy.MCPStaleThreshold,
+		Interval:            cfgCopy.MCPReaperInterval,
+		RetentionDuration:   cfgCopy.MCPActivityRetention,
+	}
 
 	fiberCfg := fiber.Config{
 		AppName:      cfgCopy.AppName + " v" + cfgCopy.AppVersion,
@@ -217,6 +260,9 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 	authRateLimit := middleware.RateLimit(cfgCopy.AuthRateLimitPerMin, time.Minute)
 	publicRateLimit := middleware.RateLimit(120, time.Minute)
 
+	// Mount Streamable HTTP MCP transport separate from /api/v1 REST endpoints.
+	fiberApp.All("/mcp", mcpServer.FiberHandler())
+
 	api := router.BaseGroup(fiberApp, cfgCopy.IsDevOrTest())
 	api.Use(publicRateLimit)
 	health.RegisterRoutes(api, healthCtrl)
@@ -226,11 +272,14 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 	geography.RegisterRoutes(api, geoCtrl)
 	workspaces.RegisterRoutes(api, wsCtrl, authMW)
 	mcpagents.RegisterRoutes(api, mcpCtrl, authMW)
+	csRouter.RegisterRoutes(api, authMW)
 
 	return &Application{
-		Config: cfgCopy,
-		Logger: resolvedLog,
-		DB:     resolvedDB,
-		Fiber:  fiberApp,
+		Config:       cfgCopy,
+		Logger:       resolvedLog,
+		DB:           resolvedDB,
+		Fiber:        fiberApp,
+		Reaper:       reaper,
+		shutdownStop: shutdownStop,
 	}, nil
 }

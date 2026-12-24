@@ -1,13 +1,24 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Save, ShieldAlert } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { SearchableCombobox, type ComboboxOption } from "@/components/ui/searchable-combobox";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { api, formatApiError, type PersonalAccount } from "@/lib/api";
 
 const profileSchema = z.object({
@@ -56,10 +67,26 @@ const addressSchema = z.object({
 type ProfileValues = z.infer<typeof profileSchema>;
 type AddressValues = z.infer<typeof addressSchema>;
 
+const GEO_SEARCH_LIMIT = 25;
+
 export function ProfilePage({ account }: { account: PersonalAccount }) {
   const queryClient = useQueryClient();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [deactivateOpen, setDeactivateOpen] = useState(false);
+
+  const [countrySearch, setCountrySearch] = useState("");
+  const [stateSearch, setStateSearch] = useState("");
+  const [citySearch, setCitySearch] = useState("");
+  const [countryOpen, setCountryOpen] = useState(false);
+  const [stateOpen, setStateOpen] = useState(false);
+  const [cityOpen, setCityOpen] = useState(false);
+  const [selectedCountryLabel, setSelectedCountryLabel] = useState("");
+  const [selectedStateId, setSelectedStateId] = useState<number | null>(null);
+
+  const debouncedCountrySearch = useDebouncedValue(countrySearch, 300);
+  const debouncedStateSearch = useDebouncedValue(stateSearch, 300);
+  const debouncedCitySearch = useDebouncedValue(citySearch, 300);
 
   const profileForm = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
@@ -82,6 +109,102 @@ export function ProfilePage({ account }: { account: PersonalAccount }) {
       street_line: account.address?.street_line ?? "",
     },
   });
+
+  const selectedCountryCode = addressForm.watch("country_id");
+  const selectedStateName = addressForm.watch("state_id");
+  const selectedCityName = addressForm.watch("city_id");
+
+  // List endpoints run ONLY while the corresponding dropdown is open for editing/searching.
+  // Saved country/state/city labels arrive directly in GET /profiles/me (1 single API call).
+  const countriesQuery = useQuery({
+    queryKey: ["geography", "countries", debouncedCountrySearch],
+    queryFn: ({ signal }) => api.listCountries(debouncedCountrySearch, GEO_SEARCH_LIMIT, { signal }),
+    enabled: countryOpen,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const statesQuery = useQuery({
+    queryKey: ["geography", "states", selectedCountryCode, debouncedStateSearch],
+    queryFn: ({ signal }) =>
+      api.listStates(selectedCountryCode, debouncedStateSearch, GEO_SEARCH_LIMIT, { signal }),
+    enabled: stateOpen && Boolean(selectedCountryCode),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  // Resolve numeric state ID only when the user opens the City dropdown with a saved state name.
+  const savedStateLookupQuery = useQuery({
+    queryKey: ["geography", "states-lookup", selectedCountryCode, selectedStateName],
+    queryFn: ({ signal }) => api.listStates(selectedCountryCode, selectedStateName, 10, { signal }),
+    enabled: cityOpen && Boolean(selectedCountryCode && selectedStateName && selectedStateId === null),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const resolvedStateId = useMemo(() => {
+    if (selectedStateId !== null) return selectedStateId;
+    if (!selectedStateName) return null;
+    const match = savedStateLookupQuery.data?.find(
+      (s) => s.Name.toLowerCase() === selectedStateName.toLowerCase(),
+    );
+    return match?.ID ?? null;
+  }, [selectedStateId, selectedStateName, savedStateLookupQuery.data]);
+
+  const citiesQuery = useQuery({
+    queryKey: ["geography", "cities", resolvedStateId, debouncedCitySearch],
+    queryFn: ({ signal }) =>
+      api.listCities(resolvedStateId!, debouncedCitySearch, GEO_SEARCH_LIMIT, { signal }),
+    enabled: cityOpen && resolvedStateId !== null,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const countryOptions = useMemo<ComboboxOption[]>(
+    () =>
+      (countriesQuery.data ?? []).map((c) => ({
+        value: c.ISO2,
+        label: c.Name,
+      })),
+    [countriesQuery.data],
+  );
+
+  const stateOptions = useMemo<ComboboxOption[]>(
+    () =>
+      (statesQuery.data ?? []).map((s) => ({
+        value: s.Name,
+        label: s.Name,
+        id: s.ID,
+      })),
+    [statesQuery.data],
+  );
+
+  const cityOptions = useMemo<ComboboxOption[]>(
+    () =>
+      (citiesQuery.data ?? []).map((c) => ({
+        value: c.Name,
+        label: c.Name,
+        id: c.ID,
+      })),
+    [citiesQuery.data],
+  );
+
+  const countryDisplayValue = useMemo(() => {
+    if (selectedCountryLabel) return selectedCountryLabel;
+    if (!selectedCountryCode) return "";
+    if (
+      account.address?.country_id?.toUpperCase() === selectedCountryCode.toUpperCase() &&
+      account.address?.country_name
+    ) {
+      return account.address.country_name;
+    }
+    const match = countriesQuery.data?.find(
+      (c) => c.ISO2.toUpperCase() === selectedCountryCode.toUpperCase(),
+    );
+    return match ? match.Name : selectedCountryCode;
+  }, [
+    selectedCountryLabel,
+    selectedCountryCode,
+    account.address?.country_id,
+    account.address?.country_name,
+    countriesQuery.data,
+  ]);
 
   const updateProfile = useMutation({
     mutationFn: (values: ProfileValues) =>
@@ -210,16 +333,104 @@ export function ProfilePage({ account }: { account: PersonalAccount }) {
       <Card>
         <CardHeader>
           <CardTitle>Billing &amp; Profile Address</CardTitle>
-          <CardDescription>Optional; never exposed to workspace teammates.</CardDescription>
+          <CardDescription>
+            Optional; select country first to narrow states, then state to narrow cities.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form
             onSubmit={addressForm.handleSubmit((v) => updateAddress.mutate(v))}
             className="grid gap-3 sm:grid-cols-2"
           >
-            <Input placeholder="Country (ISO2, e.g. IN)" {...addressForm.register("country_id")} />
-            <Input placeholder="State / Region" {...addressForm.register("state_id")} />
-            <Input placeholder="City" {...addressForm.register("city_id")} />
+            <SearchableCombobox
+              id="address-country"
+              ariaLabel="Country"
+              value={selectedCountryCode}
+              displayValue={countryDisplayValue}
+              placeholder="Country (optional)"
+              searchPlaceholder="Search country…"
+              emptyMessage="No matching countries."
+              options={countryOptions}
+              searchValue={countrySearch}
+              onSearchChange={setCountrySearch}
+              onOpenChange={setCountryOpen}
+              isLoading={countriesQuery.isFetching}
+              onSelect={(opt) => {
+                const nextCode = opt?.value ?? "";
+                const prevCode = addressForm.getValues("country_id");
+                addressForm.setValue("country_id", nextCode, { shouldDirty: true });
+                setSelectedCountryLabel(opt?.label ?? "");
+                if (nextCode !== prevCode) {
+                  addressForm.setValue("state_id", "", { shouldDirty: true });
+                  addressForm.setValue("city_id", "", { shouldDirty: true });
+                  setSelectedStateId(null);
+                  setStateSearch("");
+                  setCitySearch("");
+                }
+              }}
+            />
+
+            <SearchableCombobox
+              id="address-state"
+              ariaLabel="State or region"
+              value={selectedStateName}
+              placeholder={selectedCountryCode ? "State / Region (optional)" : "Select country first"}
+              searchPlaceholder="Search state or region…"
+              emptyMessage="No matching states."
+              options={stateOptions}
+              searchValue={stateSearch}
+              onSearchChange={setStateSearch}
+              onOpenChange={setStateOpen}
+              isLoading={statesQuery.isFetching}
+              disabled={!selectedCountryCode}
+              onSelect={(opt) => {
+                const nextName = opt?.value ?? "";
+                const prevName = addressForm.getValues("state_id");
+                addressForm.setValue("state_id", nextName, { shouldDirty: true });
+                setSelectedStateId(opt?.id ?? null);
+                if (nextName !== prevName) {
+                  addressForm.setValue("city_id", "", { shouldDirty: true });
+                  setCitySearch("");
+                }
+              }}
+            />
+
+            <SearchableCombobox
+              id="address-city"
+              ariaLabel="City"
+              value={selectedCityName}
+              placeholder={
+                resolvedStateId !== null || selectedStateName
+                  ? "City (optional)"
+                  : "Select state first"
+              }
+              searchPlaceholder="Search city…"
+              emptyMessage="No matching cities."
+              options={cityOptions}
+              searchValue={citySearch}
+              onSearchChange={setCitySearch}
+              onOpenChange={setCityOpen}
+              isLoading={citiesQuery.isFetching || savedStateLookupQuery.isFetching}
+              disabled={!selectedCountryCode || !selectedStateName}
+              onSelect={(opt) => {
+                addressForm.setValue("city_id", opt?.value ?? "", { shouldDirty: true });
+                if (opt?.id && selectedCountryCode) {
+                  void api
+                    .listPostalCodes(selectedCountryCode, { cityId: opt.id, limit: 1 })
+                    .then((codes) => {
+                      if (codes.length > 0 && codes[0].PostalCode) {
+                        addressForm.setValue("postal_code", codes[0].PostalCode, {
+                          shouldDirty: true,
+                        });
+                      }
+                    })
+                    .catch(() => {
+                      // Leave manual postal code entry editable if lookup fails.
+                    });
+                }
+              }}
+            />
+
             <Input placeholder="Postal / PIN code" {...addressForm.register("postal_code")} />
             <div className="sm:col-span-2">
               <Input placeholder="Street address" {...addressForm.register("street_line")} />
@@ -234,19 +445,50 @@ export function ProfilePage({ account }: { account: PersonalAccount }) {
       </Card>
 
       <Card className="border-[var(--rfz-destructive)]/35">
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
           <div>
             <CardTitle className="text-[var(--rfz-destructive)]">Deactivate Account</CardTitle>
             <CardDescription>Suspends login and revokes all active sessions immediately.</CardDescription>
           </div>
-          <Button
-            variant="destructive"
-            size="sm"
-            disabled={deactivateMutation.isPending}
-            onClick={() => deactivateMutation.mutate()}
-          >
-            <ShieldAlert className="h-4 w-4" /> Deactivate
-          </Button>
+          <Dialog open={deactivateOpen} onOpenChange={setDeactivateOpen}>
+            <DialogTrigger asChild>
+              <Button variant="destructive" size="sm" disabled={deactivateMutation.isPending}>
+                <ShieldAlert className="h-4 w-4" /> Deactivate
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle className="text-[var(--rfz-destructive)]">
+                  Deactivate your account?
+                </DialogTitle>
+                <DialogDescription>
+                  This will immediately suspend <span className="font-mono">{account.email}</span>{" "}
+                  and revoke all active sessions. You will need to reactivate your account before
+                  signing in again.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="mt-2 flex items-center justify-end gap-2">
+                <DialogClose asChild>
+                  <Button variant="secondary" size="sm" disabled={deactivateMutation.isPending}>
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={deactivateMutation.isPending}
+                  onClick={() =>
+                    deactivateMutation.mutate(undefined, {
+                      onSuccess: () => setDeactivateOpen(false),
+                    })
+                  }
+                >
+                  <ShieldAlert className="h-4 w-4" />
+                  {deactivateMutation.isPending ? "Deactivating…" : "Confirm Deactivate"}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
         </CardHeader>
       </Card>
     </div>

@@ -7,6 +7,7 @@ import {
   Laptop,
   LogOut,
   Palette,
+  Radio,
   Settings,
   UserCircle,
 } from "lucide-react";
@@ -15,12 +16,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AuthPage } from "@/features/auth/AuthPage";
 import { InspectorPanel } from "@/features/InspectorPanel";
+import { ObservatoryPage } from "@/features/observatory/ObservatoryPage";
 import { OverviewPanel } from "@/features/OverviewPanel";
 import { ProfilePage } from "@/features/profiles/ProfilePage";
 import { SessionsPage } from "@/features/sessions/SessionsPage";
 import { AppearanceSettingsPanel } from "@/features/settings/AppearanceSettingsPanel";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
-import { api } from "@/lib/api";
+import { api, cancelPendingRequests } from "@/lib/api";
 import { getPlatformInfo } from "@/lib/platform";
 import { applyAppearanceToDocument, useAppearanceStore } from "@/store/useAppearanceStore";
 import { useInspectorStore, type DashboardTab } from "@/store/useInspectorStore";
@@ -41,6 +43,7 @@ const NAV_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: "overview", label: "Overview", icon: Activity },
+  { id: "observatory", label: "Observatory", icon: Radio },
   { id: "profile", label: "Profile", icon: UserCircle },
   { id: "sessions", label: "Sessions", icon: Laptop },
   { id: "inspector", label: "API Inspector", icon: Code2 },
@@ -70,6 +73,7 @@ export default function App() {
 
   const navigate = (nextPath: string) => {
     if (typeof window !== "undefined" && window.location.pathname !== nextPath) {
+      cancelPendingRequests();
       window.history.pushState({}, "", nextPath);
       setPathname(nextPath);
     }
@@ -77,7 +81,8 @@ export default function App() {
 
   const meQuery = useQuery({
     queryKey: ["me"],
-    queryFn: api.getMyProfile,
+    queryFn: ({ signal }) => api.getMyProfile({ signal }),
+    staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
 
@@ -90,7 +95,7 @@ export default function App() {
   const healthQuery = useQuery({
     queryKey: ["health"],
     queryFn: api.getHealth,
-    refetchInterval: 10000,
+    refetchOnWindowFocus: false,
     retry: 1,
   });
 
@@ -162,7 +167,12 @@ export default function App() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveTab(id)}
+                onClick={() => {
+                  if (activeTab !== id) {
+                    cancelPendingRequests();
+                    setActiveTab(id);
+                  }
+                }}
                 className={`flex w-full items-center gap-2.5 rounded-[var(--rfz-radius-md)] px-3 py-2 text-sm transition-colors ${
                   active
                     ? "bg-[var(--rfz-selection)] font-medium text-[var(--rfz-fg)]"
@@ -241,6 +251,7 @@ export default function App() {
             />
           </div>
         ) : null}
+        {activeTab === "observatory" ? <ObservatoryPage /> : null}
         {activeTab === "profile" ? (
           <div className="mx-auto max-w-3xl">
             <ProfilePage account={meQuery.data} />

@@ -1,6 +1,12 @@
 import { create } from "zustand";
 
-export type DashboardTab = "overview" | "profile" | "sessions" | "inspector" | "settings";
+export type DashboardTab =
+  | "overview"
+  | "observatory"
+  | "profile"
+  | "sessions"
+  | "inspector"
+  | "settings";
 
 export interface ApiLogEntry {
   id: string;
