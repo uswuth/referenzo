@@ -102,7 +102,7 @@ Deliberately absent routes until backend support exists:
 Token handling:
 
 - Verification, reset, and invitation tokens **currently arrive as raw tokens in email** (not clickable URLs) because all three templates in `backend/internal/platform/mailer/mailer.go` emit raw token text only. All three routes (`/verify-email`, `/reset-password`, `/invitations/accept`) must support a **pasted token** field plus an optional `?token=` query param. Adding clickable URLs to any email requires an approved backend mailer change.
-- Tokens must not be written to localStorage, Zustand stores, analytics, or API logs. When supplied via `?token=`, validate and clear/replace to a clean URL after use.
+- For optional `?token=` support: (1) read and validate the token, (2) **immediately remove it from browser history via URL replacement**, (3) submit it without logging or persisting it, and (4) exclude it from analytics, error reports, and diagnostics. Set `Referrer-Policy: no-referrer` on authentication/token-bearing pages.
 - Invitation acceptance (`/invitations/accept`) submits `{token}` to `POST /workspaces/invitations/accept`. Do not assume existing emails contain a working link.
 
 ## 5. Guards and session resolution
@@ -184,7 +184,7 @@ Unit/component tests:
 - `?node=` selects/closes the inspector and survives reload.
 - Workspace guard clears/does not render stale data on 403/404; private keys include `userId`/`workspaceId`.
 - Canvas navigation blocker defers internal navigation while positions are dirty/in-flight/failed and allows leave on explicit discard; `beforeunload` warning registered when dirty.
-- Autosave serialization: single in-flight per graph, dirty generations protect newer edits, `skipped_count > 0` refetches only the submitted chunk.
+- Autosave serialization: single in-flight per graph, client-side ID dedupe, dirty generations protect newer edits, matching `skipped_count` treated as already persisted (refetch only on actual reconciliation failure).
 - Invitation acceptance handles both pasted token and `?token=`; token is never persisted/logged.
 
 Playwright E2E:
