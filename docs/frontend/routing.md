@@ -50,7 +50,7 @@ rootRoute (errorComponent, notFoundComponent)
    └─ /dev/diagnostics                 retained dev-only; health + redacted API logs; never in production nav
 ```
 
-`/dev/style-guide` is intentionally **not** in the target tree. It is removed in Phase 2 once Storybook covers the design system. `/dev/diagnostics` is retained as a dev-only route (registered only under `import.meta.env.DEV`, guarded from production navigation, not linked from product pages); it is the only home for health/API-log tooling. `/dev/diagnostics` is not included in production builds' navigation state.
+`/dev/style-guide` is intentionally **not** in the target tree. It is removed in Phase 2 as the new design system is verified in the running app with RTL and Playwright (Storybook is removed). `/dev/diagnostics` is retained as a dev-only route (registered only under `import.meta.env.DEV`, guarded from production navigation, not linked from product pages); it is the only home for health/API-log tooling. `/dev/diagnostics` is not included in production builds' navigation state.
 
 ## 3. Canonical route inventory
 
@@ -211,5 +211,4 @@ Playwright E2E:
 1. **Hosted web proxy & backend config:** confirm production `app.referenzo.xyz` serves `/api/*` same-origin through a reverse proxy (relative `/api/v1`) and verify `CORS_ORIGINS`, `TRUST_PROXY`, `TRUSTED_PROXIES`, `COOKIE_SECURE=true`, host-only `COOKIE_DOMAIN`, and client IP forwarding before Phase 1 exit.
 2. **Phase 1a — Desktop follow-up gate:** Wails WebView origin, `platform.ts` bridge existence, and cross-origin cookie/CSRF behavior must be verified after Phase 1 and before Phase 3; any desktop same-origin proxy/embedded serving change requires approval.
 3. **Cross-tab auth sync:** decide whether Phase 1 includes cross-tab logout/account-switch sync or defers it.
-4. **Storybook restoration + TypeScript 7:** `.storybook/` was deleted in `4cad10c`; decide whether to recreate it and test Storybook 11 with TS 7 before approving any conditional TS 6 side-by-side install.
-5. **Mobile full-editing scope** before Phase 4 implementation.
+4. **Mobile full-editing scope** before Phase 4 implementation.

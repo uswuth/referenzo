@@ -18,7 +18,7 @@ This revision incorporates the review corrections across all Phase 0 documents:
 - **Cancellation ownership:** TanStack Query owns query lifecycle via `AbortSignal`; the cancellation utility covers only non-Query/imperative/superseded calls and reset; background only when explicitly designated.
 - **Canvas autosave:** serialized one-in-flight positions `PATCH` per graph, ≤500 unique nodes/chunk, per-node dirty generations, matching `skipped_count` treated as unchanged/already-persisted (refetch only on actual reconciliation failure; backend `BulkUpdatePositions` concurrency risks documented separately), visible pending/saved/failed status, internal navigation blocker plus `beforeunload` warning, no route-leave persistence guarantee.
 - **Large graphs:** viewport culling (`onlyRenderVisibleElements` or equivalent), memoized node types/components, progressive bounded loading, measured with a generated fixture; pagination alone is insufficient.
-- **Other adopted defaults:** UUID canonical routes with display-only slugs; dev-only `/dev/diagnostics` retained under `import.meta.env.DEV`; Storybook + TS 7 tested first (no speculative TS 6 install; note `.storybook/` was deleted in `4cad10c` and must be recreated or decoupled from `vitest.config.ts`); nodes-only canvas (no fabricated edges); billing/usage omitted; mobile baseline pan/zoom/inspect with full editing decided before Phase 4; all three backend email templates (`SendVerificationEmail`, `SendPasswordResetEmail`, `SendWorkspaceInvitation`) currently send raw tokens only, so all three flows support pasted token + optional `?token=`.
+- **Other adopted defaults:** UUID canonical routes with display-only slugs; dev-only `/dev/diagnostics` retained under `import.meta.env.DEV`; **Storybook is removed** (no `.storybook/`, dependencies, stories, or replacement docs platform — component QA uses Vitest + RTL + Playwright + running app; Phase 1 removes the broken Storybook reference from `vitest.config.ts`); nodes-only canvas (no fabricated edges); billing/usage omitted; mobile baseline pan/zoom/inspect with full editing decided before Phase 4; all three backend email templates (`SendVerificationEmail`, `SendPasswordResetEmail`, `SendWorkspaceInvitation`) currently send raw tokens only, so all three flows support pasted token + optional `?token=`.
 
 Companion documents:
 
@@ -36,8 +36,8 @@ Companion documents:
 
 Phase 0 audits the existing frontend and produces an implementation-ready replacement plan before any code is moved or deleted. The replacement must:
 
-- Preserve typed API contracts, backend integrations, MCP avatar/catalog assets, proven non-UI utilities, Storybook infrastructure, and reviewed business logic.
-- Keep Vite+ (`vp`), pnpm 12.30.1, React 19, TypeScript 7, TanStack Query, Zustand, Zod, Tailwind 4, GSAP, Lenis, and Storybook unless a deliberate, documented change is approved.
+- Preserve typed API contracts, backend integrations, MCP avatar/catalog assets, proven non-UI utilities, and reviewed business logic.
+- Keep Vite+ (`vp`), pnpm 12.30.1, React 19, TypeScript 7, TanStack Query, Zustand, Zod, Tailwind 4, GSAP, and Lenis unless a deliberate, documented change is approved. **Remove Storybook** from the development workflow and dependency stack.
 - Add the missing responsibilities: TanStack Router, React Flow (`@xyflow/react`), React Testing Library, and Playwright E2E.
 - Remove the Mira/Lyra density system completely (no toggle, variants, persistence, attributes, or CSS overrides).
 - Treat backend authorization as authoritative; never invent endpoints, fields, or mock data.
@@ -50,15 +50,14 @@ Phase 0 audits the existing frontend and produces an implementation-ready replac
 | TypeScript build | `pnpm exec tsc -b --pretty false` | **Exit 0** |
 | Unit tests | `pnpm exec vitest run --project unit` | **Exit 1** — fails with `SB_CORE-SERVER_0006 (MainFileMissingError)` because `apps/frontend/.storybook` does not exist (deleted in commit `4cad10c`) while `vitest.config.ts` still references it |
 | Lint | `pnpm exec vp lint` | **Exit 1** — **2 errors** and **11 warnings** |
-| Storybook | — | **`apps/frontend/.storybook/` does not exist** (deleted in commit `4cad10c`). `pnpm storybook` / `build-storybook` cannot run until `.storybook/` is recreated; test Storybook 11 on TS 7 only if/when Storybook is restored |
+| Storybook | — | **Removed by project decision.** `apps/frontend/.storybook/` was already deleted in commit `4cad10c`; Phase 1 removes the broken `storybook` project from `vitest.config.ts` and cleans up Storybook deps/scripts |
 
 Known lint findings at baseline:
 
 - `vitest.config.ts:5` — `vite-plus(prefer-vite-plus-imports)` error for `@vitest/browser-playwright`.
 - `vitest.config.ts:6` — `vite-plus(prefer-vite-plus-imports)` error for `vitest/config`.
 - React compiler / ref / exhaustive-deps warnings in `useDebouncedValue.ts`, `useObservatoryStream.ts`, `ObservatoryPage.tsx`, `ObservatoryConnectionSection.tsx`, and `ProfilePage.tsx`.
-- `switch.stories.tsx:48` — `no-floating-promises` warning.
-- Storybook warns that TypeScript 7 lacks the compiler API Storybook expects. Test Storybook 11 with the current TS 7 setup first and record the actual outcome; a side-by-side TypeScript 6 install (`@typescript/native` + `typescript: npm:@typescript/typescript6`) is conditional only on a measured failure and explicit approval, and must not break `tsc -b`.
+- `switch.stories.tsx:48` — `no-floating-promises` warning (file slated for removal with Storybook).
 
 > Git note: the working tree was clean before these documents were created. Phase 0 added documentation under `docs/frontend/` only.
 
@@ -105,7 +104,7 @@ Known lint findings at baseline:
 - **Observatory:** `features/observatory/*` is the most substantial feature (three views, helper tests, SSE hook with `Last-Event-ID` reconnect and bounded event retention). Its UI is tied to the old shell and its query logic should be preserved/refactored.
 - **Profile / Sessions:** `features/profiles/ProfilePage.tsx` (496 lines) contains tested patterns for lazy, debounced geography lookups and address editing that are worth extracting; `features/sessions/SessionsPage.tsx` implements list/revoke/revoke-all.
 - **Settings / diagnostics:** `AppearanceSettingsPanel.tsx` includes the density control that must be removed. `OverviewPanel.tsx` (health/platform diagnostics) and `InspectorPanel.tsx` (API logs) are developer tools, not product IA. `features/style-guide/*` is a dev-only design reference rendered at `/dev/style-guide`.
-- **UI primitives:** 19 shadcn-style primitives in `components/ui/*` plus `searchable-combobox.tsx`, each with Storybook stories. They are built on the current `base-mira` style and rounded token defaults, so they need restyling/regeneration for the zero-radius system.
+- **UI primitives:** 19 shadcn-style primitives in `components/ui/*` plus `searchable-combobox.tsx` (legacy `*.stories.tsx` files are slated for removal with Storybook). They are built on the current `base-mira` style and rounded token defaults, so they need restyling/regeneration for the zero-radius system.
 - **MCP identity assets:** `components/mcp/*`, `lib/mcpIdentity.ts` (+ tests), `assets/mcp-agents/catalog/*` (39 SVGs + `manifest.json`), `assets/mcp-agents/fallback/MiniAgentAvatar.tsx`, and `features/mcp-agents/AgentAvatar.tsx` form a proven identity/avatar subsystem that must be preserved.
 - **Absent product areas:** no workspace/context-space management UI, no canvas, no agent lifecycle management UI, no account security/verification/reset screens, no invitation acceptance, no devices, no billing/usage (and no backend for billing/usage).
 
@@ -127,7 +126,7 @@ Known lint findings at baseline:
 
 ### 1.6 Testing and documentation
 
-- `vitest.config.ts` defines both a Node-based `unit` project (5 test files exist: `apiCancel`, `debounce`, `mcpIdentity`, `observatoryHelpers`, `mcpConfig`) and a browser `storybook` project referencing `.storybook/`. Because `.storybook/` was deleted in commit `4cad10c`, `pnpm exec vitest run --project unit` currently exits 1 before running tests. No meaningful behavioral test suite exists for canvas, auth, or app flows, and no E2E specs exist.
+- `vitest.config.ts` defines both a Node-based `unit` project (5 test files exist: `apiCancel`, `debounce`, `mcpIdentity`, `observatoryHelpers`, `mcpConfig`) and a browser `storybook` project referencing the deleted `.storybook/`. Because `.storybook/` was deleted in commit `4cad10c`, `pnpm exec vitest run --project unit` currently exits 1 before running tests. Phase 1 removes the broken `storybook` Vitest project so `unit` runs independently. No meaningful behavioral test suite exists for canvas, auth, or app flows, and no E2E specs exist.
 - `docs/PROJECT_CONTEXT_SNAPSHOT.md` is a useful historical snapshot but is partly stale (it predates Context Spaces and their node API). Future status belongs in `docs/frontend/implementation-status.md`.
 
 ### 1.7 Current-state verdict
@@ -139,7 +138,7 @@ Known lint findings at baseline:
 | Observatory SSE logic and helper tests | **Preserve, move into feature module** |
 | Profile/geography lazy-query patterns, sessions logic | **Preserve logic, decompose UI** |
 | App shell, tab navigation, auth gate, dev panels | **Replace** |
-| Density/Mira/Lyra tokens, store fields, Storybook toolbar | **Remove** |
+| Density/Mira/Lyra tokens, store fields, legacy Storybook files/deps | **Remove** |
 | Legacy starter CSS/assets and old dev style guide | **Remove after replacement exists** |
 | Missing router / React Flow / RTL / E2E infrastructure | **Add** |
 
@@ -152,7 +151,7 @@ Known lint findings at baseline:
 | Dependency | Version | Current use / responsibility | Target decision |
 | --- | --- | --- | --- |
 | `react`, `react-dom` | 19.3.1 | UI runtime | Keep; foundation of all UI |
-| `typescript` | ~7.0.2 | Type checking | Keep; resolve Storybook peer issue deliberately |
+| `typescript` | ~7.0.2 | Type checking | Keep |
 | `vite-plus` (`vp`), `vite` (catalog), `@vitejs/plugin-react` | Vite+ 1.11.1 / catalog | Dev/build/test/lint, React plugin | Keep |
 | `tailwindcss`, `@tailwindcss/vite` | 4.3.5 | Utility styling and tokens | Keep; configure new design system |
 | `@tanstack/react-query` | 5.108.9 | Server state, caching, mutations | Keep; centralize QueryClient + keys |
@@ -165,7 +164,7 @@ Known lint findings at baseline:
 | `radix-ui`, `cmdk` | 1.9.1 / 1.1.1 | Accessible primitives and command menu | Keep; restyle/regenerate via shadcn workflow |
 | `lucide-react` | 1.94.0 | Icons | Keep |
 | `class-variance-authority`, `clsx`, `tailwind-merge` | 0.7.1 / 2.1.1 / 3.7.3 | Variant + class composition | Keep |
-| `storybook`, `@storybook/react-vite`, addons a11y/mcp/themes/vitest | 11.0.7 | Component workshop and browser tests | Keep infrastructure; update preview for new tokens; add meaningful stories |
+| `storybook`, `@storybook/react-vite`, addons a11y/mcp/themes/vitest | 11.0.7 | Removed component exploration tool | **Remove** (Phase 1 cleanup; `.storybook/` already deleted in `4cad10c`) |
 | `vitest`, `@vitest/browser-playwright`, `playwright` | 5.1.2 / 1.66.1 | Unit + browser test projects | Keep; fix lint import errors; add RTL + Playwright Test |
 | `@types/react`, `@types/react-dom`, `@types/node` | 19.3.x / 26.6.x | Types | Keep |
 
@@ -177,7 +176,7 @@ Known lint findings at baseline:
 | Infinite canvas graph editor | `@xyflow/react` | Nodes-only initially because the backend has no edges API; custom node components, controlled positions |
 | Component/unit interaction tests | `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`, `jsdom` | Add `unit` DOM project or jsdom environment; keep existing Node tests |
 | End-to-end browser tests | `@playwright/test` | The `playwright` library is installed for Vitest browser mode, but there is no Playwright test runner dependency today |
-| Storybook TS compatibility (conditional) | side-by-side TS 6 packages per Storybook warning | Test Storybook 11 with the current TS 7 setup first; install side-by-side TS 6 packages only after a measured failure and explicit approval because it changes toolchain composition |
+| Browser E2E, visual inspection, responsive checks | Playwright Test + running application |
 
 Deferred/not added now: Tiptap or another rich-text editor (nodes currently have `description` + arbitrary `metadata`, no rich-content field/endpoint), chart libraries, billing/Stripe client code (no backend), additional icon libraries (Lucide suffices), state libraries beyond Query/Zustand.
 
@@ -193,7 +192,7 @@ Deferred/not added now: Tiptap or another rich-text editor (nodes currently have
 | Styling tokens/primitives | Tailwind 4 + CSS variables in `src/styles` + shadcn-generated `src/components/ui` |
 | Canvas rendering / pan / zoom / node interactions | `@xyflow/react` |
 | Scroll-linked/editorial motion (non-canvas surfaces) | GSAP + Lenis (route-scoped, reduced-motion aware) |
-| Component workshop and visual states | Storybook 11 |
+| Component QA & visual verification | Vitest + React Testing Library + Playwright + running app (no Storybook) |
 | Unit/component tests | Vitest + RTL + Testing Library |
 | Browser E2E | Playwright Test |
 | Real-time observatory updates | Native `EventSource` wrapped in feature hook (preserved) |
@@ -215,7 +214,8 @@ Deferred/not added now: Tiptap or another rich-text editor (nodes currently have
 | `src/features/InspectorPanel.tsx` | **Remove from product app** | Developer API log is not product IA. Diagnostics are retained only via a dev-only `/dev/diagnostics` route fed by a decoupled logger |
 | `src/features/OverviewPanel.tsx` | **Replace/remove from product shell** | Health/platform diagnostics are dev tools, not the workspace overview. Health status moves into the dev-only `/dev/diagnostics` route |
 | `src/store/useInspectorStore.ts` | **Replace/remove** | Active tab moves to the router; dev logging moves out of navigation state into a non-persistent, dev-only store |
-| `src/features/style-guide/**` | **Remove after Storybook/design-system replacement** | Dev-only legacy showcase tied to old tokens/density; Storybook becomes the canonical workshop |
+| `src/features/style-guide/**` | **Remove in Phase 2** | Dev-only legacy showcase tied to old tokens/density; real app + RTL/Playwright verify components |
+| `scripts/storybook.mjs`, `*.stories.tsx`, `storybook-static/`, Storybook deps | **Remove in Phase 1** | Storybook is removed from Referenzo; `.storybook/` already deleted in `4cad10c` |
 | Legacy custom scrollbar, mica, and big-pill slider CSS in `src/index.css` | **Rewrite/remove** | Tied to old material/slider language; new foundations live in `src/styles/global.css`, with component styles scoped to components. Avatar keyframes (`aa-*`) preserved until moved alongside avatar assets |
 | `Slate`/hardcoded color utilities in feature components | **Rewrite** | Use semantic design tokens only |
 
@@ -227,7 +227,7 @@ Deferred/not added now: Tiptap or another rich-text editor (nodes currently have
 | `src/features/settings/AppearanceSettingsPanel.tsx` | Layout Density section and related imports/copy |
 | `src/styles/tokens.css` | Both density override blocks and all density-dependent variable sets (`--rfz-panel-*`, `--rfz-control-*`, `--rfz-slider-*`, `--rfz-radius-*` overrides, etc.); replace with one fixed geometry |
 | `src/index.css` / new `src/styles/*` | References to Mira/Lyra density, density-driven slider transitions and comments |
-| `.storybook/preview.tsx` | `density` global type, initial global, decorator setter, `DensityMode` import |
+| `.storybook/preview.tsx` | Already deleted in commit `4cad10c` (Storybook removed; do not recreate) |
 | Any tests/stories/docs | Density fixtures, toolbar docs, and migration mentions |
 
 No density toggle, URL param, CSS attribute, localStorage key, or compatibility shim may remain after Phase 2. Persisted old values are simply ignored during rehydration and overwritten under a new/cleaned storage key or explicit migration that drops the field.
@@ -266,10 +266,10 @@ No density toggle, URL param, CSS attribute, localStorage key, or compatibility 
 | `src/features/profiles/ProfilePage.tsx` | Working profile/address forms, lazy geography queries, debounce usage, validation | Decompose into `features/account/profile` components/hooks; keep Zod schemas and query-disabled-until-open behavior |
 | `src/features/sessions/SessionsPage.tsx` | Session list/revoke/revoke-all behavior | Rebuild under `features/account/sessions` (or `devices`) using new primitives and mutations |
 | `src/features/auth/AuthPage.tsx` form schemas/validation | Login/register input rules and RHF usage | Reuse schemas/field rules in split auth pages; improve error mapping for 403/429 |
-| `src/components/ui/*` primitives + stories, `src/components/ui/searchable-combobox.tsx` | Accessible building blocks and Storybook coverage | Regenerate/restyle to design system; keep component APIs stable where practical |
+| `src/components/ui/*` primitives, `src/components/ui/searchable-combobox.tsx` | Accessible building blocks | Regenerate/restyle to design system; keep component APIs stable where practical; remove legacy `*.stories.tsx` |
 | `src/styles/tokens.css` non-density semantic token ideas | Good layered surface vocabulary (app → workspace → primary → secondary → elevated → floating → overlay), semantic status colors, reduced-motion contract | Rebuild as grayscale semantic tokens + fixed geometry in `src/styles`; keep naming convention if useful |
 | `src/lib/motion.ts`, `src/hooks/useSmoothScroll.ts` | GSAP/Lenis setup already integrated with reduced-motion store | Preserve packages and reduce-motion gating; scope Lenis strictly to non-canvas scrollable layouts, unregister ScrollTrigger cleanly |
-| `scripts/storybook.mjs`, `vitest.config.ts` projects | Storybook script and Vitest config exist, but `apps/frontend/.storybook/` was deleted in commit `4cad10c` | Fix `vitest.config.ts` in Phase 1 so `unit` runs independently (and fix lint import errors). Recreate `.storybook/` without density only if Storybook is retained in Phase 1/2 |
+| `vitest.config.ts` `unit` project | Unit test configuration (currently broken by deleted `.storybook/` reference) | Remove broken `storybook` project in Phase 1 so `unit` runs independently; fix lint import errors; configure RTL + jsdom |
 | `src/lib/utils.ts` (`cn`) | Standard class composition | Keep |
 | `vite.config.ts` dev proxies (`/api`, `/openapi.json`, `/mcp`) | Correct dev wiring | Keep; revisit if host split needs env-based API origin |
 | `.agents/rules/api-and-query-rules.md` | Project rules for cancellation, debounce, lazy lists, staleTime | Keep and align new query conventions with it |
@@ -442,8 +442,6 @@ Principles: vertical feature modules, thin app shell, one HTTP/service layer, se
 
 ```text
 apps/frontend/
-  .storybook/                         # preview/decorators; remove density, add router/query decorators as needed
-  scripts/storybook.mjs
   src/
     main.tsx                          # mounts providers + router
     app/
@@ -560,14 +558,7 @@ pnpm add @tanstack/react-router @xyflow/react
 pnpm add -D @testing-library/react @testing-library/user-event @testing-library/jest-dom jsdom @playwright/test
 ```
 
-Conditional — **test first:** run Storybook 11 with the current TypeScript 7 setup and record the actual outcome. Only if a measured failure blocks Storybook work, and after explicit approval, install side-by-side packages:
-
-```bash
-pnpm add -D @typescript/native
-pnpm add -D typescript@npm:@typescript/typescript6
-```
-
-(Verify the exact Storybook-recommended side-by-side setup before running; the goal is a working Storybook compiler API without downgrading the app's TypeScript 7 build or breaking `tsc -b`.)
+(No Storybook or TS 6 side-by-side packages are installed; Storybook is removed from Referenzo.)
 
 ### 8.2 Dependency change table
 
@@ -580,7 +571,7 @@ pnpm add -D typescript@npm:@typescript/typescript6
 | `@testing-library/jest-dom` | **Add (dev)** | 1 | DOM matchers |
 | `jsdom` | **Add (dev)** | 1 | DOM environment for Vitest unit project (no need to use browser mode for all component tests) |
 | `@playwright/test` | **Add (dev)** | 1/7 | E2E specs, auth/canvas flows; currently only `playwright` library is installed for browser-mode Vitest |
-| Storybook TS 6 side-by-side packages | **Conditional dev — test first** | 1/2 | Only after testing Storybook 11 on TS 7 and measuring a blocking failure; explicit approval; must not break `tsc -b` |
+| Storybook & `*.stories.tsx` / `scripts/storybook.mjs` | **Remove** | 1 | Removed by project decision; `.storybook/` already deleted in `4cad10c`. No replacement docs platform |
 | Existing dependencies | **Keep** | — | No mandatory removals in Phase 1. Re-evaluate `cmdk`, `slider`, and unused Radix primitives only after replacement UI proves they are unnecessary |
 | Tiptap / rich-text editor | **Do not add now** | — | No backend rich-content field/endpoint |
 | Billing/Stripe libs | **Do not add** | — | No backend |
@@ -589,11 +580,11 @@ pnpm add -D typescript@npm:@typescript/typescript6
 ### 8.3 Config updates required alongside installs
 
 - `vite.config.ts`: keep the code-based route tree (no TanStack Router plugin needed) so guards/query context stay explicit and testable. Keep existing `/api`, `/openapi.json`, `/mcp` proxies. Phase 1 target is hosted web with same-origin `/api`; runtime API base comes from centralized `app/config/env.ts` (default relative `/api/v1`).
-- `vitest.config.ts`: add jsdom DOM project / setup file for RTL; fix `prefer-vite-plus-imports` errors or document the waiver; keep `storybook` browser project. Test Storybook 11 + TS 7 first and record the result.
-- `package.json` scripts: add `test:e2e` (Playwright), `test:unit`, `test:storybook`, `lint`, `typecheck`; ensure `vp test` continues to work.
+- `vitest.config.ts`: **remove the broken `storybook` project/plugin reference**; configure the `unit` project independently plus jsdom DOM project/setup file for RTL; fix `prefer-vite-plus-imports` errors; preserve browser-based testing through Playwright Test.
+- `package.json` scripts: add `test:e2e` (Playwright), `test:unit`, `lint`, `typecheck`; remove `storybook` / `build-storybook` scripts; ensure `vp test` continues to work.
 - `playwright.config.ts`: local dev server + backend orchestration strategy (may use a test user seeded via backend test helper or existing seed command; do not hardcode production credentials).
 - `components.json`: revisit `"style": "base-mira"` in Phase 2 so future shadcn additions do not reintroduce density-rounded defaults or conflicting tokens.
-- `.storybook/preview.tsx`: remove density globals/decorator; apply appearance store with new shape; add QueryClient/Router decorators for feature stories.
+- `.storybook/preview.tsx`: already deleted in `4cad10c`; do not recreate (Storybook is removed).
 
 ---
 
@@ -608,14 +599,14 @@ pnpm add -D typescript@npm:@typescript/typescript6
 | 5 | **Cross-account/workspace cache leakage** | High | Query cache is not purged on logout today; same-tab user switch could show old data briefly | **Adopted default:** every private query key includes `userId`; workspace resources include `workspaceId`; coordinator `resetSession` calls `queryClient.clear()` and resets per-account UI; sequential-user test in one app instance proves isolation |
 | 6 | **Lenis/GSAP conflict with React Flow** | High | Global Lenis wheel interception/scroll smoothing breaks canvas pan/zoom and performance | Never initialize Lenis on canvas routes; scope smooth scroll to public/editorial pages; disable on canvas; test wheel zoom and touch pan under reduced-motion toggles |
 | 7 | **Density vs. shadcn `base-mira` style** | Medium | Regenerating primitives with `base-mira` reintroduces old radius/spacing assumptions | Phase 2 changes `components.json` style/baseColor or decouples tokens from shadcn presets; verify generated components have zero-radius standard and only floating controls are pill-shaped |
-| 8 | **Storybook + TS 7 compatibility & lint baseline** | Medium | Storybook may fail type analysis; `vp lint` already reports 2 errors/several warnings | Test Storybook 11 with current TS 7 setup first and record actual result; side-by-side TS 6 only on measured failure + approval; fix lint findings; set exit gate "0 lint errors, warnings triaged" |
+| 8 | **Broken Vitest/Storybook config & lint baseline** | Medium | `vitest.config.ts` references deleted `.storybook/`, causing `unit` to exit 1; `vp lint` reports 2 errors and 11 warnings | Remove the broken `storybook` project/config and Storybook deps in Phase 1; verify `pnpm exec vitest run --project unit` exits 0; fix the 2 lint errors and triage warnings |
 | 9 | **OpenAPI drift / health schema mismatch** | Medium | Contract codegen or docs may mislead; current `healthSchema` doesn't cover all returned fields | Router/controllers/tests are source of truth; fix client schemas to match; request synchronized OpenAPI separately (no backend change without approval) |
 | 10 | **Canvas scope on touch/mobile and accessibility** | Medium | Dense floating docks + keyboard-only node editing need deliberate design; canvas apps often fail on small screens | **Adopted baseline:** mobile supports pan/zoom and node inspection via overlay inspector; full mobile editing scope decided before Phase 4. Keyboard recipes, focus order, ARIA labels, reduced motion, and 44px touch targets tested in Phase 4/7 |
 | 11 | **Offline / "local-first" semantics** | Medium | Could be interpreted as offline write queue/sync, which the backend does not support | Phase 1 is **hosted-web-first** (`https://app.referenzo.xyz`, same-origin `/api` proxy, independent Go backend, PostgreSQL in production). Wails desktop is a separate future target verified in Phase 1a. No offline write queue/sync exists |
 | 12 | **Public website hosting model** | Low (deferred) | Same SPA cannot trivially serve two hostnames with distinct IA | Decide in Phase 8: separate app/entry or hostname-aware router split; do not couple app routes to marketing URLs now |
 | 13 | **Role/permission UI fidelity** | Medium | Workspace `my_role` is coarse; backend capability model defines finer permissions, some endpoints/role mappings not exposed as a catalog | Derive affordance hints from `my_role` + API errors, but always trust backend 403; avoid over-promising hidden actions |
 | 14 | **MCP secret handling** | High | One-time secret in create/rotate response can leak into logs/cache/persistence | Show once in transient state/modal; never persist; verify redaction; exclude from API log payloads; clear on close/navigation |
-| 15 | **Legacy dev tooling value** | Low | `/dev/style-guide`, Overview health diagnostics, and API inspector may still be used by the team | **Adopted default:** `/dev/style-guide` removed in Phase 2 once Storybook covers the system; health/redacted API log retained only under dev-only `/dev/diagnostics` (registered only when `import.meta.env.DEV`, never in production navigation) |
+| 15 | **Legacy dev tooling value** | Low | `/dev/style-guide`, Overview health diagnostics, and API inspector may still be used by the team | **Adopted default:** `/dev/style-guide` removed in Phase 2 (verified via running app + RTL/Playwright); health/redacted API log retained only under dev-only `/dev/diagnostics` (registered only when `import.meta.env.DEV`, never in production navigation) |
 | 16 | **Data already created by tests/seeds** | Low | Seed/test users may be unverified/old-role variants | Use test fixtures; confirm seeded dev account verification state before E2E |
 | 17 | **Canvas position autosave ordering and reconciliation** | High | Multiple drags during an in-flight save can let stale responses overwrite newer positions; backend `BulkUpdatePositions` does not acquire `lockGraphTx`, does not check `RowsAffected`, and does not bump `graph_version`; navigation/close can lose unsaved positions | Serialized one in-flight positions `PATCH` per graph; deduplicate IDs client-side; per-node dirty generations incremented on edits; debounce 350–500ms after drag stop; chunks ≤500 unique items; treat `skipped_count` on matching aggregate counts as already persisted (refetch only on reconciliation failure); visible pending/saving/saved/failed + retry; navigation blocker + explicit discard; `beforeunload` warning. Backend `lockGraphTx`, `RowsAffected`, and concurrent archive/delete coordination require separate approval |
 | 18 | **Large graph rendering performance** | High | Loading/rendering hundreds or thousands of nodes can stall pan/zoom; pagination alone is insufficient; performance must be measured, not assumed | Use viewport culling (`onlyRenderVisibleElements` or equivalent), memoized node types/components, lightweight DTOs, progressive bounded loading (limit ≤500); measure with a generated test fixture; fall back to client-side windowing and/or request a backend viewport/bounds query only with explicit approval |
@@ -626,7 +617,7 @@ pnpm add -D typescript@npm:@typescript/typescript6
 1. **Phase 1 target:** hosted web `app.referenzo.xyz` with same-origin `/api` reverse proxy (relative `/api/v1`) and centralized runtime config; desktop Wails verification is a follow-up gate after Phase 1 and before Phase 3.
 2. **Routes:** UUID canonical routes (`/workspaces/$workspaceId/context-spaces/$spaceId?node=<uuid>`), slugs display-only.
 3. **Dev diagnostics:** `/dev/diagnostics` retained as dev-only route under `import.meta.env.DEV`; `/dev/style-guide` removed in Phase 2.
-4. **Storybook + TS 7:** test current setup first and record result; side-by-side TS 6 only on measured failure + approval.
+4. **Storybook removed:** no `.storybook/`, dependencies, stories, or replacement docs platform. Component QA uses Vitest + RTL + Playwright + running app.
 5. **Canvas scope:** nodes-only graph with hierarchy; no fabricated edges; typed edges/constraints require an approved backend contract.
 6. **Billing/usage:** omitted until backend support exists; no placeholder fake values.
 7. **Auth boundary, refresh outcomes, session freshness, cache isolation, cancellation ownership, canvas autosave/generations/skipped-chunk refetch/navigation blocker, large-graph culling:** as specified in the revision summary and §6.3 plus [`state-management.md`](./state-management.md).
@@ -639,9 +630,8 @@ pnpm add -D typescript@npm:@typescript/typescript6
 2. **Desktop follow-up gate (Phase 1a — after Phase 1, before Phase 3; may run alongside Phase 2):** verify Wails WebView origin, the expected `window.__referenzoDesktop.GetAppInfo` bridge (not defined by current desktop code), and cross-origin cookie/CSRF behavior; approve any desktop same-origin `/api` proxy or embedded serving change before implementation.
 3. **Backend email URLs (before Phase 1/3 if URL links desired):** `SMTPMailer` currently emails raw tokens only for verification, password reset, and workspace invitations. Confirm whether any email should contain a working frontend URL; otherwise all three flows support pasted tokens + optional `?token=` with immediate URL replacement and `Referrer-Policy: no-referrer`.
 4. **Cross-tab auth sync (recommended for Phase 1):** implement `BroadcastChannel` (with safe fallback) to propagate identity-transition events only (logout/account change, never credentials/tokens) so each tab independently revalidates its session without infinite loops.
-5. **Storybook restore vs. remove:** `.storybook/` was deleted in `4cad10c`; explicitly decide whether to restore or remove Storybook during Phase 1/2 (do not assume it is functional today).
-6. **Backend `BulkUpdatePositions` hardening (requires separate approval):** coordinate transaction locking (`lockGraphTx`), check `RowsAffected`, and handle concurrent archive/delete operations consistently with other graph mutations.
-7. **Mobile full-editing scope (before Phase 4).**
+5. **Backend `BulkUpdatePositions` hardening (requires separate approval):** coordinate transaction locking (`lockGraphTx`), check `RowsAffected`, and handle concurrent archive/delete operations consistently with other graph mutations.
+6. **Mobile full-editing scope (before Phase 4).**
 
 ---
 
@@ -652,21 +642,21 @@ Each phase follows the reporting protocol: objective, relevant code, implementat
 | Phase | Objective | Key deliverables | Tests / exit gate |
 | --- | --- | --- | --- |
 | **Phase 0** (done for review) | Audit + replacement plan, revised after review | This report + companion docs | Reviewed; adopted decisions and remaining confirmations recorded; **no code changes** |
-| **Phase 1 — Foundation, routing, auth boundary, service layer (hosted web)** | Replace tab shell with TanStack Router app shell skeleton and harden API/auth infrastructure for hosted web | Confirm same-origin `/api` proxy assumption; install approved deps; centralized `app/config/env.ts`; `app/providers.tsx`, `query-client.ts`, code-based route tree; `app/auth/session-coordinator.ts`; split `http` client into cancellation/redaction/refresh modules with injected auth callbacks only; typed `services/api/*`; Zod-validated params/search; auth flows sign-in/up/verify/resend/forgot/reset; `resolveSession` guards with coordinator status + 30s `me` freshness + focus/reconnect revalidation; single-flight refresh with definitive/`CONTRACT_ERROR`/transient distinctions; `userId`-scoped query keys; `queryClient.clear()` on identity reset; cancellation ownership; fix baseline lint errors; delete `App.css`/starter assets only if unused; add RTL/jsdom setup; record Storybook TS 7 test result | Unit/component tests: HTTP boundary import check, refresh single-flight/retry-once + outcome distinctions, probe vs non-probe failure, coordinator cleanup/idempotence, CSRF header, guards/open-redirect, session freshness, `userId` keys and sequential-user isolation, cancellation ownership; existing 18 tests pass; `tsc -b` 0 errors; `vp lint` 0 errors; Storybook + TS 7 result recorded. Real-backend verification: deep links, sign-in, session persistence/focus revalidation, refresh, logout. Exit: no monolith `App.tsx`; hosted web auth/session/refresh/logout verified against real backend |
+| **Phase 1 — Foundation, routing, auth boundary, service layer (hosted web)** | Replace tab shell with TanStack Router app shell skeleton and harden API/auth infrastructure for hosted web | Confirm same-origin `/api` proxy assumption; install approved deps; remove Storybook deps/scripts/broken `vitest.config.ts` `storybook` project; centralized `app/config/env.ts`; `app/providers.tsx`, `query-client.ts`, code-based route tree; `app/auth/session-coordinator.ts`; cross-tab sync (`BroadcastChannel` + fallback); split `http` client into cancellation/redaction/refresh modules with injected auth callbacks only; typed `services/api/*`; Zod-validated params/search; auth flows sign-in/up/verify/resend/forgot/reset (pasted token + optional `?token=` with URL replacement and `Referrer-Policy: no-referrer`); `resolveSession` guards + 30s `me` freshness + focus/reconnect revalidation; single-flight refresh; `userId`-scoped query keys; `queryClient.clear()` + mutation generation guard; logout failure regression fix; fix baseline lint errors; delete `App.css`/starter assets only if unused; add RTL/jsdom setup | `pnpm exec vitest run --project unit` runs independently and passes (incl. existing 5 test files); new unit/component tests pass (HTTP boundary import check, refresh single-flight/outcome distinctions, coordinator cleanup, logout failure non-destruction, in-flight mutation guard, two-tab sync, CSRF, guards, freshness, `userId` keys, cancellation, raw-token emails); `tsc -b` 0 errors; `vp lint` 0 errors (remaining warnings recorded); production reverse-proxy backend env verified. Exit: no monolith `App.tsx`; hosted web auth/session/refresh/logout verified against real backend |
 | **Phase 1a — Desktop Wails follow-up gate** (after Phase 1, before Phase 3; may run alongside Phase 2) | Verify desktop runtime/cookie behavior before backend-dependent Phase 3 workspace flows | Confirm Wails WebView origin; confirm whether `window.__referenzoDesktop.GetAppInfo` bridge exists or what the actual generated binding is; verify cross-origin `apiBaseUrl` (`http://<addr>/api/v1`) cookie acceptance (`SameSite`/`Secure` over HTTP loopback), `withCredentials`, CORS, and `rfz_csrf` readability; record results | Documented verification matrix with actual requests/results. If cookies/CSRF cannot work cross-origin, propose desktop same-origin `/api` proxy or embedded serving change and obtain approval before implementing. Until then desktop behavior is documented unverified, not claimed |
-| **Phase 2 — Design system reset** | Establish Swiss editorial + quiet premium grayscale token system and zero-radius standard; remove density completely | New `styles/{tokens,themes,foundations,motion,global}.css`; remove all Mira/Lyra tokens/persistence/toolbar/UI; rewrite appearance store (theme/transparency/reduced motion only) and settings UI; fixed geometry (0 radius standard, pill only floating docks/profile controls); fluid clamped typography; restyle/regenerate shadcn primitives as mechanics only with Referenzo tokens owning identity; Storybook preview decorators after testing TS 7 compatibility; remove legacy style-guide route and big-pill slider CSS unless needed; remove hardcoded slate colors; add stories for dark/light + reduced motion | Test Storybook 11 + TS 7 first and record result (side-by-side TS 6 only on measured failure + approval); Storybook builds; visual checks at 360/768/1280/1600 widths; axe checks where configured; grep proves no `data-density`, `mira`, `lyra`, `setDensity` remain; unit tests for store rehydration; `tsc`/lint/tests pass |
+| **Phase 2 — Design system reset** | Establish Swiss editorial + quiet premium grayscale token system and zero-radius standard; remove density completely | New `styles/{tokens,themes,foundations,motion,global}.css`; remove all Mira/Lyra tokens/persistence/toolbar/UI; rewrite appearance store (theme/transparency/reduced motion only) and settings UI; fixed geometry (0 radius standard, pill only floating docks/profile controls); fluid clamped typography; restyle/regenerate shadcn primitives as mechanics only with Referenzo tokens owning identity; remove legacy style-guide route and big-pill slider CSS unless needed; remove hardcoded slate colors | Design-system components verified via Vitest + RTL, Playwright browser checks, and running-app visual inspection at 360/768/1280/1600 widths (light/dark, reduced motion, focus); grep proves no `data-density`, `mira`, `lyra`, `setDensity` remain; unit tests for store rehydration; `tsc`/lint/tests pass |
 | **Phase 3 — App shell, workspaces, context spaces** | Make the authenticated app navigable and useful around workspace/context-space lifecycle | App shell layout (centered max-width content, no fixed sidebars); workspace picker/list/create; workspace overview with real summary/members; invite members + accept invitation route (pasted token + `?token=`; backend email raw-token limitation documented); workspace switcher; context spaces list/create/edit/archive with `include_archived`; workspace-scoped URL state; loading/empty/error/404/403 states; remove old OverviewPanel/InspectorPanel from product paths; retain health/API-log diagnostics only under dev-only `/dev/diagnostics` | RTL tests for workspace guard, picker, create/invite forms, spaces list/archive, invitation acceptance; Playwright happy path (login → create space → refresh deep link); error state tests for 403/404; backend unchanged. Exit: user can operate workspace + context spaces through real APIs; desktop gate passed before Phase 3 exit |
 | **Phase 4 — Canvas editor core (React Flow)** | Build the primary product experience: full-viewport infinite canvas with nodes-only graph, floating chrome, reliable position persistence, and measured large-graph rendering | `features/canvas` React Flow wrapper; custom node renderers by `node_type`; load graph nodes from API in bounded pages (limit ≤500), progressive; controlled node state; pan/zoom/keyboard; floating left dock (workspace/context-space navigation, node hierarchy/search); floating bottom dock (create node/zoom/fit, supported actions only); right inspector (selected node details, metadata, edit, move, archive/restore, delete with cascade confirm); create root/child/edit node; URL selection via validated `?node=<uuid>`; serialized per-graph bulk position autosave (debounce 350–500ms after drag stop, one in-flight `PATCH`, ≤500 unique items/chunk, client-side deduplication, per-node dirty generations, matching `skipped_count` treated as already persisted, refetch only on actual reconciliation failure, visible pending/saving/saved/failed + retry); internal navigation blocker until drained or explicit discard; `beforeunload` warning; viewport culling (`onlyRenderVisibleElements` or equivalent) + memoized node types/components + lightweight DTOs; generated large-graph fixture measurement; no Lenis on canvas; mobile baseline pan/zoom/inspect | RTL tests for inspector/action forms, autosave serialization/dedupe/generations/reconciliation-failure refetch, navigation blocker, culling behavior; Playwright E2E: create space → add root/child nodes → drag/persist position → reload restores positions → edit/archive/restore; wheel zoom/pan works with Lenis absent; invalid UUID shows not-found; keyboard/a11y checks; large-graph fixture frame-budget measurement; no fabricated edges. Exit: primary canvas flow works against real backend |
 | **Phase 5 — Agent registry, credentials, Observatory** | Replace old Observatory view with full agent lifecycle + live operational workspace using existing APIs | Agent list/cards with identity avatars/catalog; create agent wizard (catalog selection, transport, symbol/accent, scopes) with one-time secret modal + copy; rotate credential (one-time secret); scope editor; revoke with confirm; agent details (connections, activity, summary); workspace Observatory views (summary stats, activity feed filters, pagination, SSE live events, reconnect badge); preserve `useObservatoryStream`/helpers/tests; move `mcpConfig` guidance; ensure SSE closes on workspace change/logout; redaction verified for secrets | Unit tests for agent schemas, hook, SSE parser preserved; RTL tests for create/rotate/revoke flows and secret modal; Playwright: create agent → secret visible once → revoke; Observatory loads activity + SSE reconnect state (can mock SSE or use backend test fixture); lint/tsc clean. Exit: all agent endpoints covered; no secret persisted/logged |
-| **Phase 6 — Account, sessions, settings, remaining auth** | Complete self-service account/security and settings without inventing backend features | Account profile/address editing (reuse lazy geography/debounce patterns); security page (change email, forgot/reset password entry, deactivate, delete account with confirms); sessions/devices page with current badge + revoke/revoke-all; appearance settings with new store (no density); account layout/nav accessible from floating profile control; remove/deprecate old ProfilePage/SessionsPage/AppearanceSettingsPanel; handle 404/403/401 cleanly | RTL tests for forms, destructive confirmations, lazy geography queries; Playwright: profile update persists, session revoke, settings persist across reload without density, delete/deactivate flows via test user; stale account cache purged after logout; `tsc`/lint/tests/Storybook pass. Exit: all auth/profile/session endpoints either wired or explicitly documented as deferred |
-| **Phase 7 — Hardening: quality, accessibility, performance, cleanup, E2E** | Production-readiness pass across the whole app | Full Playwright suite (auth, workspace, canvas incl. navigation blocker/large fixture, agents, account, session expiry, responsive mobile/desktop); RTL coverage for critical hooks/components; Storybook stories for all new primitives + key feature states (loading/empty/error, canvas docks, inspector, secret modal); remove all legacy code/CSS/dev panels/legacy dependencies proven unused; accessibility audit (focus management, labels, contrast, reduced motion, touch targets); performance pass (route code splitting, lazy React Flow, query staleTime tuning, canvas node memoization/culling, SSE cleanup, no idle polling); error boundaries + offline/backend-down states; final docs (`implementation-status.md`, README); re-verify Wails desktop build after gate/fixes | `pnpm exec tsc -b` 0 errors; `vp lint` 0 errors/warnings triaged; all unit + component + Storybook + E2E tests pass; Storybook static build passes; `vp build` passes; manual desktop smoke. Exit: no legacy shell/density references; release candidate ready |
+| **Phase 6 — Account, sessions, settings, remaining auth** | Complete self-service account/security and settings without inventing backend features | Account profile/address editing (reuse lazy geography/debounce patterns); security page (change email, forgot/reset password entry, deactivate, delete account with confirms); sessions/devices page with current badge + revoke/revoke-all; appearance settings with new store (no density); account layout/nav accessible from floating profile control; remove/deprecate old ProfilePage/SessionsPage/AppearanceSettingsPanel; handle 404/403/401 cleanly | RTL tests for forms, destructive confirmations, lazy geography queries; Playwright: profile update persists, session revoke, settings persist across reload without density, delete/deactivate flows via test user; stale account cache purged after logout; `tsc`/lint/tests pass. Exit: all auth/profile/session endpoints either wired or explicitly documented as deferred |
+| **Phase 7 — Hardening: quality, accessibility, performance, cleanup, E2E** | Production-readiness pass across the whole app | Full Playwright suite (auth, workspace, canvas incl. navigation blocker/large fixture, agents, account, session expiry, responsive mobile/desktop); RTL coverage for critical hooks/components; remove all legacy code/CSS/dev panels/legacy dependencies proven unused; accessibility audit (focus management, labels, contrast, reduced motion, touch targets); performance pass (route code splitting, lazy React Flow, query staleTime tuning, canvas node memoization/culling, SSE cleanup, no idle polling); error boundaries + offline/backend-down states; final docs (`implementation-status.md`, README); re-verify Wails desktop build after gate/fixes | `pnpm exec tsc -b` 0 errors; `vp lint` 0 errors/warnings triaged; Vitest unit/component + Playwright E2E/browser tests pass; accessibility & performance checks pass; `vp build` passes; manual desktop smoke. Exit: no legacy shell/density/Storybook references; release candidate ready |
 | **Phase 8 — Public website + launch** | Build public marketing experience (`referenzo.xyz`) and complete release verification after authenticated app is stable | Decide separate app/entry or host-aware route strategy; build public site to design direction with real content (`/` etc.) using route-scoped Lenis/GSAP; ensure no auth/app bundle leakage on marketing routes; deployment config for both hosts; final smoke tests, rollback notes, release docs | Public visual QA + Lighthouse/accessibility targets; E2E smoke for both host builds; authenticated app regression suite; desktop build check. Exit: approved release |
 
 ### Phase gates and dependencies
 
 - **Phase 1** must not use mock API data; it targets real backend endpoints and testable service modules. Hosted web `app.referenzo.xyz` same-origin `/api` proxy assumption must be confirmed at exit; split-origin reopens cookie/CSRF verification.
 - **Phase 1a desktop gate** runs after Phase 1 and before Phase 3 (may run alongside Phase 2); desktop behavior is documented unverified until it passes, and any desktop proxy/embedded-serving change requires approval.
-- **Phase 2** tests Storybook 11 + TS 7 before considering any conditional TS 6 side-by-side install.
+- **Phase 2** verifies design-system components with Vitest + RTL, Playwright, and running-app visual inspection (Storybook is removed).
 - **Phase 3** invitation acceptance handles pasted token + `?token=`; backend email currently sends raw token only — adding a URL requires a confirmed backend change before Phase 3.
 - **Phase 4** depends on backend support for nodes/positions only; do not begin typed edges/constraints unless backend work is approved and specified. Autosave, dirty generations, skipped-chunk refetch, navigation blocker, culling, and mobile baseline are Phase 4 exit criteria; full mobile editing scope is decided before Phase 4 implementation.
 - **Phase 5** depends on existing agent/observatory endpoints; SSE behavior should be tested with real backend fixtures where possible.

@@ -204,7 +204,7 @@ Prefer React component state/hooks (or a canvas-instance-local controller) for d
 - `/dev/diagnostics` is registered only under `import.meta.env.DEV`; it is never linked from production navigation and contains no product state.
 - A dev-only module logger/store may hold a memory-only ring buffer (e.g., ≤100 redacted entries) for `GET /health` and redacted API metadata. It is decoupled from product code (no product import), has no auth secrets/navigation state, and is not persisted.
 - Production/request logging is off or a no-op. Product code never imports the dev log store.
-- `/dev/style-guide` is not retained; Storybook is the design-system workshop from Phase 2.
+- `/dev/style-guide` is not retained; component verification uses the running app, Vitest + RTL, and Playwright from Phase 2 (Storybook is removed).
 
 No other global client stores are added. Dialog state, tooltips, form inputs, combobox open state, and local filters stay local unless URL ownership is explicitly specified.
 

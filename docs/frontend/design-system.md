@@ -178,28 +178,28 @@ Phase 2 is complete only when all of the following are gone from source, styles,
 | `src/features/settings/AppearanceSettingsPanel.tsx` | No Layout Density section, imports, icons, or copy; appearance controls only |
 | `src/styles/tokens.css` / `themes.css` | No `[data-density]`, `[data-shadcn-style]`, Mira/Lyra values, panel/control/row/slider overrides tied to density |
 | `src/index.css` → split files | No density-driven selectors, mica helpers, pill-slider/step-snap CSS |
-| `.storybook/preview.tsx` and stories | `apps/frontend/.storybook/` was deleted in commit `4cad10c`. If Storybook is recreated in Phase 1/2, omit all density globals, decorators, types, toolbars, and docs |
-| `src/features/style-guide/**` | Removed after Storybook coverage exists |
+| `src/features/style-guide/**` | Removed in Phase 2 (Storybook is removed; real app + RTL/Playwright verify components) |
 | `components.json` | No `base-mira` style; no density assumption |
 | Tests/docs | No density fixtures; appearance store tests assert stripped/migrated store shape and DOM attributes |
 
-Verification greps (case-insensitive, excluding `docs/` and historical docs): `data-density`, `data-shadcn-style`, `setDensity`, `DensityMode`, `base-mira`, `\bmira\b`, `\blyra\b` must return no source/story hits under `apps/frontend/src` and `.storybook`.
+Verification greps (case-insensitive, excluding `docs/` and historical docs): `data-density`, `data-shadcn-style`, `setDensity`, `DensityMode`, `base-mira`, `\bmira\b`, `\blyra\b` must return no source/test hits under `apps/frontend/src`.
 
-## 10. Storybook and design QA
+## 10. Component QA and design verification (Storybook removed)
 
-- Note: `apps/frontend/.storybook/` does **not** currently exist (deleted in commit `4cad10c`). If Storybook is retained/recreated, configure `preview.tsx` without density globals/decorator.
-- Provide a preview decorator that applies `data-theme` in light and dark, `data-transparency`, and `data-reduced-motion`, plus a QueryClient (and Router decorator only where stories need links/navigation).
-- Story categories: foundations (color/type surfaces), every retained primitive, shared states (empty/error/loading), floating dock/inspector chrome, MCP avatar identity components.
-- Visual checks at 360/768/1280/1600 widths in light and dark; reduced-motion story state; keyboard focus screenshot/check for primitives.
-- Storybook build and Vitest browser project remain working. Test Storybook 11 with the current TypeScript 7 setup first and record the actual result; consider side-by-side TS 6 packages only if a measured failure blocks Storybook, with explicit approval. No speculative TS 6 install.
+Storybook is **removed** from Referenzo (no `.storybook/`, no stories, no Storybook dependencies, no replacement component-docs platform). Component and design-system verification uses:
+
+- **Vitest + React Testing Library (RTL):** component behavior, state matrices, and accessibility-related assertions.
+- **Playwright:** real-browser interaction, visual inspection at 360/768/1280/1600px widths in light and dark themes, responsive behavior, keyboard focus checks, reduced-motion behavior, and end-to-end workflows.
+- **Actual running application:** canonical visual design verification.
+- **Centralized design tokens + real component implementations:** single source of truth.
 
 ## 11. Phase 2 implementation order
 
-1. Freeze/record baseline lint/type/test results; test and record Storybook 11 + TS 7 behavior first.
+1. Freeze/record baseline lint/type/test results.
 2. Create new token/theme/foundation/motion/global stylesheets and switch imports; leave old tokens until references migrate, then delete.
 3. Rewrite appearance store (remove density; new persisted key) + update tests and bootstrap.
-4. Rewrite appearance settings UI without density; remove `.storybook` density contract.
+4. Rewrite appearance settings UI without density.
 5. Update `components.json`; regenerate/rewrite primitives to zero-radius tokens; remove custom slider/mica CSS.
 6. Rewrite hardcoded slate colors and old `.rfz-panel`/mica usages in surviving components; remove style guide.
-7. Add/refresh stories and visual checks; run grep gate, `tsc -b`, `vp lint`, Vitest unit + Storybook/browser checks, Storybook build. Any TS 6 side-by-side decision requires measured failure + approval and must keep `tsc -b` clean.
+7. Verify primitives and shared states via RTL, Playwright, and running-app visual inspection (light/dark, reduced motion, 360/768/1280/1600px); run grep gate, `tsc -b`, `vp lint`, Vitest unit/component tests, and Playwright checks.
 8. Report actual results and remaining warnings before Phase 3.
