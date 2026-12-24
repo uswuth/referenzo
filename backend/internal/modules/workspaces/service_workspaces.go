@@ -10,6 +10,8 @@ import (
 
 	"referenzo/backend/internal/modules/identity"
 	"referenzo/backend/internal/platform/mailer"
+	secauthz "referenzo/backend/internal/security/authorization"
+	secid "referenzo/backend/internal/security/identity"
 	"referenzo/backend/internal/shared"
 )
 
@@ -20,6 +22,7 @@ type WorkspaceServiceInterface interface {
 	ListMembers(ctx context.Context, workspaceID, userID uuid.UUID) ([]MemberDTO, error)
 	InviteMember(ctx context.Context, workspaceID, actorID uuid.UUID, req InviteMemberRequest) error
 	AcceptInvitation(ctx context.Context, userID uuid.UUID, rawToken string) (*WorkspaceDTO, error)
+	ResolveHumanActor(ctx context.Context, workspaceID, userID uuid.UUID) (secid.Actor, error)
 	RequireRole(ctx context.Context, workspaceID, userID uuid.UUID, minRoles ...Role) (*WorkspaceMember, error)
 }
 
@@ -27,6 +30,7 @@ type WorkspaceService struct {
 	Repository WorkspaceRepositoryInterface      `di.inject:"workspaces.repository"`
 	Identity   identity.IdentityServiceInterface `di.inject:"identity.service"`
 	Mailer     mailer.Mailer                     `di.inject:"platform.mailer"`
+	Authz      secauthz.ServiceInterface         `di.inject:"security.authorization_service"`
 }
 
 func (s *WorkspaceService) Create(ctx context.Context, userID uuid.UUID, req CreateWorkspaceRequest) (*WorkspaceDTO, error) {
@@ -40,7 +44,7 @@ func (s *WorkspaceService) Create(ctx context.Context, userID uuid.UUID, req Cre
 	now := time.Now().UTC()
 	wsID := uuid.New()
 	name := strings.TrimSpace(req.Name)
-	slug := slugify(name) + "-" + wsID.String()[:6]
+	slug := shared.Slugify(name, "workspace") + "-" + wsID.String()[:6]
 
 	ws := &Workspace{
 		ID:          wsID,
@@ -85,9 +89,19 @@ func (s *WorkspaceService) ListMine(ctx context.Context, userID uuid.UUID) ([]Wo
 }
 
 func (s *WorkspaceService) GetMine(ctx context.Context, workspaceID, userID uuid.UUID) (*WorkspaceDTO, error) {
-	member, err := s.RequireRole(ctx, workspaceID, userID, RoleOwner, RoleAdmin, RoleMember, RoleViewer)
+	actor, err := s.ResolveHumanActor(ctx, workspaceID, userID)
 	if err != nil {
 		return nil, err
+	}
+	if err := s.Authz.Authorize(actor, secauthz.ResourceScope{WorkspaceID: workspaceID}, secauthz.CapWorkspaceRead); err != nil {
+		return nil, err
+	}
+	member, err := s.Repository.FindMember(ctx, workspaceID, userID)
+	if err != nil {
+		if errors.Is(err, ErrMembershipNotFound) {
+			return nil, shared.NewForbiddenError("Workspace access denied")
+		}
+		return nil, shared.NewInternalError(err)
 	}
 	ws, err := s.Repository.FindByID(ctx, workspaceID)
 	if err != nil {
@@ -106,7 +120,11 @@ func (s *WorkspaceService) GetMine(ctx context.Context, workspaceID, userID uuid
 }
 
 func (s *WorkspaceService) ListMembers(ctx context.Context, workspaceID, userID uuid.UUID) ([]MemberDTO, error) {
-	if _, err := s.RequireRole(ctx, workspaceID, userID, RoleOwner, RoleAdmin, RoleMember, RoleViewer); err != nil {
+	actor, err := s.ResolveHumanActor(ctx, workspaceID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Authz.Authorize(actor, secauthz.ResourceScope{WorkspaceID: workspaceID}, secauthz.CapWorkspaceRead); err != nil {
 		return nil, err
 	}
 	members, err := s.Repository.ListMembers(ctx, workspaceID)
@@ -126,7 +144,11 @@ func (s *WorkspaceService) ListMembers(ctx context.Context, workspaceID, userID 
 }
 
 func (s *WorkspaceService) InviteMember(ctx context.Context, workspaceID, actorID uuid.UUID, req InviteMemberRequest) error {
-	if _, err := s.RequireRole(ctx, workspaceID, actorID, RoleOwner, RoleAdmin); err != nil {
+	actor, err := s.ResolveHumanActor(ctx, workspaceID, actorID)
+	if err != nil {
+		return err
+	}
+	if err := s.Authz.Authorize(actor, secauthz.ResourceScope{WorkspaceID: workspaceID}, secauthz.CapPermissionsManage); err != nil {
 		return err
 	}
 	ws, err := s.Repository.FindByID(ctx, workspaceID)
@@ -196,6 +218,34 @@ func (s *WorkspaceService) AcceptInvitation(ctx context.Context, userID uuid.UUI
 	return s.GetMine(ctx, inv.WorkspaceID, userID)
 }
 
+// ResolveHumanActor adapts an authenticated user's workspace membership into
+// Referenzo's canonical product-wide Actor contract.
+func (s *WorkspaceService) ResolveHumanActor(ctx context.Context, workspaceID, userID uuid.UUID) (secid.Actor, error) {
+	ws, err := s.Repository.FindByID(ctx, workspaceID)
+	if err != nil {
+		if errors.Is(err, ErrWorkspaceNotFound) {
+			return secid.Actor{}, shared.NewForbiddenError("Workspace access denied")
+		}
+		return secid.Actor{}, shared.NewInternalError(err)
+	}
+	if ws.OwnerID == userID {
+		actor, _ := secauthz.ActorFromWorkspaceMembership(workspaceID, userID, true, string(RoleOwner), "active")
+		return actor, nil
+	}
+	member, err := s.Repository.FindMember(ctx, workspaceID, userID)
+	if err != nil {
+		if errors.Is(err, ErrMembershipNotFound) {
+			return secid.Actor{}, shared.NewForbiddenError("Workspace access denied")
+		}
+		return secid.Actor{}, shared.NewInternalError(err)
+	}
+	actor, ok := secauthz.ActorFromWorkspaceMembership(workspaceID, userID, false, string(member.Role), member.Status)
+	if !ok {
+		return secid.Actor{}, shared.NewForbiddenError("Workspace membership is inactive")
+	}
+	return actor, nil
+}
+
 func (s *WorkspaceService) RequireRole(ctx context.Context, workspaceID, userID uuid.UUID, allowed ...Role) (*WorkspaceMember, error) {
 	member, err := s.Repository.FindMember(ctx, workspaceID, userID)
 	if err != nil {
@@ -213,24 +263,4 @@ func (s *WorkspaceService) RequireRole(ctx context.Context, workspaceID, userID 
 		}
 	}
 	return nil, shared.NewForbiddenError("Insufficient workspace permissions")
-}
-
-func slugify(name string) string {
-	lower := strings.ToLower(strings.TrimSpace(name))
-	var b strings.Builder
-	prevDash := false
-	for _, ch := range lower {
-		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') {
-			b.WriteRune(ch)
-			prevDash = false
-		} else if !prevDash {
-			b.WriteByte('-')
-			prevDash = true
-		}
-	}
-	s := strings.Trim(b.String(), "-")
-	if s == "" {
-		return "workspace"
-	}
-	return s
 }

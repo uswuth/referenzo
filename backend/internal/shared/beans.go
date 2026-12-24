@@ -1,12 +1,13 @@
 package shared
 
 const (
-	BeanConfig     = "platform.config"
-	BeanLogger     = "platform.logger"
-	BeanDB         = "platform.database"
-	BeanValidator  = "shared.validator"
-	BeanJWTManager = "shared.jwt_manager"
-	BeanMailer     = "platform.mailer"
+	BeanConfig               = "platform.config"
+	BeanLogger               = "platform.logger"
+	BeanDB                   = "platform.database"
+	BeanValidator            = "shared.validator"
+	BeanJWTManager           = "shared.jwt_manager"
+	BeanMailer               = "platform.mailer"
+	BeanAuthorizationService = "security.authorization_service"
 
 	BeanHealthService    = "health.service"
 	BeanHealthController = "health.controller"
@@ -20,6 +21,7 @@ const (
 
 	BeanAuthService    = "auth.service"
 	BeanAuthController = "auth.controller"
+	BeanAuthDevSeeder  = "auth.dev_seeder"
 
 	BeanProfileRepository = "profiles.repository"
 	BeanProfileService    = "profiles.service"
@@ -38,4 +40,16 @@ const (
 	BeanMcpAgentService       = "mcp_agents.service"
 	BeanMcpAgentController    = "mcp_agents.controller"
 	BeanMcpAgentCatalogSeeder = "mcp_agents.catalog_seeder"
+	BeanMcpEventPublisher     = "mcp_agents.events"
+	BeanMcpProtocolServer     = "mcp_agents.protocol_server"
+
+	BeanContextSpacesRouter    = "contextspaces.router"
+	BeanContextSpaceRepository = "contextspaces.repository"
+	BeanContextSpaceService    = "contextspaces.service"
+	BeanContextSpaceController = "contextspaces.controller"
+	BeanContextSpaceRouter     = "contextspaces.space_router"
+	BeanContextNodeRepository  = "contextspaces.node_repository"
+	BeanContextNodeService     = "contextspaces.node_service"
+	BeanContextNodeController  = "contextspaces.node_controller"
+	BeanContextNodeRouter      = "contextspaces.node_router"
 )

@@ -1,0 +1,65 @@
+name: Backend PostgreSQL CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-postgres-ci.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-postgres-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-integration:
+    name: PostgreSQL Concurrency & Integrity Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: referenzo_ci
+          POSTGRES_PASSWORD: referenzo_ci_test_only
+          POSTGRES_DB: referenzo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U referenzo_ci -d referenzo_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_DRIVER: postgres
+      DATABASE_URL: postgres://referenzo_ci:referenzo_ci_test_only@127.0.0.1:5432/referenzo_test?sslmode=disable
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Verify PostgreSQL readiness
+        run: |
+          pg_isready -h 127.0.0.1 -p 5432 -U referenzo_ci -d referenzo_test
+
+      - name: Run PostgreSQL integration tests with race detector
+        run: |
+          go test -tags=postgres -v -race -count=1 -timeout=5m ./internal/app -run TestPostgres

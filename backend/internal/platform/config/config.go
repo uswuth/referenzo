@@ -21,6 +21,9 @@ type Config struct {
 	Host            string
 	Port            string
 	LogLevel        string
+	LogFormat       string
+	LogVerbose      bool
+	LogNoColor      bool
 	DBDriver        string
 	DatabaseURL     string
 	DatabasePath    string
@@ -53,6 +56,11 @@ type Config struct {
 	AuthMaxFailedAttempts int
 	AuthLockoutDuration   time.Duration
 	AuthRateLimitPerMin   int
+
+	MCPStaleThreshold    time.Duration
+	MCPReaperInterval    time.Duration
+	MCPReaperEnabled     bool
+	MCPActivityRetention time.Duration
 }
 
 func (c Config) IsDevOrTest() bool {
@@ -146,6 +154,9 @@ func Load() Config {
 		Host:            getEnv("SERVER_HOST", "127.0.0.1"),
 		Port:            getEnv("SERVER_PORT", "8080"),
 		LogLevel:        getEnv("LOG_LEVEL", "info"),
+		LogFormat:       strings.ToLower(getEnv("LOG_FORMAT", "")),
+		LogVerbose:      getEnvBool("LOG_VERBOSE", false),
+		LogNoColor:      getEnvBool("LOG_NO_COLOR", false),
 		DBDriver:        dbDriver,
 		DatabaseURL:     dbURL,
 		DatabasePath:    getEnv("DATABASE_PATH", "./data/referenzo.db"),
@@ -178,6 +189,11 @@ func Load() Config {
 		AuthMaxFailedAttempts: getEnvInt("AUTH_MAX_FAILED_ATTEMPTS", 5),
 		AuthLockoutDuration:   time.Duration(getEnvInt("AUTH_LOCKOUT_MINUTES", 15)) * time.Minute,
 		AuthRateLimitPerMin:   getEnvInt("AUTH_RATE_LIMIT_PER_MIN", 20),
+
+		MCPStaleThreshold:    time.Duration(getEnvInt("MCP_STALE_THRESHOLD_MINUTES", 30)) * time.Minute,
+		MCPReaperInterval:    time.Duration(getEnvInt("MCP_REAPER_INTERVAL_SECONDS", 60)) * time.Second,
+		MCPReaperEnabled:     getEnvBool("MCP_REAPER_ENABLED", true),
+		MCPActivityRetention: time.Duration(getEnvInt("MCP_ACTIVITY_RETENTION_DAYS", 30)) * 24 * time.Hour,
 	}
 }
 

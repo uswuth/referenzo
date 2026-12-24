@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"referenzo/backend/assets"
 	"referenzo/backend/internal/modules/workspaces"
+	secauthz "referenzo/backend/internal/security/authorization"
 	"referenzo/backend/internal/shared"
 )
 
@@ -20,11 +21,27 @@ type McpAgentServiceInterface interface {
 	AuthenticateSecret(ctx context.Context, rawSecret string) (*McpAgent, []string, error)
 	ListCatalog(ctx context.Context) ([]AgentCatalogDTO, error)
 	GetCatalogIcon(ctx context.Context, slug string) ([]byte, error)
+	ListAgentConnections(ctx context.Context, workspaceID, agentID, actorID uuid.UUID, limit int) ([]AgentConnectionDTO, error)
+	ListActivity(ctx context.Context, workspaceID uuid.UUID, forcedAgentID *uuid.UUID, actorID uuid.UUID, params ObservatoryQueryParams) (*ActivityPageDTO, error)
+	GetActivityEvent(ctx context.Context, workspaceID, agentID, eventID, actorID uuid.UUID) (*ActivityEventDTO, error)
+	GetAgentSummary(ctx context.Context, workspaceID, agentID, actorID uuid.UUID) (*AgentSummaryDTO, error)
+	GetObservatorySummary(ctx context.Context, workspaceID, actorID uuid.UUID) (*ObservatorySummaryDTO, error)
+	AuthorizeWorkspaceStream(ctx context.Context, workspaceID, actorID uuid.UUID) error
+	ReplayEventsAfter(ctx context.Context, workspaceID, lastEventID uuid.UUID) ([]AgentEvent, error)
 }
 
 type McpAgentService struct {
 	Repository McpAgentRepositoryInterface          `di.inject:"mcp_agents.repository"`
 	Workspaces workspaces.WorkspaceServiceInterface `di.inject:"workspaces.service"`
+	Authz      secauthz.ServiceInterface            `di.inject:"security.authorization_service"`
+}
+
+func (s *McpAgentService) authorizeHuman(ctx context.Context, workspaceID, actorID uuid.UUID, capability secauthz.Capability) error {
+	actor, err := s.Workspaces.ResolveHumanActor(ctx, workspaceID, actorID)
+	if err != nil {
+		return err
+	}
+	return s.Authz.Authorize(actor, secauthz.ResourceScope{WorkspaceID: workspaceID}, capability)
 }
 
 const defaultCredentialTTL = 90 * 24 * time.Hour
@@ -68,7 +85,7 @@ func validateAndBuildPermissions(agentID uuid.UUID, scopes []string, now time.Ti
 }
 
 func (s *McpAgentService) Register(ctx context.Context, workspaceID, actorID uuid.UUID, req CreateAgentRequest) (*AgentWithSecretDTO, error) {
-	if _, err := s.Workspaces.RequireRole(ctx, workspaceID, actorID, workspaces.RoleOwner, workspaces.RoleAdmin); err != nil {
+	if err := s.authorizeHuman(ctx, workspaceID, actorID, secauthz.CapAgentsManage); err != nil {
 		return nil, err
 	}
 
@@ -166,7 +183,7 @@ func (s *McpAgentService) Register(ctx context.Context, workspaceID, actorID uui
 }
 
 func (s *McpAgentService) List(ctx context.Context, workspaceID, actorID uuid.UUID) ([]AgentDTO, error) {
-	if _, err := s.Workspaces.RequireRole(ctx, workspaceID, actorID, workspaces.RoleOwner, workspaces.RoleAdmin, workspaces.RoleMember, workspaces.RoleViewer); err != nil {
+	if err := s.authorizeHuman(ctx, workspaceID, actorID, secauthz.CapAgentsRead); err != nil {
 		return nil, err
 	}
 
@@ -192,6 +209,10 @@ func (s *McpAgentService) List(ctx context.Context, workspaceID, actorID uuid.UU
 		return nil, shared.NewInternalError(err)
 	}
 	credsMap, err := s.Repository.ListActiveCredentialsByAgentIDs(ctx, agentIDs)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	connStats, err := s.Repository.ListConnectionStatsByAgentIDs(ctx, workspaceID, agentIDs)
 	if err != nil {
 		return nil, shared.NewInternalError(err)
 	}
@@ -230,13 +251,21 @@ func (s *McpAgentService) List(ctx context.Context, workspaceID, actorID uuid.UU
 		if cr, ok := credsMap[id]; ok {
 			credPtr = &cr
 		}
-		out = append(out, buildAgentDTO(&agents[i], profPtr, catPtr, permsMap[id], credPtr))
+		dto := buildAgentDTO(&agents[i], profPtr, catPtr, permsMap[id], credPtr)
+		if st, ok := connStats[id]; ok {
+			dto.ActiveConnections = st.ActiveCount
+			dto.Connected = st.ActiveCount > 0
+			dto.LastActivityAt = st.LastActivityAt
+			dto.LatestClientName = st.LatestClientName
+			dto.LatestClientVersion = st.LatestClientVersion
+		}
+		out = append(out, dto)
 	}
 	return out, nil
 }
 
 func (s *McpAgentService) RotateCredential(ctx context.Context, workspaceID, agentID, actorID uuid.UUID) (*AgentWithSecretDTO, error) {
-	if _, err := s.Workspaces.RequireRole(ctx, workspaceID, actorID, workspaces.RoleOwner, workspaces.RoleAdmin); err != nil {
+	if err := s.authorizeHuman(ctx, workspaceID, actorID, secauthz.CapCredentialsManage); err != nil {
 		return nil, err
 	}
 
@@ -287,7 +316,7 @@ func (s *McpAgentService) RotateCredential(ctx context.Context, workspaceID, age
 }
 
 func (s *McpAgentService) Revoke(ctx context.Context, workspaceID, agentID, actorID uuid.UUID) error {
-	if _, err := s.Workspaces.RequireRole(ctx, workspaceID, actorID, workspaces.RoleOwner, workspaces.RoleAdmin); err != nil {
+	if err := s.authorizeHuman(ctx, workspaceID, actorID, secauthz.CapAgentsManage); err != nil {
 		return err
 	}
 	if _, err := s.Repository.FindByID(ctx, workspaceID, agentID); err != nil {
@@ -309,7 +338,7 @@ func (s *McpAgentService) Revoke(ctx context.Context, workspaceID, agentID, acto
 }
 
 func (s *McpAgentService) UpdatePermissions(ctx context.Context, workspaceID, agentID, actorID uuid.UUID, scopes []string) (*AgentDTO, error) {
-	if _, err := s.Workspaces.RequireRole(ctx, workspaceID, actorID, workspaces.RoleOwner, workspaces.RoleAdmin); err != nil {
+	if err := s.authorizeHuman(ctx, workspaceID, actorID, secauthz.CapPermissionsManage); err != nil {
 		return nil, err
 	}
 	agent, err := s.Repository.FindByID(ctx, workspaceID, agentID)

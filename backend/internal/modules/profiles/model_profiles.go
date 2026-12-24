@@ -52,11 +52,12 @@ type UpdateAddressRequest struct {
 }
 
 type AddressDTO struct {
-	CountryID  string `json:"country_id"`
-	StateID    string `json:"state_id"`
-	CityID     string `json:"city_id"`
-	PostalCode string `json:"postal_code"`
-	StreetLine string `json:"street_line"`
+	CountryID   string `json:"country_id"`
+	CountryName string `json:"country_name,omitempty"`
+	StateID     string `json:"state_id"`
+	CityID      string `json:"city_id"`
+	PostalCode  string `json:"postal_code"`
+	StreetLine  string `json:"street_line"`
 }
 
 // PersonalAccountDTO is strictly for the authenticated owner's private account endpoint.

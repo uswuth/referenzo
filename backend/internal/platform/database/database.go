@@ -7,6 +7,8 @@ import (
 
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
+
+	applogger "referenzo/backend/internal/platform/logger"
 )
 
 func ResolveAdapter(opts Options) (Adapter, error) {
@@ -40,8 +42,16 @@ func New(opts Options) (*gorm.DB, error) {
 		return nil, err
 	}
 
+	gormLogLevel := parseGormLogLevel(opts.LogLevel)
+	var gormLog gormlogger.Interface
+	if opts.Logger != nil {
+		gormLog = applogger.NewGormAdapter(opts.Logger, gormLogLevel)
+	} else {
+		gormLog = gormlogger.Default.LogMode(gormLogLevel)
+	}
+
 	db, err := gorm.Open(dialector, &gorm.Config{
-		Logger:                 gormlogger.Default.LogMode(parseGormLogLevel(opts.LogLevel)),
+		Logger:                 gormLog,
 		SkipDefaultTransaction: true,
 		PrepareStmt:            true,
 	})

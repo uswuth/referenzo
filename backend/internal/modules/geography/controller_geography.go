@@ -21,6 +21,14 @@ func (ctrl *GeographyController) Countries(c fiber.Ctx) error {
 	return shared.OK(c, items)
 }
 
+func (ctrl *GeographyController) CountryByISO2(c fiber.Ctx) error {
+	item, err := ctrl.Service.GetCountryByISO2(c.Context(), c.Params("iso2"))
+	if err != nil {
+		return err
+	}
+	return shared.OK(c, item)
+}
+
 func (ctrl *GeographyController) States(c fiber.Ctx) error {
 	limit, _ := strconv.Atoi(c.Query("limit", "200"))
 	items, err := ctrl.Service.ListStates(c.Context(), c.Params("iso2"), c.Query("q"), limit)
@@ -49,7 +57,16 @@ func (ctrl *GeographyController) PostalCodes(c fiber.Ctx) error {
 		return shared.NewBadRequestError("country_code query parameter is required")
 	}
 	limit, _ := strconv.Atoi(c.Query("limit", "50"))
-	items, err := ctrl.Service.SearchPostalCodes(c.Context(), iso2, c.Query("q"), limit)
+	var cityID *uint
+	if rawCityID := c.Query("city_id"); rawCityID != "" {
+		parsed, err := strconv.ParseUint(rawCityID, 10, 64)
+		if err != nil || parsed == 0 {
+			return shared.NewBadRequestError("Invalid city_id query parameter")
+		}
+		v := uint(parsed)
+		cityID = &v
+	}
+	items, err := ctrl.Service.SearchPostalCodes(c.Context(), iso2, c.Query("q"), cityID, limit)
 	if err != nil {
 		return err
 	}

@@ -20,7 +20,7 @@ type GeographyRepositoryInterface interface {
 	FindCountryByISO2(ctx context.Context, iso2 string) (*Country, error)
 	ListStatesByCountry(ctx context.Context, countryID uint, query string, limit int) ([]State, error)
 	ListCitiesByState(ctx context.Context, stateID uint, query string, limit int) ([]City, error)
-	SearchPostalCodes(ctx context.Context, countryID uint, query string, limit int) ([]PostalCode, error)
+	SearchPostalCodes(ctx context.Context, countryID uint, query string, cityID *uint, limit int) ([]PostalCode, error)
 	ListTimezonesByCountry(ctx context.Context, countryID uint) ([]Timezone, error)
 	ReplaceDataset(ctx context.Context, source, license, version string, rows []ImportCountryInput) (*GeoImport, error)
 	SeedMissingCountries(ctx context.Context, source, license, version string, rows []ImportCountryInput) (int, int, int, error)
@@ -71,9 +71,12 @@ func (r *GeographyRepository) ListCitiesByState(ctx context.Context, stateID uin
 	return items, err
 }
 
-func (r *GeographyRepository) SearchPostalCodes(ctx context.Context, countryID uint, query string, limit int) ([]PostalCode, error) {
+func (r *GeographyRepository) SearchPostalCodes(ctx context.Context, countryID uint, query string, cityID *uint, limit int) ([]PostalCode, error) {
 	items := make([]PostalCode, 0)
 	tx := r.DB.WithContext(ctx).Where("country_id = ?", countryID)
+	if cityID != nil {
+		tx = tx.Where("city_id = ?", *cityID)
+	}
 	if q := strings.TrimSpace(query); q != "" {
 		tx = tx.Where("postal_code LIKE ? ESCAPE '\\'", escapeLike(q)+"%")
 	}

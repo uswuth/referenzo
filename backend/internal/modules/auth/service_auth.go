@@ -33,6 +33,7 @@ type AuthService struct {
 	Sessions sessions.SessionServiceInterface  `di.inject:"sessions.service"`
 	Profiles profiles.ProfileServiceInterface  `di.inject:"profiles.service"`
 	Mailer   mailer.Mailer                     `di.inject:"platform.mailer"`
+	Logger   *slog.Logger                      `di.inject:"platform.logger"`
 }
 
 func (s *AuthService) Register(ctx context.Context, req RegisterRequest, ip, userAgent string) (uuid.UUID, error) {
@@ -106,7 +107,9 @@ func (s *AuthService) ResendVerification(ctx context.Context, email, ip, userAge
 	}
 	if uid != uuid.Nil && rawToken != "" {
 		if err := s.Mailer.SendVerificationEmail(ctx, email, rawToken); err != nil {
-			slog.Warn("resend verification email failed", "user_id", uid.String(), "error", err)
+			if s.Logger != nil {
+				s.Logger.Warn("resend verification email failed", "user_id", uid.String(), "error", err)
+			}
 			return nil
 		}
 		s.Sessions.Audit(ctx, uid.String(), "", "verification_resent", "success", ip, userAgent, "")
@@ -121,7 +124,9 @@ func (s *AuthService) ForgotPassword(ctx context.Context, email, ip, userAgent s
 	}
 	if uid != uuid.Nil && rawToken != "" {
 		if err := s.Mailer.SendPasswordResetEmail(ctx, email, rawToken); err != nil {
-			slog.Warn("password reset email failed", "user_id", uid.String(), "error", err)
+			if s.Logger != nil {
+				s.Logger.Warn("password reset email failed", "user_id", uid.String(), "error", err)
+			}
 			return nil
 		}
 		s.Sessions.Audit(ctx, uid.String(), "", "password_reset_requested", "success", ip, userAgent, "")
