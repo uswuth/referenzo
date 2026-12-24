@@ -289,3 +289,9 @@ The original findings above are preserved as historical review evidence. Subsequ
 6. **Cross-tab session sync:** Recommended for Phase 1 via `BroadcastChannel` (with fallback) broadcasting identity transitions only (no tokens/credentials) with loop guards and two-tab tests.
 7. **Reverse-proxy config validation accuracy:** Distinguished mandatory `Config.Validate()` rules (`COOKIE_SECURE=true`, explicit non-wildcard `CORS_ORIGINS`, `TRUSTED_PROXIES` when `TRUST_PROXY=true`) from recommended operational config (`TRUST_PROXY=true`, host-only `COOKIE_DOMAIN`).
 8. **Storybook & Vitest baseline:** Kept exact factual baseline (`.storybook/` absent, `vitest run --project unit` exit 1, `vp lint` exit 1 with 2 errors and 11 warnings) with restore-vs-remove as an explicit Phase 1/2 decision.
+
+---
+
+## Addendum — Storybook Removal Decision (2026-12-24)
+
+The project owner has decided to **remove Storybook entirely** from Referenzo (no `.storybook/`, dependencies, stories, or replacement component-docs platform). Phase 1 removes the broken `storybook` project from `vitest.config.ts` and cleans up Storybook dependencies/scripts/stories. Component QA uses Vitest + React Testing Library + Playwright + visual inspection in the actual running application. Original findings above remain preserved as historical evidence.
