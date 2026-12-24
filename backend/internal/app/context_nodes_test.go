@@ -271,6 +271,9 @@ func TestContextNodesPhase3C2EndToEnd(t *testing.T) {
 		t.Fatalf("expected Auth at root, got %+v", rootAuth)
 	}
 	resp, raw = doJSONRequest(t, application, http.MethodGet, engNodes+"/"+jwtNode.ID, nil, nil, adminCookies)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("get jwtNode after moving Auth to root failed %d", resp.StatusCode)
+	}
 	if decodeNode(raw).Depth != 1 {
 		t.Fatalf("expected JWT Rotation depth 1 after moving Auth to root")
 	}
