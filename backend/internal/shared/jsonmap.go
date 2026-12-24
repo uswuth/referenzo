@@ -52,7 +52,7 @@ func (m *JSONMap) Scan(src any) error {
 func (JSONMap) GormDataType() string { return "json" }
 
 func (JSONMap) GormDBDataType(db *gorm.DB, _ *schema.Field) string {
-	switch db.Dialector.Name() {
+	switch db.Name() {
 	case "postgres":
 		return "JSONB"
 	default:
