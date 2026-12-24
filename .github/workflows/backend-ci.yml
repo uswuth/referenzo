@@ -23,6 +23,10 @@ jobs:
     name: Format, Vet, Race Tests, Build & Static Analysis
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      STATICCHECK_VERSION: v0.6.1
+      GOVULNCHECK_VERSION: v1.1.4
+      GOLANGCI_LINT_VERSION: v2.16.0
     defaults:
       run:
         working-directory: backend
@@ -35,7 +39,16 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
+          cache: true
           cache-dependency-path: backend/go.sum
+
+      - name: Cache pinned Go analysis tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/bin/staticcheck
+            ~/go/bin/govulncheck
+          key: ${{ runner.os }}-go-tools-${{ hashFiles('backend/go.mod') }}-staticcheck-${{ env.STATICCHECK_VERSION }}-govulncheck-${{ env.GOVULNCHECK_VERSION }}
 
       - name: Verify formatting (gofmt)
         run: |
@@ -57,17 +70,21 @@ jobs:
 
       - name: Run staticcheck (pinned)
         run: |
-          go install honnef.co/go/tools/cmd/staticcheck@v0.6.1
+          if [ ! -x "$(go env GOPATH)/bin/staticcheck" ]; then
+            go install "honnef.co/go/tools/cmd/staticcheck@${STATICCHECK_VERSION}"
+          fi
           staticcheck ./...
 
       - name: Run golangci-lint (pinned)
         uses: golangci/golangci-lint-action@v7
         with:
-          version: v2.1.6
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
           working-directory: backend
           args: --timeout=5m
 
       - name: Run govulncheck (pinned)
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          if [ ! -x "$(go env GOPATH)/bin/govulncheck" ]; then
+            go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          fi
           govulncheck ./...
