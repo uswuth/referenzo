@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,10 +35,13 @@ func (s *stubAllowWorkspaceService) ResolveHumanActor(_ context.Context, workspa
 
 func newRepoWithBrokenTopToolsQuery(t *testing.T) (*McpAgentRepository, uuid.UUID, uuid.UUID) {
 	t.Helper()
-	dbPath := filepath.Join(t.TempDir(), "aud009.db")
-	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
+	db, err := gorm.Open(sqlite.Open("file:"+uuid.NewString()+"?mode=memory&cache=shared"), &gorm.Config{})
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
+	}
+	if sqlDB, err := db.DB(); err == nil {
+		sqlDB.SetMaxOpenConns(4)
+		t.Cleanup(func() { _ = sqlDB.Close() })
 	}
 	if err := db.AutoMigrate(&McpAgent{}, &McpAgentConnection{}, &McpRequestEvent{}); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -62,16 +65,15 @@ func newRepoWithBrokenTopToolsQuery(t *testing.T) (*McpAgentRepository, uuid.UUI
 		t.Fatalf("seed agent: %v", err)
 	}
 
-	// Register a GORM query callback that fails specifically on the topTools
-	// aggregation query (identified by its SUM(CASE WHEN outcome ... projection).
-	if err := db.Callback().Query().Before("gorm:query").Register("fail_top_tools", func(tx *gorm.DB) {
-		if tx.Statement != nil && tx.Statement.Table == "mcp_request_events" && len(tx.Statement.Selects) > 0 {
-			for _, sel := range tx.Statement.Selects {
-				if sel == "tool_name, COUNT(*) AS count, SUM(CASE WHEN outcome IN ('failed','rejected') THEN 1 ELSE 0 END) AS errors" {
-					_ = tx.AddError(gorm.ErrInvalidDB)
-					return
-				}
-			}
+	// Register a GORM row callback (Scan uses Row callbacks) that fails
+	// specifically on the topTools aggregation query.
+	if err := db.Callback().Row().After("gorm:row").Register("fail_top_tools", func(tx *gorm.DB) {
+		if tx.Statement == nil {
+			return
+		}
+		sqlStr := tx.Statement.SQL.String()
+		if strings.Contains(sqlStr, "mcp_request_events") && strings.Contains(sqlStr, "tool_name") && strings.Contains(sqlStr, "GROUP BY") {
+			_ = tx.AddError(gorm.ErrInvalidDB)
 		}
 	}); err != nil {
 		t.Fatalf("register callback: %v", err)
