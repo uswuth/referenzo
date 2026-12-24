@@ -274,3 +274,18 @@ Phase 1 may begin once the following **prerequisites** are accepted:
 5. **Fix legacy `api.logout` premature cleanup** when replacing with `session-coordinator.ts`.
 
 Phase 1 is **not** required to re-architect any part of the target design. The core Phase 0 architecture is sound.
+
+---
+
+## Addendum — Final Architecture Corrections (2026-12-24)
+
+The original findings above are preserved as historical review evidence. Subsequent final architecture corrections were applied across the other 8 documents in `docs/frontend/` to align them with repository source code:
+
+1. **Runtime target consistency:** `architecture.md` and `phase-0-audit.md` no longer describe the app as `local-runtime-first` (Go/SQLite). Phase 1 is explicitly **hosted-web-first** (`https://app.referenzo.xyz`, same-origin `/api`, relative `/api/v1`, PostgreSQL prod); Wails desktop is a separate future target verified in **Phase 1a**.
+2. **`BulkUpdatePositions` semantics:** Per `repository_nodes.go`, `skipped_count` means unchanged position/size values (not failed updates); invalid/cross-graph IDs error. Docs now treat matching `skipped_count` as already persisted and refetch **only** on actual reconciliation failures, while noting backend `lockGraphTx` / `RowsAffected` / concurrent archive-delete risks require separate approval.
+3. **In-flight mutation protection:** Docs explicitly distinguish Query cancellation, HTTP request cancellation, mutation network cancellation (`queryClient.clear()` / clearing `MutationCache` does not cancel running HTTP mutations), and generation-guarded mutation callbacks.
+4. **MCP one-time secret lifecycle:** Added explicit 6-step lifecycle including resetting/removing the mutation result from `MutationCache` and adding `MutationCache` retention tests.
+5. **Email token sequence & `Referrer-Policy`:** Optional `?token=` flows specify immediate URL replacement, no logging/persistence, and `Referrer-Policy: no-referrer` on auth/token-bearing pages.
+6. **Cross-tab session sync:** Recommended for Phase 1 via `BroadcastChannel` (with fallback) broadcasting identity transitions only (no tokens/credentials) with loop guards and two-tab tests.
+7. **Reverse-proxy config validation accuracy:** Distinguished mandatory `Config.Validate()` rules (`COOKIE_SECURE=true`, explicit non-wildcard `CORS_ORIGINS`, `TRUSTED_PROXIES` when `TRUST_PROXY=true`) from recommended operational config (`TRUST_PROXY=true`, host-only `COOKIE_DOMAIN`).
+8. **Storybook & Vitest baseline:** Kept exact factual baseline (`.storybook/` absent, `vitest run --project unit` exit 1, `vp lint` exit 1 with 2 errors and 11 warnings) with restore-vs-remove as an explicit Phase 1/2 decision.

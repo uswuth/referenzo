@@ -91,8 +91,12 @@ Details:
 - **Single-flight:** module-scoped/injected `refreshPromise` ensures 5 concurrent 401s issue one `POST /auth/refresh`; all waiters receive the shared outcome. Provide a reset/injection seam for tests.
 - **Definitive event payload:** notify `onDefinitiveAuthFailure({ reason: "refresh_401" | "retry_401", requestPath, isSessionProbe })` once per failure wave. The coordinator dedupes; `isSessionProbe` (the `GET /profiles/me` call originating from `resolveSession`) tells the coordinator not to navigate — the route guard decides redirect/allow. Other failures trigger a single redirect from the coordinator.
 - **No loops:** `/auth/*` never trigger refresh; already-retried requests never refresh again; on guest routes the coordinator's in-memory `anonymous` status makes `resolveSession` skip the probe and avoids repeated refresh calls after logout/definitive failure.
-- **Cancellation on definitive failure:** the coordinator calls `queryClient.cancelQueries()`, `cancelPendingRequests()` for non-background non-Query calls, and closes streams; in-flight Query requests are canceled through their AbortSignals. Explicitly designated background requests keep their existing semantics, but their results must never write cache/UI after reset (coordinator generation check).
-- **Concurrent/late responses:** Query cancellation plus the coordinator's reset generation ensures responses arriving after cleanup cannot repopulate cache. Tests cover this.
+- **Cancellation and in-flight mutation protection on definitive failure:** distinguish four separate mechanisms:
+  1. **Query cancellation:** `queryClient.cancelQueries()` aborts active queries via TanStack Query's `AbortSignal`.
+  2. **HTTP request cancellation:** `cancelPendingRequests()` aborts tracked non-background, non-Query HTTP requests.
+  3. **Mutation network cancellation:** `queryClient.clear()` / clearing `MutationCache` does **not** cancel running underlying HTTP mutations! Operations that support cancellation must wire an `AbortController`/signal explicitly.
+  4. **Mutation callbacks & cache updates:** associate in-flight operations with the coordinator's monotonic **session/reset generation**. On completion/error, old-session callbacks compare their captured generation against the current coordinator generation and bail out without updating UI, Query cache, or navigating.
+- **Concurrent/late responses:** Query cancellation plus the coordinator's reset generation ensures responses arriving after cleanup cannot repopulate cleared account state. Tests must cover identity transitions while mutations are in flight.
 - **State-changing retries:** safe because the backend rejects before executing when the session is invalid; only one retry; CSRF is re-read after refresh.
 - **Identity mismatch:** if refresh returns a different valid `user_id` than the one currently cached, the HTTP layer only notifies `onIdentityMismatch`; the coordinator performs the full reset before any response for the new identity is used/rendered. Never reuse the prior user's cache.
 - **CSRF failure is not a refresh trigger:** 403 does not call refresh; show permission/CSRF error as appropriate.
@@ -136,15 +140,15 @@ Logout failure behavior:
 ### Verify email (`/verify-email`)
 
 - Backend `SMTPMailer.SendVerificationEmail` currently emails **only the raw token** (no URL). Support both a **pasted token** field and an optional `?token=` query param.
-- If `?token=` is present: consume exactly once via mutation (`POST /auth/verify-email {token}`) guarded against React StrictMode double-invoke; validate and clear token from URL after use.
-- Success: clear token from URL, offer "Continue to sign in"; if already authenticated, invalidate `me` so `email_verified` updates.
+- Optional `?token=` sequence: (1) read and validate the token, (2) **immediately remove it from browser history via URL replacement**, (3) submit it once (`POST /auth/verify-email {token}`, guarded against React StrictMode double-invoke) without logging or persisting it, and (4) exclude it from analytics, error reports, and diagnostics. Set `Referrer-Policy: no-referrer` on authentication/token-bearing pages.
+- Success: offer "Continue to sign in"; if already authenticated, invalidate `me` so `email_verified` updates.
 - Missing/invalid/expired token: show recovery state with resend form (`POST /auth/resend-verification {email}`) and enumeration-safe success message.
 - Resend never reveals whether the email exists.
 
 ### Forgot/reset password
 
 - `/forgot-password`: email form; always show generic "if an account exists, a reset link was sent" message from `{accepted: true}` regardless of backend outcome.
-- `/reset-password`: backend `SMTPMailer.SendPasswordResetEmail` currently emails **only the raw token** (no URL). Support both a **pasted token** field and an optional `?token=` query param, plus new password/confirm. Submits `{token, new_password}`; backend revokes sessions and clears cookies. On success, run coordinator cleanup (cache/state/SSE, mark anonymous) and navigate to `/sign-in` with success notice.
+- `/reset-password`: backend `SMTPMailer.SendPasswordResetEmail` currently emails **only the raw token** (no URL). Support both a **pasted token** field and an optional `?token=` query param (same immediate URL-replacement, no-log, `Referrer-Policy: no-referrer` sequence), plus new password/confirm. Submits `{token, new_password}`; backend revokes sessions and clears cookies. On success, run coordinator cleanup (cache/state/SSE, mark anonymous) and navigate to `/sign-in` with success notice.
 - Missing/invalid/expired token shows recovery link to request a new email.
 
 ### Change email, deactivate, delete, logout-all
@@ -189,12 +193,25 @@ As specified in [`routing.md`](./routing.md):
 - **Runtime config:** one centralized runtime config resolves the API base URL (`VITE_API_BASE_URL`, default `/api/v1`) and platform info. No feature or store reads `import.meta.env`; existing `src/lib/platform.ts` behavior is preserved behind this config.
 - Keep `withCredentials: true`; no `document.cookie` writes for session/refresh; only read `rfz_csrf`.
 - **Hosted web checklist before Phase 1 exit (verified against `backend/internal/platform/config/config.go`):**
-  - Production `app.referenzo.xyz` serves the SPA and `/api/*` from the same origin over TLS; backend `COOKIE_SECURE=true`.
-  - `CORS_ORIGINS` is explicitly configured (non-empty, no `*`) — `Config.Validate()` **requires** this outside dev/test even for same-origin deployments.
-  - `TRUST_PROXY=true` and `TRUSTED_PROXIES` (explicit proxy IPs/CIDRs, no `0.0.0.0/0`) are configured behind the reverse proxy so client IP forwarding works properly and auth rate limits (including `/auth/refresh` at 20 req/min default) do not collapse across all users onto the proxy IP.
-  - `COOKIE_DOMAIN` is left empty (host-only cookie) unless cross-subdomain cookies are intentionally required.
+  - **Mandatory `Config.Validate()` checks outside dev/test:**
+    - `COOKIE_SECURE=true` is **required**.
+    - `CORS_ORIGINS` must be explicitly configured (non-empty, cannot contain `*`) — required even for same-origin reverse-proxy deployments under current backend validation.
+    - `TRUSTED_PROXIES` (explicit IPs/CIDRs, no `0.0.0.0/0` wildcard) is **required when `TRUST_PROXY=true`**.
+  - **Operational reverse-proxy configuration (recommended, not unconditionally enforced by `Config.Validate()`):**
+    - `TRUST_PROXY` is **not** unconditionally required by `Config.Validate()`, but enabling `TRUST_PROXY=true` with explicit `TRUSTED_PROXIES` is operationally important behind a reverse proxy for accurate client IP attribution and rate limiting (including `/auth/refresh` at 20 req/min default).
+    - Default to host-only `COOKIE_DOMAIN` (empty) unless cross-subdomain cookie sharing is intentionally required.
+  - Production `https://app.referenzo.xyz` serves the SPA and `/api/*` from the same origin over TLS with relative `/api/v1`, Go backend hosted independently behind the reverse proxy, and PostgreSQL for production.
   - `rfz_csrf` is readable by JS on the app origin; `rfz_session`/`rfz_refresh` stay HttpOnly; refresh cookie path `/api/v1/auth` is sent to `POST /api/v1/auth/refresh`.
-  - If production actually uses a separate API origin, this decision is reopened before Phase 1 exit: exact-origin credentialed CORS, `SameSite=None; Secure` if cross-site, and readable `rfz_csrf` in the app context must be verified, not silently assumed.
+  - If production actually uses a separate API origin, reopen this decision before Phase 1 exit: exact-origin credentialed CORS, `SameSite=None; Secure` if cross-site, and readable `rfz_csrf` in the app context must be verified, not assumed.
+
+### 8.1b Cross-tab session synchronization (recommended for Phase 1)
+
+- Use `BroadcastChannel` where supported (with a safe `storage`-event fallback for browsers without `BroadcastChannel` if needed).
+- Broadcast **identity-transition events only** (e.g., `logout`, `account_changed`) — never credentials, cookies, or tokens.
+- Synchronize logout and account switches across open tabs; each receiving tab independently revalidates its session (`authKeys.me()`) or runs coordinator reset for `logout`.
+- Prevent stale account data from remaining visible in background tabs.
+- Guard against infinite refresh or broadcast loops (receiving a broadcast never re-broadcasts the same transition).
+- Include automated tests for **two-tab logout** and **two-tab account switching**.
 - On public auth POSTs, refresh explicitly omits the CSRF header and never enters the refresh loop. Other auth mutations use the normal CSRF rule.
 
 ### 8.2 Phase 1a — Follow-up desktop verification gate (after Phase 1, before Phase 3)
@@ -224,7 +241,10 @@ Unit/component (Vitest + RTL):
 - Session freshness: within 30s stale window focus reuses cache; after stale window focus/visibility/reconnect triggers one `/profiles/me` revalidation; no polling interval; transient revalidation failure keeps cached session; 401 revalidation runs refresh → coordinator path.
 - `resetSession` (coordinator): idempotent, cancels queries, clears entire Query cache and mutations, resets UI stores, closes SSE, navigates once.
 - Logout network failure keeps session, does **not** cancel unrelated in-flight requests or clear logs before a definitive outcome, and shows error; logout 200 clears; logout 401 clears.
-- Verify/reset email flows accept both pasted token and optional `?token=`; tokens are never logged or persisted.
+- In-flight mutation protection: identity transition while a mutation is in flight does not let the old-session callback update UI or cache (session/reset generation guard); note clearing `MutationCache` alone does not cancel underlying HTTP requests.
+- Cross-tab synchronization: two-tab logout and two-tab account switch propagate via `BroadcastChannel` (with fallback if needed), broadcast no secrets/tokens, trigger independent revalidation without loops, and clear stale account data.
+- Email token handling: `/verify-email`, `/reset-password`, and `/invitations/accept` accept pasted token + optional `?token=` with immediate URL replacement, no logging/persistence, and `Referrer-Policy: no-referrer`.
+- MCP one-time secret lifecycle: secret is extracted into transient UI state, MutationCache entry is reset/removed, only non-secret DTO enters Query cache, and secret is absent from `MutationCache` and `localStorage` after modal close.
 - Auth forms and error mappings: 403 unverified login, 429, validation, forgot/reset generic responses, verify once-only under StrictMode.
 - Sequential-user test in one app/router instance: user A loads workspace/agent data → logout/failed refresh → user B signs in → A's cached data never appears; all private query keys include `userId`.
 
@@ -241,8 +261,8 @@ E2E (Playwright, real backend test fixtures):
 
 ## 10. Deployment follow-ups
 
-1. Confirm production same-origin `/api` reverse proxy and backend env (`CORS_ORIGINS`, `TRUST_PROXY`, `TRUSTED_PROXIES`, `COOKIE_SECURE=true`, host-only `COOKIE_DOMAIN`, client IP forwarding) for `app.referenzo.xyz`; if a split origin is chosen, reopen §8.1 before Phase 1 exit.
-2. **Phase 1a — Desktop follow-up gate:** confirm Wails binding exposure, WebView origin, and cross-origin cookie behavior; decide whether an approved same-origin desktop proxy is required.
-3. Confirm whether Phase 1 includes cross-tab logout/account-switch synchronization (e.g., `BroadcastChannel` or storage event) or explicitly defers it; focus revalidation alone does not provide immediate cross-tab sync.
+1. Confirm production same-origin `/api` reverse proxy and backend env (`COOKIE_SECURE=true`, explicit non-wildcard `CORS_ORIGINS`, `TRUSTED_PROXIES` when `TRUST_PROXY=true`, recommended `TRUST_PROXY=true` for client IP/rate limiting, host-only `COOKIE_DOMAIN`) for `https://app.referenzo.xyz`; if a split origin is chosen, reopen §8.1 before Phase 1 exit.
+2. **Phase 1a — Desktop follow-up gate (after Phase 1, before Phase 3; may run alongside Phase 2):** confirm Wails binding exposure, WebView origin, and cross-origin cookie behavior; decide whether an approved same-origin desktop proxy is required.
+3. Implement and verify **cross-tab session synchronization** (§8.1b) in Phase 1 (recommended default).
 4. Confirm whether a distinct backend error code for unverified login is desired later; meanwhile the frontend handles 403 + message + resend affordance without changing backend.
-5. Confirm whether backend email templates (verification, password reset, and workspace invitation) should include frontend URLs; currently all three send raw tokens only and the frontend accepts pasted/`?token=` values.
+5. Confirm whether backend email templates (verification, password reset, and workspace invitation) should include frontend URLs; currently all three send raw tokens only and the frontend accepts pasted/`?token=` values with immediate URL replacement and `Referrer-Policy: no-referrer`.
