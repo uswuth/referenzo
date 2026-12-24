@@ -512,13 +512,15 @@ func TestAuditRemediationSSELifecycle(t *testing.T) {
 	}
 
 	select {
-	case <-streamClosed:
+	case err := <-streamClosed:
+		_ = err
 	case <-time.After(3 * time.Second):
 		t.Fatal("active SSE stream did not close after Application.Shutdown")
 	}
 
 	select {
-	case <-serverDone:
+	case err := <-serverDone:
+		_ = err
 	case <-time.After(3 * time.Second):
 		t.Fatal("HTTP listener goroutine did not exit after Shutdown")
 	}
