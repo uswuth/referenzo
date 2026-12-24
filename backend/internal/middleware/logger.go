@@ -31,6 +31,13 @@ func RequestLogger(log *slog.Logger) fiber.Handler {
 		duration := time.Since(start)
 		status := c.Response().StatusCode()
 
+		// Never call Body() on a streaming response (e.g., SSE): fasthttp drains
+		// the entire stream into a buffer before sending headers, causing deadlock.
+		respBytes := 0
+		if !c.Response().IsBodyStream() {
+			respBytes = len(c.Response().Body())
+		}
+
 		attrs := []any{
 			"request_id", shared.RequestID(c),
 			"method", c.Method(),
@@ -39,7 +46,7 @@ func RequestLogger(log *slog.Logger) fiber.Handler {
 			"duration_ms", duration.Milliseconds(),
 			"duration", formatDuration(duration),
 			"ip", c.IP(),
-			"bytes", len(c.Response().Body()),
+			"bytes", respBytes,
 		}
 
 		if rawQuery := string(c.Request().URI().QueryString()); rawQuery != "" {
