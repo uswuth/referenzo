@@ -1,10 +1,12 @@
 package mcpagents
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"net"
@@ -58,10 +60,11 @@ type activeSessionInfo struct {
 // McpProtocolServer implements Referenzo's authenticated Streamable HTTP MCP server.
 // Each authenticated client session receives its own isolated mcp.Server instance.
 type McpProtocolServer struct {
-	Service    McpAgentServiceInterface    `di.inject:"mcp_agents.service"`
-	Repository McpAgentRepositoryInterface `di.inject:"mcp_agents.repository"`
-	Events     EventPublisher              `di.inject:"mcp_agents.events"`
-	Logger     *slog.Logger                `di.inject:"platform.logger"`
+	Service         McpAgentServiceInterface    `di.inject:"mcp_agents.service"`
+	Repository      McpAgentRepositoryInterface `di.inject:"mcp_agents.repository"`
+	Events          EventPublisher              `di.inject:"mcp_agents.events"`
+	Logger          *slog.Logger                `di.inject:"platform.logger"`
+	StreamKeepAlive time.Duration
 
 	initOnce    sync.Once
 	httpHandler http.Handler
@@ -79,11 +82,21 @@ type authRateBucket struct {
 }
 
 const (
-	defaultSessionTimeout     = 30 * time.Minute
-	defaultAuthFailMaxPerMin  = 30
-	authFailWindow            = time.Minute
-	maxAuthFailRateLimitKeys  = 4096
+	defaultSessionTimeout    = 30 * time.Minute
+	defaultStreamKeepAlive   = 20 * time.Second
+	defaultAuthFailMaxPerMin = 30
+	authFailWindow           = time.Minute
+	maxAuthFailRateLimitKeys = 4096
+	maxMCPStreamingPeekBytes = 2 << 20 // matches Fiber BodyLimit (2 MiB)
+	protocolVersionBatchDrop = "2025-06-18"
 )
+
+func (s *McpProtocolServer) streamKeepAlive() time.Duration {
+	if s.StreamKeepAlive <= 0 {
+		return defaultStreamKeepAlive
+	}
+	return s.StreamKeepAlive
+}
 
 var (
 	secretPattern   = regexp.MustCompile(`rfz_mcp_[A-Za-z0-9_-]+`)
@@ -180,6 +193,7 @@ func (s *McpProtocolServer) ensureHandler() http.Handler {
 		}, &mcp.StreamableHTTPOptions{
 			JSONResponse:               true,
 			SessionTimeout:             defaultSessionTimeout,
+			StreamKeepAlive:            s.streamKeepAlive(),
 			Logger:                     s.Logger,
 			DisableLocalhostProtection: false,
 		})
@@ -193,7 +207,86 @@ func (s *McpProtocolServer) HTTPHandler() http.Handler {
 	return s.ensureHandler()
 }
 
+// isStreamingMCPPost reports whether a JSON-RPC POST body represents an actual
+// streaming call that go-sdk v1.9.1 serves over SSE even with JSONResponse: true.
+//
+// Per go-sdk v1.9.1 (streamable.go:1615-1695, server.go:1379):
+//   - Only "subscriptions/listen" forces SSE when JSONResponse is enabled.
+//   - "subscriptions/listen" requires a non-null JSON-RPC request ID (notifications
+//     are rejected and never stream).
+//   - JSON-RPC batch arrays are rejected with HTTP 400 when Mcp-Protocol-Version >= 2025-06-18.
+func isStreamingMCPPost(body []byte, protocolVersion string) bool {
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) == 0 {
+		return false
+	}
+	type rpcEnvelope struct {
+		Method string          `json:"method"`
+		ID     json.RawMessage `json:"id"`
+	}
+	hasValidID := func(raw json.RawMessage) bool {
+		id := bytes.TrimSpace(raw)
+		return len(id) > 0 && !bytes.Equal(id, []byte("null"))
+	}
+	if trimmed[0] == '[' {
+		if protocolVersion != "" && protocolVersion >= protocolVersionBatchDrop {
+			return false
+		}
+		var batch []rpcEnvelope
+		if err := json.Unmarshal(trimmed, &batch); err != nil {
+			return false
+		}
+		for _, item := range batch {
+			if item.Method == "subscriptions/listen" && hasValidID(item.ID) {
+				return true
+			}
+		}
+		return false
+	}
+	var single rpcEnvelope
+	if err := json.Unmarshal(trimmed, &single); err != nil {
+		return false
+	}
+	return single.Method == "subscriptions/listen" && hasValidID(single.ID)
+}
+
+func peekStreamingMCPPost(r *http.Request) bool {
+	if r == nil || r.Method != http.MethodPost || r.Body == nil {
+		return false
+	}
+	origBody := r.Body
+	prefix, err := io.ReadAll(io.LimitReader(origBody, maxMCPStreamingPeekBytes+1))
+	if err != nil {
+		r.Body = struct {
+			io.Reader
+			io.Closer
+		}{
+			Reader: io.MultiReader(bytes.NewReader(prefix), origBody),
+			Closer: origBody,
+		}
+		return false
+	}
+	if len(prefix) > maxMCPStreamingPeekBytes {
+		r.Body = struct {
+			io.Reader
+			io.Closer
+		}{
+			Reader: io.MultiReader(bytes.NewReader(prefix), origBody),
+			Closer: origBody,
+		}
+		return false
+	}
+	r.Body = io.NopCloser(bytes.NewReader(prefix))
+	_ = origBody.Close()
+	return isStreamingMCPPost(prefix, strings.TrimSpace(r.Header.Get("Mcp-Protocol-Version")))
+}
+
 // FiberHandler mounts the Streamable HTTP MCP handler on Fiber v3, separate from /api/v1 REST routes.
+//
+// For authenticated streaming POST requests (subscriptions/listen), fasthttp's single
+// absolute WriteTimeout is cleared inside authMiddleware strictly AFTER credential
+// and session-ownership verification succeed. Standalone GET /mcp and ordinary JSON
+// POST requests intentionally retain the server's configured WriteTimeout.
 func (s *McpProtocolServer) FiberHandler() fiber.Handler {
 	return adaptor.HTTPHandler(s.ensureHandler())
 }
@@ -275,6 +368,19 @@ func (s *McpProtocolServer) authMiddleware(next http.Handler) http.Handler {
 			if r.Method == http.MethodDelete {
 				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), mcpAuthContextKey{}, authCtx)))
 				s.handleDisconnect(r.Context(), sessionID, authCtx, ConnectionStatusDisconnected, "")
+				return
+			}
+		}
+
+		// Clear fasthttp's single absolute WriteTimeout strictly AFTER authentication
+		// and session-ownership checks succeed, and only for actual streaming POST
+		// requests (subscriptions/listen with valid request ID).
+		if peekStreamingMCPPost(r) {
+			if err := http.NewResponseController(w).SetWriteDeadline(time.Time{}); err != nil {
+				if s.Logger != nil {
+					s.Logger.Warn("failed to disable write deadline for streaming mcp post", "correlation_id", correlationID, "error", err)
+				}
+				writeMCPErrorJSON(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Unable to initialize streaming transport")
 				return
 			}
 		}
