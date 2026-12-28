@@ -15,6 +15,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AuthPage } from "@/features/auth/AuthPage";
+import { DesktopAuthControl } from "@/features/desktop-auth/DesktopAuthControl";
 import { DesktopConsentPage } from "@/features/desktop-auth/DesktopConsentPage";
 import { InspectorPanel } from "@/features/InspectorPanel";
 import { ObservatoryPage } from "@/features/observatory/ObservatoryPage";
@@ -25,6 +26,7 @@ import { AppearanceSettingsPanel } from "@/features/settings/AppearanceSettingsP
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
 import { api, cancelPendingRequests } from "@/lib/api";
 import { DESKTOP_CONSENT_PATH } from "@/lib/desktopAuthApi";
+import { isDesktopAuthAvailable } from "@/lib/desktopAuthBridge";
 import { getPlatformInfo } from "@/lib/platform";
 import { applyAppearanceToDocument, useAppearanceStore } from "@/store/useAppearanceStore";
 import { useInspectorStore, type DashboardTab } from "@/store/useInspectorStore";
@@ -141,6 +143,16 @@ export default function App() {
   }
 
   if (!meQuery.data) {
+    if (isDesktopAuthAvailable()) {
+      return (
+        <div className="min-h-screen bg-[var(--rfz-surface-app)]">
+          <div className="mx-auto max-w-md px-6 pt-6">
+            <DesktopAuthControl />
+          </div>
+          <AuthPage />
+        </div>
+      );
+    }
     return <AuthPage />;
   }
 
@@ -219,6 +231,7 @@ export default function App() {
         ) : null}
 
         <div className="space-y-2 border-t border-[var(--rfz-border)] pt-4 text-xs">
+          <DesktopAuthControl compact />
           <div className="flex items-center justify-between px-2">
             <span className="text-[var(--rfz-fg-muted)]">Backend</span>
             <Badge variant={backendOnline ? "success" : "destructive"}>

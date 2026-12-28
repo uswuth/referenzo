@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"sync"
 	"time"
@@ -116,12 +117,20 @@ func (l *LoopbackListener) handleCallback(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	q := r.URL.Query()
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		http.Error(w, "Malformed callback query", http.StatusBadRequest)
+		return
+	}
 	res := CallbackResult{
 		Code:             q.Get("code"),
 		State:            q.Get("state"),
 		Error:            q.Get("error"),
 		ErrorDescription: q.Get("error_description"),
+	}
+	if res.State == "" || (res.Code == "" && res.Error == "") || (res.Code != "" && res.Error != "") {
+		http.Error(w, "Invalid authorization callback", http.StatusBadRequest)
+		return
 	}
 
 	accepted := false

@@ -1,3 +1,5 @@
+import type { DesktopAuthBindings } from "@/lib/desktopAuthBridge";
+
 export type RuntimeTarget = "desktop" | "web";
 
 export interface PlatformInfo {
@@ -8,6 +10,7 @@ export interface PlatformInfo {
 
 interface WailsDesktopBridge {
   GetAppInfo?: () => Promise<{ version: string; apiBaseUrl: string; platform: string }>;
+  auth?: DesktopAuthBindings;
 }
 
 declare global {

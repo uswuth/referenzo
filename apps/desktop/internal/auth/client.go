@@ -98,14 +98,25 @@ type AuthClient struct {
 }
 
 func NewAuthClient(baseURL string, httpClient *http.Client) *AuthClient {
-	client := httpClient
-	if client == nil {
-		client = &http.Client{Timeout: DefaultHTTPTimeout}
+	client := &http.Client{
+		Timeout: DefaultHTTPTimeout,
+		CheckRedirect: noRedirectPolicy,
+	}
+	if httpClient != nil {
+		copied := *httpClient
+		if copied.CheckRedirect == nil {
+			copied.CheckRedirect = noRedirectPolicy
+		}
+		client = &copied
 	}
 	return &AuthClient{
 		baseURL:    baseURL,
 		httpClient: client,
 	}
+}
+
+func noRedirectPolicy(_ *http.Request, _ []*http.Request) error {
+	return http.ErrUseLastResponse
 }
 
 func (c *AuthClient) Authorize(ctx context.Context, req AuthorizeRequest) (AuthorizeResponse, error) {
