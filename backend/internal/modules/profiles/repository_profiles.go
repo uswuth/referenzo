@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+
+	"referenzo/backend/internal/shared"
 )
 
 var ErrProfileNotFound = errors.New("profile not found")
@@ -87,7 +89,7 @@ func (r *ProfileRepository) UpsertAddress(ctx context.Context, addr *UserAddress
 	}
 	now := time.Now().UTC()
 	if existing == nil {
-		addr.ID = uuid.New()
+		addr.ID = shared.NewID()
 		addr.CreatedAt = now
 		addr.UpdatedAt = now
 		return r.DB.WithContext(ctx).Create(addr).Error

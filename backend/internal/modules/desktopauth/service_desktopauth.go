@@ -46,6 +46,11 @@ func (s *DesktopAuthService) Authorize(ctx context.Context, req AuthorizeRequest
 	now := time.Now().UTC()
 	stateCopy := req.State
 	record := &DesktopAuthTransaction{
+		// Intentionally kept as UUIDv4 (opaque external identifier): transaction_id
+		// is exposed in browser URLs (?transaction_id=...) and used by Approve/Deny
+		// to address pending transactions; avoiding UUIDv7 removes creation-timestamp
+		// leakage and reduces enumeration correlation. Authorization still relies on
+		// authenticated userID, atomic status transition, 256-bit code_hash, and PKCE.
 		ID:                  uuid.New(),
 		ClientID:            req.ClientID,
 		RedirectURI:         req.RedirectURI,
@@ -226,7 +231,7 @@ func buildAuditEvent(userID *uuid.UUID, sessionID uuid.UUID, eventType, outcome,
 		ip = ip[:64]
 	}
 	return &sessions.AuthenticationEvent{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		UserID:    uidStr,
 		SessionID: sidStr,
 		EventType: eventType,

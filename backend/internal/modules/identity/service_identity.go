@@ -64,7 +64,7 @@ func (s *IdentityService) Register(ctx context.Context, email, password string) 
 	}
 
 	now := time.Now().UTC()
-	userID := uuid.New()
+	userID := shared.NewID()
 	user := &User{
 		ID:                 userID,
 		Status:             StatusPendingVerification,
@@ -79,7 +79,7 @@ func (s *IdentityService) Register(ctx context.Context, email, password string) 
 		UpdatedAt:     now,
 	}
 	ue := &UserEmail{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		UserID:    userID,
 		Email:     normalized,
 		IsPrimary: true,
@@ -88,7 +88,7 @@ func (s *IdentityService) Register(ctx context.Context, email, password string) 
 		UpdatedAt: now,
 	}
 	verif := &EmailVerification{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		UserID:    userID,
 		Email:     normalized,
 		TokenHash: shared.HashToken(rawVerif),
@@ -266,7 +266,7 @@ func (s *IdentityService) IssueVerificationToken(ctx context.Context, userID uui
 	}
 	now := time.Now().UTC()
 	if err := s.Repository.CreateEmailVerification(ctx, &EmailVerification{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		UserID:    userID,
 		Email:     strings.ToLower(strings.TrimSpace(email)),
 		TokenHash: shared.HashToken(raw),
@@ -297,7 +297,7 @@ func (s *IdentityService) IssuePasswordReset(ctx context.Context, email string) 
 	}
 	now := time.Now().UTC()
 	if err := s.Repository.CreatePasswordReset(ctx, &PasswordResetToken{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		UserID:    user.ID,
 		TokenHash: shared.HashToken(raw),
 		ExpiresAt: now.Add(1 * time.Hour),

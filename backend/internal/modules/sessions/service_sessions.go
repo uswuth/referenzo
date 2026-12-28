@@ -58,7 +58,7 @@ func (s *SessionService) PrepareSession(ctx context.Context, userID uuid.UUID, c
 	}
 
 	now := time.Now().UTC()
-	sessionID := uuid.New()
+	sessionID := shared.NewID()
 	familyID := uuid.New()
 
 	absTTL := s.Config.AbsoluteSessionTTL
@@ -91,7 +91,7 @@ func (s *SessionService) PrepareSession(ctx context.Context, userID uuid.UUID, c
 		CreatedAt:          now,
 	}
 	refresh := &RefreshToken{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		SessionID: sessionID,
 		UserID:    userID,
 		FamilyID:  familyID,
@@ -100,7 +100,7 @@ func (s *SessionService) PrepareSession(ctx context.Context, userID uuid.UUID, c
 		CreatedAt: now,
 	}
 	device := &SessionDevice{
-		ID:          uuid.New(),
+		ID:          shared.NewID(),
 		SessionID:   sessionID,
 		UserID:      userID,
 		UserAgent:   truncate(userAgent, 255),
@@ -195,7 +195,7 @@ func (s *SessionService) RotateForClient(ctx context.Context, rawRefreshToken, e
 	}
 	sess.ExpiresAt = nextExpires
 	nextRefresh := &RefreshToken{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		SessionID: sess.ID,
 		UserID:    sess.UserID,
 		FamilyID:  tok.FamilyID,
@@ -345,7 +345,7 @@ func (s *SessionService) RevokeAll(ctx context.Context, userID uuid.UUID) error 
 
 func (s *SessionService) Audit(ctx context.Context, userID, sessionID, eventType, outcome, ip, userAgent, detail string) {
 	if err := s.Repository.RecordAuthEvent(ctx, &AuthenticationEvent{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		UserID:    userID,
 		SessionID: sessionID,
 		EventType: eventType,

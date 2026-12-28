@@ -97,7 +97,7 @@ func validateAndBuildPermissions(agentID uuid.UUID, scopes []string, now time.Ti
 		seen[scope] = struct{}{}
 		cleanScopes = append(cleanScopes, scope)
 		perms = append(perms, McpPermission{
-			ID:        uuid.New(),
+			ID:        shared.NewID(),
 			AgentID:   agentID,
 			Scope:     scope,
 			Allowed:   true,
@@ -120,7 +120,7 @@ func (s *McpAgentService) Register(ctx context.Context, workspaceID, actorID uui
 	prefix := secret[:14]
 
 	now := time.Now().UTC()
-	agentID := uuid.New()
+	agentID := shared.NewID()
 
 	category := strings.TrimSpace(req.Category)
 	if category == "" {
@@ -181,7 +181,7 @@ func (s *McpAgentService) Register(ctx context.Context, workspaceID, actorID uui
 		UpdatedAt:   now,
 	}
 	cred := &McpCredential{
-		ID:         uuid.New(),
+		ID:         shared.NewID(),
 		AgentID:    agentID,
 		KeyPrefix:  prefix,
 		SecretHash: shared.HashToken(secret),
@@ -189,7 +189,7 @@ func (s *McpAgentService) Register(ctx context.Context, workspaceID, actorID uui
 		CreatedAt:  now,
 	}
 	evt := &McpConnectionEvent{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		AgentID:   agentID,
 		ActorID:   actorID,
 		EventType: "agent_registered",
@@ -309,7 +309,7 @@ func (s *McpAgentService) RotateCredential(ctx context.Context, workspaceID, age
 	expiresAt := now.Add(defaultCredentialTTL)
 
 	next := &McpCredential{
-		ID:         uuid.New(),
+		ID:         shared.NewID(),
 		AgentID:    agentID,
 		KeyPrefix:  secret[:14],
 		SecretHash: shared.HashToken(secret),
@@ -317,7 +317,7 @@ func (s *McpAgentService) RotateCredential(ctx context.Context, workspaceID, age
 		CreatedAt:  now,
 	}
 	evt := &McpConnectionEvent{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		AgentID:   agentID,
 		ActorID:   actorID,
 		EventType: "credential_rotated",
@@ -348,7 +348,7 @@ func (s *McpAgentService) Revoke(ctx context.Context, workspaceID, agentID, acto
 
 	now := time.Now().UTC()
 	evt := &McpConnectionEvent{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		AgentID:   agentID,
 		ActorID:   actorID,
 		EventType: "agent_revoked",
@@ -395,7 +395,7 @@ func (s *McpAgentService) UpdatePermissions(ctx context.Context, workspaceID, ag
 		return nil, err
 	}
 	evt := &McpConnectionEvent{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		AgentID:   agentID,
 		ActorID:   actorID,
 		EventType: "permissions_updated",

@@ -60,7 +60,8 @@ func (s *Service) resolveSlug(ctx context.Context, graphID, nodeID uuid.UUID, na
 		base = "node"
 	}
 	if existing, err := s.Repository.FindBySlug(ctx, graphID, base); err == nil && existing != nil {
-		return base + "-" + nodeID.String()[:6], nil
+		idStr := nodeID.String()
+		return base + "-" + idStr[len(idStr)-6:], nil
 	}
 	return base, nil
 }
@@ -77,7 +78,7 @@ func (s *Service) createNode(ctx context.Context, workspaceID, spaceID, graphID 
 		return nil, shared.NewValidationError("Node name is required", nil)
 	}
 
-	nodeID := uuid.New()
+	nodeID := shared.NewID()
 	slug, err := s.resolveSlug(ctx, graphID, nodeID, name, req.Slug)
 	if err != nil {
 		return nil, err

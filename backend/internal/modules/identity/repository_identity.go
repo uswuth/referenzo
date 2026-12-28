@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+
+	"referenzo/backend/internal/shared"
 )
 
 var (
@@ -195,7 +197,7 @@ func (r *IdentityRepository) MarkEmailVerified(ctx context.Context, verifID, use
 				return err
 			}
 			return tx.Create(&UserEmail{
-				ID:         uuid.New(),
+				ID:         shared.NewID(),
 				UserID:     userID,
 				Email:      email,
 				IsPrimary:  true,
@@ -269,7 +271,7 @@ func (r *IdentityRepository) UpsertPrimaryEmail(ctx context.Context, userID uuid
 			verifiedAt = &now
 		}
 		return tx.Create(&UserEmail{
-			ID:         uuid.New(),
+			ID:         shared.NewID(),
 			UserID:     userID,
 			Email:      newEmail,
 			IsPrimary:  true,

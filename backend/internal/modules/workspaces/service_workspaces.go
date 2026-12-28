@@ -42,9 +42,10 @@ func (s *WorkspaceService) Create(ctx context.Context, userID uuid.UUID, req Cre
 		return nil, shared.NewForbiddenError("Verify your email address before creating a workspace")
 	}
 	now := time.Now().UTC()
-	wsID := uuid.New()
+	wsID := shared.NewID()
 	name := strings.TrimSpace(req.Name)
-	slug := shared.Slugify(name, "workspace") + "-" + wsID.String()[:6]
+	wsIDStr := wsID.String()
+	slug := shared.Slugify(name, "workspace") + "-" + wsIDStr[len(wsIDStr)-6:]
 
 	ws := &Workspace{
 		ID:          wsID,
@@ -56,7 +57,7 @@ func (s *WorkspaceService) Create(ctx context.Context, userID uuid.UUID, req Cre
 		UpdatedAt:   now,
 	}
 	owner := &WorkspaceMember{
-		ID:          uuid.New(),
+		ID:          shared.NewID(),
 		WorkspaceID: wsID,
 		UserID:      userID,
 		Role:        RoleOwner,
@@ -161,7 +162,7 @@ func (s *WorkspaceService) InviteMember(ctx context.Context, workspaceID, actorI
 	}
 	now := time.Now().UTC()
 	inv := &WorkspaceInvitation{
-		ID:          uuid.New(),
+		ID:          shared.NewID(),
 		WorkspaceID: workspaceID,
 		Email:       strings.ToLower(strings.TrimSpace(req.Email)),
 		Role:        req.Role,
@@ -205,7 +206,7 @@ func (s *WorkspaceService) AcceptInvitation(ctx context.Context, userID uuid.UUI
 	}
 
 	member := &WorkspaceMember{
-		ID:          uuid.New(),
+		ID:          shared.NewID(),
 		WorkspaceID: inv.WorkspaceID,
 		UserID:      userID,
 		Role:        inv.Role,

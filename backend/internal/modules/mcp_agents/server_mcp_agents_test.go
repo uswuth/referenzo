@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type stubSessionRepo struct {
@@ -14,6 +15,31 @@ type stubSessionRepo struct {
 	mu      sync.Mutex
 	bySess  map[string]*McpAgentConnection
 	created int
+	events  []*McpRequestEvent
+}
+
+func (s *stubSessionRepo) MarkConnectionInitialized(_ context.Context, _ string, _ ConnectionInitUpdate) error {
+	return nil
+}
+
+func (s *stubSessionRepo) UpdateAgentStatus(_ context.Context, _ uuid.UUID, _ AgentStatus, _ *time.Time, _ time.Time) error {
+	return nil
+}
+
+func (s *stubSessionRepo) CloseConnection(_ context.Context, _ string, _ ConnectionStatus, _ string, _ time.Time) error {
+	return nil
+}
+
+func (s *stubSessionRepo) MarkAgentDisconnectedIfIdle(_ context.Context, _ uuid.UUID, _ time.Time) (bool, error) {
+	return false, nil
+}
+
+func (s *stubSessionRepo) RecordRequestEvent(_ context.Context, evt *McpRequestEvent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	copyEvt := *evt
+	s.events = append(s.events, &copyEvt)
+	return nil
 }
 
 func (s *stubSessionRepo) FindConnectionBySessionID(_ context.Context, sessionID string) (*McpAgentConnection, error) {
@@ -131,6 +157,59 @@ func TestEnsureConnectionRejectsDisconnectedSession(t *testing.T) {
 	}
 	if repo.created != 1 {
 		t.Fatalf("expected 1 created connection, got %d", repo.created)
+	}
+	if reconnInfo.ConnectionID.Version() != 7 || reconnInfo.ConnectionID.Variant() != uuid.RFC4122 {
+		t.Fatalf("expected McpAgentConnection.ID to be RFC4122 UUIDv7, got v%d (%s)", reconnInfo.ConnectionID.Version(), reconnInfo.ConnectionID)
+	}
+}
+
+func TestMcpLifecycleEventsUseUUIDv7IDAndUUIDv4RequestID(t *testing.T) {
+	ctx := context.Background()
+	now := time.Now().UTC()
+	wsID := uuid.New()
+	agentID := uuid.New()
+	ownerID := uuid.New()
+	corrID := uuid.NewString()
+
+	repo := &stubSessionRepo{}
+	srv := &McpProtocolServer{
+		Repository: repo,
+		sessions:   make(map[string]activeSessionInfo),
+	}
+	auth := &authenticatedAgent{
+		AgentID:       agentID,
+		WorkspaceID:   wsID,
+		OwnerUserID:   ownerID,
+		CorrelationID: corrID,
+		Transport:     TransportHTTPLoopback,
+	}
+
+	info, err := srv.ensureConnection(ctx, "sess-uuidv7", auth, now)
+	if err != nil {
+		t.Fatalf("ensureConnection: %v", err)
+	}
+	if info.ConnectionID.Version() != 7 || info.ConnectionID.Variant() != uuid.RFC4122 {
+		t.Fatalf("McpAgentConnection.ID expected v7 RFC4122, got v%d (%s)", info.ConnectionID.Version(), info.ConnectionID)
+	}
+
+	srv.captureInitialize(ctx, "sess-uuidv7", &info.ConnectionID, auth, &mcp.InitializeParams{ProtocolVersion: "2025-06-18"}, now)
+	srv.handleDisconnect(ctx, "sess-uuidv7", auth, ConnectionStatusDisconnected, "")
+
+	if len(repo.events) != 2 {
+		t.Fatalf("expected 2 lifecycle events, got %d", len(repo.events))
+	}
+	for _, evt := range repo.events {
+		if evt.ID.Version() != 7 || evt.ID.Variant() != uuid.RFC4122 {
+			t.Fatalf("%s McpRequestEvent.ID expected v7 RFC4122, got v%d (%s)", evt.EventType, evt.ID.Version(), evt.ID)
+		}
+		reqUUID, err := uuid.Parse(evt.RequestID)
+		if err != nil || reqUUID.Version() != 4 {
+			t.Fatalf("%s RequestID expected UUIDv4, got %q (err=%v)", evt.EventType, evt.RequestID, err)
+		}
+		corrUUID, err := uuid.Parse(evt.CorrelationID)
+		if err != nil || corrUUID.Version() != 4 {
+			t.Fatalf("%s CorrelationID expected UUIDv4, got %q (err=%v)", evt.EventType, evt.CorrelationID, err)
+		}
 	}
 }
 

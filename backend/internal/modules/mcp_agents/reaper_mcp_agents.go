@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"referenzo/backend/internal/shared"
 )
 
 // StaleConnectionReaper periodically closes inactive MCP connections and prunes
@@ -58,7 +60,7 @@ func (r *StaleConnectionReaper) RunOnce(ctx context.Context, now time.Time) (rea
 			}
 
 			evt := &McpRequestEvent{
-				ID:            uuid.New(),
+				ID:            shared.NewID(),
 				RequestID:     uuid.NewString(),
 				CorrelationID: uuid.NewString(),
 				ConnectionID:  &conn.ID,

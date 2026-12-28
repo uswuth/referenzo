@@ -345,7 +345,7 @@ func (s *McpProtocolServer) authMiddleware(next http.Handler) http.Handler {
 			if info, ok := s.lookupSession(r.Context(), sessionID); ok {
 				if info.AgentID != authCtx.AgentID || info.WorkspaceID != authCtx.WorkspaceID {
 					s.recordRequest(r.Context(), &McpRequestEvent{
-						ID:            uuid.New(),
+						ID:            shared.NewID(),
 						RequestID:     uuid.NewString(),
 						CorrelationID: correlationID,
 						ConnectionID:  &info.ConnectionID,
@@ -547,7 +547,7 @@ func (s *McpProtocolServer) instrumentMiddleware(auth *authenticatedAgent) mcp.M
 			}
 
 			evt := &McpRequestEvent{
-				ID:            uuid.New(),
+				ID:            shared.NewID(),
 				RequestID:     requestID,
 				CorrelationID: authCorrelation(auth),
 				ConnectionID:  connID,
@@ -623,7 +623,7 @@ func (s *McpProtocolServer) ensureConnection(ctx context.Context, sessionID stri
 	}
 
 	conn := &McpAgentConnection{
-		ID:             uuid.New(),
+		ID:             shared.NewID(),
 		SessionID:      sessionID,
 		AgentID:        auth.AgentID,
 		WorkspaceID:    auth.WorkspaceID,
@@ -691,7 +691,7 @@ func (s *McpProtocolServer) captureInitialize(ctx context.Context, sessionID str
 	}
 
 	evt := &McpRequestEvent{
-		ID:            uuid.New(),
+		ID:            shared.NewID(),
 		RequestID:     uuid.NewString(),
 		CorrelationID: auth.CorrelationID,
 		ConnectionID:  connID,
@@ -746,7 +746,7 @@ func (s *McpProtocolServer) handleDisconnect(ctx context.Context, sessionID stri
 		}
 	}
 	evt := &McpRequestEvent{
-		ID:            uuid.New(),
+		ID:            shared.NewID(),
 		RequestID:     uuid.NewString(),
 		CorrelationID: auth.CorrelationID,
 		ConnectionID:  connIDPtr,

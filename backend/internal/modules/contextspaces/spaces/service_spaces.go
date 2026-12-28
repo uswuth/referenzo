@@ -76,7 +76,7 @@ func (s *Service) Create(ctx context.Context, workspaceID uuid.UUID, actor secid
 		return nil, shared.NewValidationError("Context space name must be at least 2 characters", nil)
 	}
 
-	spaceID := uuid.New()
+	spaceID := shared.NewID()
 	slug, err := s.resolveSlug(ctx, workspaceID, spaceID, name, req.Slug)
 	if err != nil {
 		return nil, err
@@ -105,7 +105,7 @@ func (s *Service) Create(ctx context.Context, workspaceID uuid.UUID, actor secid
 	}
 
 	graph := &ContextGraph{
-		ID:             uuid.New(),
+		ID:             shared.NewID(),
 		ContextSpaceID: spaceID,
 		WorkspaceID:    workspaceID,
 		GraphVersion:   1,
@@ -140,7 +140,8 @@ func (s *Service) resolveSlug(ctx context.Context, workspaceID, spaceID uuid.UUI
 		base = "space"
 	}
 	if existing, err := s.Repository.FindBySlug(ctx, workspaceID, base); err == nil && existing != nil {
-		return base + "-" + spaceID.String()[:6], nil
+		idStr := spaceID.String()
+		return base + "-" + idStr[len(idStr)-6:], nil
 	}
 	return base, nil
 }
