@@ -109,17 +109,20 @@ func (s *SessionService) Issue(ctx context.Context, userID uuid.UUID, ip, userAg
 func (s *SessionService) Rotate(ctx context.Context, rawRefreshToken, ip, userAgent string) (*IssuedSession, error) {
 	tok, err := s.Repository.FindRefreshTokenByHash(ctx, shared.HashToken(rawRefreshToken))
 	if err != nil {
-		return nil, shared.NewUnauthorizedError("Invalid refresh token")
+		if errors.Is(err, ErrRefreshTokenNotFound) {
+			return nil, shared.NewUnauthorizedError("Invalid refresh token")
+		}
+		return nil, shared.NewInternalError(err)
 	}
 
 	now := time.Now().UTC()
-	if tok.UsedAt != nil || tok.RevokedAt != nil {
-		// Reuse detection: revoke the entire token family and session immediately.
-		_ = s.Repository.RevokeFamily(ctx, tok.FamilyID, tok.SessionID, now)
-		s.Audit(ctx, tok.UserID.String(), tok.SessionID.String(), "token_reuse_detected", "failure", ip, userAgent, "Refresh token reuse detected; session family revoked")
-		return nil, shared.NewUnauthorizedError("Refresh token reuse detected; session revoked")
+	if tok.UsedAt != nil {
+		return nil, s.revokeFamilyOnReuse(ctx, tok, ip, userAgent, now)
 	}
-	if now.After(tok.ExpiresAt) {
+	if tok.RevokedAt != nil {
+		return nil, shared.NewUnauthorizedError("Refresh token revoked")
+	}
+	if !tok.ExpiresAt.After(now) {
 		return nil, shared.NewUnauthorizedError("Refresh token expired")
 	}
 
@@ -157,7 +160,20 @@ func (s *SessionService) Rotate(ctx context.Context, rawRefreshToken, ip, userAg
 	}
 
 	if err := s.Repository.RotateRefreshToken(ctx, tok.ID, nextRefresh, sess, shared.HashToken(newRawSess), now); err != nil {
-		return nil, shared.NewInternalError(err)
+		switch {
+		case errors.Is(err, ErrRefreshTokenAlreadyUsed):
+			return nil, s.revokeFamilyOnReuse(ctx, tok, ip, userAgent, now)
+		case errors.Is(err, ErrRefreshTokenRevoked):
+			return nil, shared.NewUnauthorizedError("Refresh token revoked")
+		case errors.Is(err, ErrRefreshTokenExpired):
+			return nil, shared.NewUnauthorizedError("Refresh token expired")
+		case errors.Is(err, ErrRefreshTokenNotFound):
+			return nil, shared.NewUnauthorizedError("Invalid refresh token")
+		case errors.Is(err, ErrSessionNotFound):
+			return nil, shared.NewUnauthorizedError("Session is no longer active")
+		default:
+			return nil, shared.NewInternalError(err)
+		}
 	}
 
 	jwtStr, exp, err := s.JWT.SignAccessToken(sess.UserID.String(), sess.ID.String())
@@ -174,6 +190,23 @@ func (s *SessionService) Rotate(ctx context.Context, rawRefreshToken, ip, userAg
 		AccessToken:  jwtStr,
 		AccessExpiry: exp,
 	}, nil
+}
+
+func (s *SessionService) revokeFamilyOnReuse(ctx context.Context, tok *RefreshToken, ip, userAgent string, now time.Time) error {
+	if err := s.Repository.RevokeFamily(ctx, tok.FamilyID, tok.SessionID, now); err != nil {
+		if s.Logger != nil {
+			s.Logger.Error("failed to revoke refresh token family after reuse detection",
+				"family_id", tok.FamilyID.String(),
+				"session_id", tok.SessionID.String(),
+				"user_id", tok.UserID.String(),
+				"error", err,
+			)
+		}
+		s.Audit(ctx, tok.UserID.String(), tok.SessionID.String(), "token_reuse_revocation_failed", "failure", ip, userAgent, "Failed to revoke refresh token family after reuse detection")
+		return shared.NewInternalError(err)
+	}
+	s.Audit(ctx, tok.UserID.String(), tok.SessionID.String(), "token_reuse_detected", "failure", ip, userAgent, "Refresh token reuse detected; session family revoked")
+	return shared.NewUnauthorizedError("Refresh token reuse detected; session revoked")
 }
 
 func (s *SessionService) ValidateSessionByToken(ctx context.Context, rawToken string) (uuid.UUID, uuid.UUID, string, error) {

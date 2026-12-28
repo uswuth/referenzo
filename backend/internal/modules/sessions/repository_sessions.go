@@ -10,8 +10,11 @@ import (
 )
 
 var (
-	ErrSessionNotFound      = errors.New("session not found")
-	ErrRefreshTokenNotFound = errors.New("refresh token not found")
+	ErrSessionNotFound         = errors.New("session not found")
+	ErrRefreshTokenNotFound    = errors.New("refresh token not found")
+	ErrRefreshTokenAlreadyUsed = errors.New("refresh token already used")
+	ErrRefreshTokenRevoked     = errors.New("refresh token revoked")
+	ErrRefreshTokenExpired     = errors.New("refresh token expired")
 )
 
 type SessionRepositoryInterface interface {
@@ -157,18 +160,64 @@ func (r *SessionRepository) FindRefreshTokenByHash(ctx context.Context, tokenHas
 
 func (r *SessionRepository) RotateRefreshToken(ctx context.Context, oldID uuid.UUID, next *RefreshToken, session *Session, newSessHash string, now time.Time) error {
 	return r.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&RefreshToken{}).Where("id = ?", oldID.String()).Update("used_at", now).Error; err != nil {
-			return err
+		// Conditional consume guarantees at most one concurrent caller can mark this
+		// refresh token as used and mint a descendant on both SQLite and PostgreSQL.
+		consumeRes := tx.Model(&RefreshToken{}).
+			Where("id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?", oldID.String(), now).
+			Update("used_at", now)
+		if consumeRes.Error != nil {
+			return consumeRes.Error
 		}
-		if err := tx.Create(next).Error; err != nil {
-			return err
+		if consumeRes.RowsAffected != 1 {
+			return classifyRefreshTokenConsumeFailure(tx, oldID, now)
 		}
-		return tx.Model(&Session{}).Where("id = ?", session.ID.String()).Updates(map[string]any{
-			"token_hash":   newSessHash,
-			"expires_at":   session.ExpiresAt,
-			"last_seen_at": now,
-		}).Error
+
+		// Ensure the owning session is still active before issuing a replacement token.
+		sessRes := tx.Model(&Session{}).
+			Where("id = ? AND revoked_at IS NULL AND expires_at > ?", session.ID.String(), now).
+			Updates(map[string]any{
+				"token_hash":   newSessHash,
+				"expires_at":   session.ExpiresAt,
+				"last_seen_at": now,
+			})
+		if sessRes.Error != nil {
+			return sessRes.Error
+		}
+		if sessRes.RowsAffected != 1 {
+			return ErrSessionNotFound
+		}
+
+		return tx.Create(next).Error
 	})
+}
+
+func classifyRefreshTokenConsumeFailure(tx *gorm.DB, tokenID uuid.UUID, now time.Time) error {
+	var current struct {
+		UsedAt    *time.Time
+		RevokedAt *time.Time
+		ExpiresAt time.Time
+	}
+	err := tx.Model(&RefreshToken{}).
+		Select("used_at", "revoked_at", "expires_at").
+		Where("id = ?", tokenID.String()).
+		Take(&current).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrRefreshTokenNotFound
+		}
+		return err
+	}
+
+	switch {
+	case current.UsedAt != nil:
+		return ErrRefreshTokenAlreadyUsed
+	case current.RevokedAt != nil:
+		return ErrRefreshTokenRevoked
+	case !current.ExpiresAt.After(now):
+		return ErrRefreshTokenExpired
+	default:
+		return errors.New("refresh token conditional update affected 0 rows for active token")
+	}
 }
 
 func (r *SessionRepository) RevokeFamily(ctx context.Context, familyID, sessionID uuid.UUID, now time.Time) error {
