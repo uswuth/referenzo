@@ -29,9 +29,7 @@ func main() {
 	}
 
 	db, err := database.New(database.Options{
-		Driver:          cfg.DBDriver,
 		URL:             cfg.DatabaseURL,
-		Path:            cfg.DatabasePath,
 		MaxOpenConns:    cfg.DBMaxOpenConns,
 		MaxIdleConns:    cfg.DBMaxIdleConns,
 		ConnMaxLifetime: cfg.DBConnMaxLife,
@@ -43,12 +41,6 @@ func main() {
 	}
 	defer func() { _ = database.Close(db) }()
 
-	// Ensure the additive absolute_expires_at column exists before backfilling.
-	if err := database.Migrate(db, &sessions.Session{}); err != nil {
-		slog.Error("failed to migrate sessions schema", "error", err)
-		os.Exit(1)
-	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 
@@ -58,25 +50,23 @@ func main() {
 	)
 
 	runOnDB := func(target *gorm.DB) error {
-		if cfg.DBDriver == "postgres" {
-			var locked bool
-			if err := target.WithContext(ctx).Raw("SELECT pg_try_advisory_lock(?)", postgresBackfillLockID).Scan(&locked).Error; err != nil {
-				return fmt.Errorf("acquire postgres advisory lock: %w", err)
-			}
-			if !locked {
-				return fmt.Errorf("another sessions backfill job already holds advisory lock %d", postgresBackfillLockID)
-			}
-			defer func() {
-				unlockCtx, unlockCancel := context.WithTimeout(context.Background(), 5*time.Second)
-				defer unlockCancel()
-				var unlocked bool
-				if err := target.WithContext(unlockCtx).Raw("SELECT pg_advisory_unlock(?)", postgresBackfillLockID).Scan(&unlocked).Error; err != nil {
-					slog.Error("failed to release postgres advisory lock", "lock_id", postgresBackfillLockID, "error", err)
-				} else if !unlocked {
-					slog.Warn("postgres advisory lock was not held on unlock", "lock_id", postgresBackfillLockID)
-				}
-			}()
+		var locked bool
+		if err := target.WithContext(ctx).Raw("SELECT pg_try_advisory_lock(?)", postgresBackfillLockID).Scan(&locked).Error; err != nil {
+			return fmt.Errorf("acquire postgres advisory lock: %w", err)
 		}
+		if !locked {
+			return fmt.Errorf("another sessions backfill job already holds advisory lock %d", postgresBackfillLockID)
+		}
+		defer func() {
+			unlockCtx, unlockCancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer unlockCancel()
+			var unlocked bool
+			if err := target.WithContext(unlockCtx).Raw("SELECT pg_advisory_unlock(?)", postgresBackfillLockID).Scan(&unlocked).Error; err != nil {
+				slog.Error("failed to release postgres advisory lock", "lock_id", postgresBackfillLockID, "error", err)
+			} else if !unlocked {
+				slog.Warn("postgres advisory lock was not held on unlock", "lock_id", postgresBackfillLockID)
+			}
+		}()
 
 		repo := &sessions.SessionRepository{DB: target}
 		var backfillErr error
@@ -91,13 +81,9 @@ func main() {
 		return nil
 	}
 
-	if cfg.DBDriver == "postgres" {
-		// Pin a single *sql.Conn so session-level pg_try_advisory_lock, all backfill
-		// transactions, verification COUNT, and pg_advisory_unlock share one connection.
-		err = db.WithContext(ctx).Connection(runOnDB)
-	} else {
-		err = runOnDB(db)
-	}
+	// Pin a single *sql.Conn so session-level pg_try_advisory_lock, all backfill
+	// transactions, verification COUNT, and pg_advisory_unlock share one connection.
+	err = db.WithContext(ctx).Connection(runOnDB)
 	if err != nil {
 		slog.Error("sessions migration failed", "error", err)
 		os.Exit(1)

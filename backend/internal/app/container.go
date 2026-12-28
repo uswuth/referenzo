@@ -72,7 +72,7 @@ func AllModels() []any {
 	return append(models, contextspaces.AllModels()...)
 }
 
-func initializeContainer(cfg config.Config) (*Application, error) {
+func initializeContainer(cfg config.Config, injectedDB *gorm.DB) (*Application, error) {
 	di.Close()
 
 	cfgCopy := cfg
@@ -87,23 +87,20 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 		NoColor: cfgCopy.LogNoColor,
 	})
 
-	db, err := database.New(database.Options{
-		Driver:          cfgCopy.DBDriver,
-		URL:             cfgCopy.DatabaseURL,
-		Path:            cfgCopy.DatabasePath,
-		MaxOpenConns:    cfgCopy.DBMaxOpenConns,
-		MaxIdleConns:    cfgCopy.DBMaxIdleConns,
-		ConnMaxLifetime: cfgCopy.DBConnMaxLife,
-		LogLevel:        cfgCopy.LogLevel,
-		Logger:          log,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("initialize database: %w", err)
-	}
-
-	if err := database.Migrate(db, AllModels()...); err != nil {
-		_ = database.Close(db)
-		return nil, fmt.Errorf("auto-migrate database schemas: %w", err)
+	db := injectedDB
+	if db == nil {
+		var err error
+		db, err = database.New(database.Options{
+			URL:             cfgCopy.DatabaseURL,
+			MaxOpenConns:    cfgCopy.DBMaxOpenConns,
+			MaxIdleConns:    cfgCopy.DBMaxIdleConns,
+			ConnMaxLifetime: cfgCopy.DBConnMaxLife,
+			LogLevel:        cfgCopy.LogLevel,
+			Logger:          log,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("initialize database: %w", err)
+		}
 	}
 
 	validator := shared.NewValidator()

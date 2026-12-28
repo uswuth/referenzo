@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -41,12 +42,10 @@ func newTestApp(t *testing.T, dbPath string) *app.Application {
 		Host:                  "127.0.0.1",
 		Port:                  "0",
 		LogLevel:              "error",
-		DBDriver:              "sqlite",
-		DatabasePath:          dbPath,
 		CORSOrigins:           []string{"http://localhost:5173"},
 		ShutdownTimeout:       5 * time.Second,
-		DBMaxOpenConns:        1,
-		DBMaxIdleConns:        1,
+		DBMaxOpenConns:        8,
+		DBMaxIdleConns:        4,
 		DBConnMaxLife:         5 * time.Minute,
 		JWTSecret:             "test-secret-minimum-32-characters-long",
 		JWTIssuer:             "referenzo",
@@ -61,10 +60,15 @@ func newTestApp(t *testing.T, dbPath string) *app.Application {
 		AuthRateLimitPerMin:   100,
 	}
 
-	application, err := app.New(cfg)
+	application, err := app.NewTestAppWithPostgres(t, cfg)
 	if err != nil {
 		t.Fatalf("app.New failed: %v", err)
 	}
+	app.CleanupTestData(t, application.DB)
+	t.Cleanup(func() {
+		app.CleanupTestData(t, application.DB)
+		_ = application.Shutdown(context.Background())
+	})
 	return application
 }
 
@@ -588,9 +592,16 @@ func TestGeographyImportAndLookup(t *testing.T) {
 		t.Fatalf("unexpected import summary: %+v err=%v", summary, err)
 	}
 
-	cResp, cRaw := doReq(t, application, http.MethodGet, "/api/v1/geography/countries?q=Ind", nil, nil, nil)
-	if cResp.StatusCode != http.StatusOK {
-		t.Fatalf("countries lookup failed (%d): %s", cResp.StatusCode, string(cRaw))
+	for _, q := range []string{"Ind", "ind", "IND"} {
+		cResp, cRaw := doReq(t, application, http.MethodGet, "/api/v1/geography/countries?q="+q, nil, nil, nil)
+		if cResp.StatusCode != http.StatusOK {
+			t.Fatalf("countries lookup (%s) failed (%d): %s", q, cResp.StatusCode, string(cRaw))
+		}
+		var cEnv envelope[[]map[string]any]
+		_ = json.Unmarshal(cRaw, &cEnv)
+		if len(cEnv.Data) != 1 {
+			t.Fatalf("expected 1 country for query %q, got %d", q, len(cEnv.Data))
+		}
 	}
 
 	// LIKE wildcard escaping: "%" should NOT match "India"
@@ -604,9 +615,27 @@ func TestGeographyImportAndLookup(t *testing.T) {
 		t.Fatalf("expected 0 results for literal %% query, got %d", len(wildEnv.Data))
 	}
 
-	sResp, sRaw := doReq(t, application, http.MethodGet, "/api/v1/geography/countries/IN/states", nil, nil, nil)
+	sResp, sRaw := doReq(t, application, http.MethodGet, "/api/v1/geography/countries/IN/states?q=karnataka", nil, nil, nil)
 	if sResp.StatusCode != http.StatusOK {
 		t.Fatalf("states lookup failed (%d): %s", sResp.StatusCode, string(sRaw))
+	}
+	var sEnv envelope[[]map[string]any]
+	_ = json.Unmarshal(sRaw, &sEnv)
+	if len(sEnv.Data) != 1 {
+		t.Fatalf("expected 1 state for lowercase query 'karnataka', got %d", len(sEnv.Data))
+	}
+	stateID, ok := sEnv.Data[0]["ID"].(float64)
+	if !ok {
+		t.Fatalf("expected numeric state ID in response, got %+v", sEnv.Data[0])
+	}
+	ctResp, ctRaw := doReq(t, application, http.MethodGet, fmt.Sprintf("/api/v1/geography/states/%d/cities?q=bengaluru", int(stateID)), nil, nil, nil)
+	if ctResp.StatusCode != http.StatusOK {
+		t.Fatalf("cities lookup failed (%d): %s", ctResp.StatusCode, string(ctRaw))
+	}
+	var ctEnv envelope[[]map[string]any]
+	_ = json.Unmarshal(ctRaw, &ctEnv)
+	if len(ctEnv.Data) != 1 {
+		t.Fatalf("expected 1 city for lowercase query 'bengaluru', got %d", len(ctEnv.Data))
 	}
 }
 

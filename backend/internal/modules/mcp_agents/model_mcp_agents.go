@@ -25,9 +25,9 @@ const (
 )
 
 type McpAgent struct {
-	ID              uuid.UUID      `gorm:"type:text;primaryKey"`
-	WorkspaceID     uuid.UUID      `gorm:"type:text;not null;index"`
-	OwnerUserID     uuid.UUID      `gorm:"type:text;not null;index"`
+	ID              uuid.UUID      `gorm:"type:uuid;primaryKey"`
+	WorkspaceID     uuid.UUID      `gorm:"type:uuid;not null;index"`
+	OwnerUserID     uuid.UUID      `gorm:"type:uuid;not null;index"`
 	Name            string         `gorm:"type:text;not null"`
 	Description     string         `gorm:"type:text;not null;default:''"`
 	Category        string         `gorm:"type:text;not null;default:'coding_harness'"`
@@ -43,7 +43,7 @@ func (McpAgent) TableName() string { return "mcp_agents" }
 // McpAgentCatalog stores curated metadata and server-hosted logo references for known AI harnesses.
 // A catalog match is purely descriptive metadata; it never verifies an agent's identity.
 type McpAgentCatalog struct {
-	ID            uuid.UUID `gorm:"type:text;primaryKey"`
+	ID            uuid.UUID `gorm:"type:uuid;primaryKey"`
 	Slug          string    `gorm:"type:text;not null;uniqueIndex"`
 	CanonicalName string    `gorm:"type:text;not null"`
 	Vendor        string    `gorm:"type:text;not null"`
@@ -61,7 +61,7 @@ func (McpAgentCatalog) TableName() string { return "mcp_agent_catalog" }
 
 // McpAgentProfile stores controlled visual identity tokens (never untrusted SVG markup).
 type McpAgentProfile struct {
-	AgentID     uuid.UUID `gorm:"type:text;primaryKey"`
+	AgentID     uuid.UUID `gorm:"type:uuid;primaryKey"`
 	CatalogSlug string    `gorm:"type:text;not null;default:''"`
 	AvatarURL   string    `gorm:"type:text;not null;default:''"`
 	SymbolKey   string    `gorm:"type:text;not null;default:'orbit'"`
@@ -73,8 +73,8 @@ type McpAgentProfile struct {
 func (McpAgentProfile) TableName() string { return "mcp_agent_profiles" }
 
 type McpCredential struct {
-	ID         uuid.UUID  `gorm:"type:text;primaryKey"`
-	AgentID    uuid.UUID  `gorm:"type:text;not null;index"`
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey"`
+	AgentID    uuid.UUID  `gorm:"type:uuid;not null;index"`
 	KeyPrefix  string     `gorm:"type:text;not null;index"`
 	SecretHash string     `gorm:"type:text;not null;uniqueIndex"`
 	RevokedAt  *time.Time `gorm:"index"`
@@ -86,8 +86,8 @@ type McpCredential struct {
 func (McpCredential) TableName() string { return "mcp_credentials" }
 
 type McpPermission struct {
-	ID        uuid.UUID `gorm:"type:text;primaryKey"`
-	AgentID   uuid.UUID `gorm:"type:text;not null;uniqueIndex:idx_agent_scope"`
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
+	AgentID   uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:idx_agent_scope"`
 	Scope     string    `gorm:"type:text;not null;uniqueIndex:idx_agent_scope"`
 	Allowed   bool      `gorm:"not null;default:true"`
 	UpdatedAt time.Time `gorm:"not null"`
@@ -96,9 +96,9 @@ type McpPermission struct {
 func (McpPermission) TableName() string { return "mcp_permissions" }
 
 type McpConnectionEvent struct {
-	ID        uuid.UUID `gorm:"type:text;primaryKey"`
-	AgentID   uuid.UUID `gorm:"type:text;not null;index"`
-	ActorID   uuid.UUID `gorm:"type:text;not null"`
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
+	AgentID   uuid.UUID `gorm:"type:uuid;not null;index"`
+	ActorID   uuid.UUID `gorm:"type:uuid;not null"`
 	EventType string    `gorm:"type:text;not null;index"`
 	Detail    string    `gorm:"type:text;not null;default:''"`
 	CreatedAt time.Time `gorm:"not null;index"`
@@ -130,12 +130,12 @@ const (
 // One registered McpAgent may have multiple concurrent or historical connections.
 // Client-declared fields (ClientName, ClientVersion, etc.) are display metadata, not verified identity.
 type McpAgentConnection struct {
-	ID                uuid.UUID        `gorm:"type:text;primaryKey"`
+	ID                uuid.UUID        `gorm:"type:uuid;primaryKey"`
 	SessionID         string           `gorm:"type:text;not null;uniqueIndex"`
-	AgentID           uuid.UUID        `gorm:"type:text;not null;index;index:idx_conn_ws_agent_time,priority:2"`
-	WorkspaceID       uuid.UUID        `gorm:"type:text;not null;index;index:idx_conn_ws_agent_time,priority:1"`
-	OwnerUserID       uuid.UUID        `gorm:"type:text;not null;index"`
-	ProjectID         *uuid.UUID       `gorm:"type:text;index"`
+	AgentID           uuid.UUID        `gorm:"type:uuid;not null;index;index:idx_conn_ws_agent_time,priority:2"`
+	WorkspaceID       uuid.UUID        `gorm:"type:uuid;not null;index;index:idx_conn_ws_agent_time,priority:1"`
+	OwnerUserID       uuid.UUID        `gorm:"type:uuid;not null;index"`
+	ProjectID         *uuid.UUID       `gorm:"type:uuid;index"`
 	Transport         AgentTransport   `gorm:"type:text;not null;default:'http_loopback'"`
 	Status            ConnectionStatus `gorm:"type:text;not null;default:'connecting';index;index:idx_conn_active_stale,priority:2"`
 	ClientName        string           `gorm:"type:text;not null;default:''"`
@@ -160,15 +160,15 @@ func (McpAgentConnection) TableName() string { return "mcp_agent_connections" }
 // McpRequestEvent records the instrumented lifecycle of an MCP request or tool invocation.
 // Sensitive payloads and credentials are never stored.
 type McpRequestEvent struct {
-	ID            uuid.UUID      `gorm:"type:text;primaryKey"`
+	ID            uuid.UUID      `gorm:"type:uuid;primaryKey"`
 	RequestID     string         `gorm:"type:text;not null;index"`
 	CorrelationID string         `gorm:"type:text;not null;index"`
-	ConnectionID  *uuid.UUID     `gorm:"type:text;index"`
+	ConnectionID  *uuid.UUID     `gorm:"type:uuid;index"`
 	SessionID     string         `gorm:"type:text;not null;default:'';index"`
-	AgentID       *uuid.UUID     `gorm:"type:text;index;index:idx_req_ws_agent_time,priority:2"`
-	WorkspaceID   *uuid.UUID     `gorm:"type:text;index;index:idx_req_ws_time,priority:1;index:idx_req_ws_agent_time,priority:1"`
-	OwnerUserID   *uuid.UUID     `gorm:"type:text;index"`
-	ProjectID     *uuid.UUID     `gorm:"type:text;index"`
+	AgentID       *uuid.UUID     `gorm:"type:uuid;index;index:idx_req_ws_agent_time,priority:2"`
+	WorkspaceID   *uuid.UUID     `gorm:"type:uuid;index;index:idx_req_ws_time,priority:1;index:idx_req_ws_agent_time,priority:1"`
+	OwnerUserID   *uuid.UUID     `gorm:"type:uuid;index"`
+	ProjectID     *uuid.UUID     `gorm:"type:uuid;index"`
 	EventType     string         `gorm:"type:text;not null;default:'request';index"`
 	Method        string         `gorm:"type:text;not null;index"`
 	ToolName      string         `gorm:"type:text;not null;default:'';index"`

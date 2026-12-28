@@ -32,7 +32,7 @@ func New(cfg config.Config) (*Application, error) {
 	containerMu.Lock()
 	defer containerMu.Unlock()
 
-	return initializeContainer(cfg)
+	return initializeContainer(cfg, nil)
 }
 
 func (a *Application) Start() error {
@@ -49,7 +49,7 @@ func (a *Application) Start() error {
 				{"Server", "http://" + a.Config.Address()},
 				{"MCP", "http://" + a.Config.Address() + "/mcp"},
 				{"Env", a.Config.Env},
-				{"Database", a.Config.DBDriver},
+				{"Database", "postgres"},
 				{"Log", fmt.Sprintf("%s (%s / %s)", a.Config.LogLevel, format, mode)},
 			},
 			useColor,
@@ -60,7 +60,7 @@ func (a *Application) Start() error {
 			"address", a.Config.Address(),
 			"env", a.Config.Env,
 			"version", a.Config.AppVersion,
-			"driver", a.Config.DBDriver,
+			"driver", "postgres",
 		)
 	}
 	a.StartReaper()

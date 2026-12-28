@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -21,9 +20,6 @@ import (
 )
 
 func TestObservatoryEndToEndIsolationReplayReaperAndPersistence(t *testing.T) {
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "observatory.db")
-
 	cfg := config.Config{
 		AppName:               "referenzo",
 		AppVersion:            "0.1.0",
@@ -31,12 +27,10 @@ func TestObservatoryEndToEndIsolationReplayReaperAndPersistence(t *testing.T) {
 		Host:                  "127.0.0.1",
 		Port:                  "0",
 		LogLevel:              "error",
-		DBDriver:              "sqlite",
-		DatabasePath:          dbPath,
 		CORSOrigins:           []string{"http://localhost:5173"},
-		DBMaxOpenConns:        1,
-		DBMaxIdleConns:        1,
-		DBConnMaxLife:         time.Minute,
+		DBMaxOpenConns:        8,
+		DBMaxIdleConns:        4,
+		DBConnMaxLife:         5 * time.Minute,
 		JWTSecret:             "test-secret-key-for-observatory-suite-123456",
 		JWTIssuer:             "referenzo-test",
 		JWTAudience:           "referenzo-test-api",
@@ -54,13 +48,15 @@ func TestObservatoryEndToEndIsolationReplayReaperAndPersistence(t *testing.T) {
 		MCPActivityRetention:  24 * time.Hour,
 	}
 
-	application, err := New(cfg)
+	application, err := NewTestAppWithPostgres(t, cfg)
 	if err != nil {
 		t.Fatalf("app.New failed: %v", err)
 	}
+	CleanupTestData(t, application.DB)
 	activeApp := application
 	t.Cleanup(func() {
 		if activeApp != nil {
+			CleanupTestData(t, activeApp.DB)
 			_ = activeApp.Shutdown(context.Background())
 		}
 	})
@@ -262,12 +258,12 @@ func TestObservatoryEndToEndIsolationReplayReaperAndPersistence(t *testing.T) {
 		t.Fatalf("expected idempotent second sweep (0,0), got reaped=%d pruned=%d", reaped2, pruned2)
 	}
 
-	// 7. Restart persistence: shutdown and re-open against the same SQLite DB file.
+	// 7. Restart persistence: shutdown and re-open against the same PostgreSQL test DB.
 	if err := activeApp.Shutdown(ctx); err != nil {
 		t.Fatalf("shutdown failed: %v", err)
 	}
 	activeApp = nil
-	restarted, err := New(cfg)
+	restarted, err := NewTestAppWithPostgres(t, cfg)
 	if err != nil {
 		t.Fatalf("restart app.New failed: %v", err)
 	}

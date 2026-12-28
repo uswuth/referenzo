@@ -7,18 +7,16 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"referenzo/backend/internal/platform/config"
 )
 
-// newTestApp boots an isolated SQLite-backed Application inside t.TempDir()
-// and registers automatic shutdown via t.Cleanup.
-func newTestApp(t *testing.T, dbFilename string) *Application {
+// newTestApp boots an isolated PostgreSQL-backed Application against
+// referenzo_test and registers automatic data cleanup and shutdown.
+func newTestApp(t *testing.T, _ string) *Application {
 	t.Helper()
-	dbPath := filepath.Join(t.TempDir(), dbFilename)
 	cfg := config.Config{
 		AppName:               "referenzo",
 		AppVersion:            "0.1.0",
@@ -26,12 +24,10 @@ func newTestApp(t *testing.T, dbFilename string) *Application {
 		Host:                  "127.0.0.1",
 		Port:                  "0",
 		LogLevel:              "error",
-		DBDriver:              "sqlite",
-		DatabasePath:          dbPath,
 		CORSOrigins:           []string{"http://localhost:5173"},
-		DBMaxOpenConns:        1,
-		DBMaxIdleConns:        1,
-		DBConnMaxLife:         time.Minute,
+		DBMaxOpenConns:        8,
+		DBMaxIdleConns:        4,
+		DBConnMaxLife:         5 * time.Minute,
 		JWTSecret:             "test-secret-key-for-referenzo-integration-123456",
 		JWTIssuer:             "referenzo-test",
 		JWTAudience:           "referenzo-test-api",
@@ -49,11 +45,13 @@ func newTestApp(t *testing.T, dbFilename string) *Application {
 		MCPActivityRetention:  24 * time.Hour,
 	}
 
-	application, err := New(cfg)
+	application, err := NewTestAppWithPostgres(t, cfg)
 	if err != nil {
 		t.Fatalf("app.New failed: %v", err)
 	}
+	CleanupTestData(t, application.DB)
 	t.Cleanup(func() {
+		CleanupTestData(t, application.DB)
 		_ = application.Shutdown(context.Background())
 	})
 	return application

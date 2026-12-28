@@ -74,11 +74,9 @@ func TestRunSeedsIsIdempotentAndSeedsOnlyMissingCountries(t *testing.T) {
 		Host:               "127.0.0.1",
 		Port:               "0",
 		LogLevel:           "error",
-		DBDriver:           "sqlite",
-		DatabasePath:       filepath.Join(t.TempDir(), "seed-test.db"),
 		CORSOrigins:        []string{"http://localhost:5173"},
-		DBMaxOpenConns:     1,
-		DBMaxIdleConns:     1,
+		DBMaxOpenConns:     8,
+		DBMaxIdleConns:     4,
 		JWTSecret:          "test-secret-key-must-be-at-least-32-bytes-long",
 		JWTIssuer:          "referenzo",
 		JWTAudience:        "referenzo-api",
@@ -86,11 +84,15 @@ func TestRunSeedsIsIdempotentAndSeedsOnlyMissingCountries(t *testing.T) {
 		CookieSameSite:     "Lax",
 	}
 
-	application, err := app.New(cfg)
+	application, err := app.NewTestAppWithPostgres(t, cfg)
 	if err != nil {
 		t.Fatalf("app.New failed: %v", err)
 	}
-	defer func() { _ = application.Shutdown(context.Background()) }()
+	app.CleanupTestData(t, application.DB)
+	defer func() {
+		app.CleanupTestData(t, application.DB)
+		_ = application.Shutdown(context.Background())
+	}()
 
 	ctx := context.Background()
 

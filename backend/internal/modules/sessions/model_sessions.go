@@ -15,8 +15,8 @@ const (
 )
 
 type Session struct {
-	ID                 uuid.UUID  `gorm:"type:text;primaryKey"`
-	UserID             uuid.UUID  `gorm:"type:text;not null;index"`
+	ID                 uuid.UUID  `gorm:"type:uuid;primaryKey"`
+	UserID             uuid.UUID  `gorm:"type:uuid;not null;index"`
 	TokenHash          string     `gorm:"type:text;not null;uniqueIndex"`
 	CSRFToken          string     `gorm:"type:text;not null"`
 	ClientType         string     `gorm:"type:text;not null;default:'web';index"`
@@ -32,10 +32,10 @@ type Session struct {
 func (Session) TableName() string { return "sessions" }
 
 type RefreshToken struct {
-	ID        uuid.UUID  `gorm:"type:text;primaryKey"`
-	SessionID uuid.UUID  `gorm:"type:text;not null;index"`
-	UserID    uuid.UUID  `gorm:"type:text;not null;index"`
-	FamilyID  uuid.UUID  `gorm:"type:text;not null;index"`
+	ID        uuid.UUID  `gorm:"type:uuid;primaryKey"`
+	SessionID uuid.UUID  `gorm:"type:uuid;not null;index"`
+	UserID    uuid.UUID  `gorm:"type:uuid;not null;index"`
+	FamilyID  uuid.UUID  `gorm:"type:uuid;not null;index"`
 	TokenHash string     `gorm:"type:text;not null;uniqueIndex"`
 	ExpiresAt time.Time  `gorm:"not null;index"`
 	UsedAt    *time.Time `gorm:""`
@@ -46,9 +46,9 @@ type RefreshToken struct {
 func (RefreshToken) TableName() string { return "refresh_tokens" }
 
 type SessionDevice struct {
-	ID          uuid.UUID `gorm:"type:text;primaryKey"`
-	SessionID   uuid.UUID `gorm:"type:text;not null;uniqueIndex"`
-	UserID      uuid.UUID `gorm:"type:text;not null;index"`
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey"`
+	SessionID   uuid.UUID `gorm:"type:uuid;not null;uniqueIndex"`
+	UserID      uuid.UUID `gorm:"type:uuid;not null;index"`
 	UserAgent   string    `gorm:"type:text;not null;default:''"`
 	IPAddress   string    `gorm:"type:text;not null;default:''"`
 	DeviceLabel string    `gorm:"type:text;not null;default:'Unknown device'"`
@@ -58,7 +58,7 @@ type SessionDevice struct {
 func (SessionDevice) TableName() string { return "session_devices" }
 
 type AuthenticationEvent struct {
-	ID        uuid.UUID `gorm:"type:text;primaryKey"`
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
 	UserID    string    `gorm:"type:text;not null;index"`
 	SessionID string    `gorm:"type:text;not null;default:''"`
 	EventType string    `gorm:"type:text;not null;index"`

@@ -1,10 +1,6 @@
 package main
 
-import (
-	"runtime"
-
-	"referenzo/backend/pkg/server"
-)
+import "runtime"
 
 type AppInfo struct {
 	Name       string `json:"name"`
@@ -15,18 +11,24 @@ type AppInfo struct {
 }
 
 type AppService struct {
-	cfg server.Config
+	name       string
+	version    string
+	apiBaseURL string
 }
 
-func NewAppService(cfg server.Config) *AppService {
-	return &AppService{cfg: cfg}
+func NewAppService(name, version, apiBaseURL string) *AppService {
+	return &AppService{
+		name:       name,
+		version:    version,
+		apiBaseURL: apiBaseURL,
+	}
 }
 
 func (s *AppService) GetAppInfo() AppInfo {
 	return AppInfo{
-		Name:       s.cfg.AppName,
-		Version:    s.cfg.AppVersion,
-		APIBaseURL: "http://" + s.cfg.Address() + "/api/v1",
+		Name:       s.name,
+		Version:    s.version,
+		APIBaseURL: s.apiBaseURL,
 		Platform:   runtime.GOOS + "/" + runtime.GOARCH,
 		GoVersion:  runtime.Version(),
 	}

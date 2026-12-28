@@ -32,14 +32,14 @@ const (
 //   - There is intentionally no failed_attempts burn counter; wrong-code probes
 //     must never invalidate a legitimate user's authorization transaction.
 type DesktopAuthTransaction struct {
-	ID                  uuid.UUID  `gorm:"type:varchar(36);primaryKey"`
+	ID                  uuid.UUID  `gorm:"type:uuid;primaryKey"`
 	ClientID            string     `gorm:"type:varchar(64);not null;index"`
 	RedirectURI         string     `gorm:"type:varchar(255);not null"`
 	CodeChallenge       string     `gorm:"type:varchar(128);not null"`
 	CodeChallengeMethod string     `gorm:"type:varchar(16);not null"`
 	State               *string    `gorm:"type:varchar(256)"`
 	Status              string     `gorm:"type:varchar(16);not null;index:idx_desktop_auth_tx_status_exp"`
-	ApprovedByUserID    *uuid.UUID `gorm:"type:varchar(36);index"`
+	ApprovedByUserID    *uuid.UUID `gorm:"type:uuid;index"`
 	CodeHash            *string    `gorm:"type:varchar(64);uniqueIndex"`
 	ApprovedAt          *time.Time
 	ConsumedAt          *time.Time

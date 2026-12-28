@@ -7,11 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 
 	"referenzo/backend/internal/modules/identity"
+	"referenzo/backend/internal/platform/testdb"
 	secauthz "referenzo/backend/internal/security/authorization"
 	"referenzo/backend/internal/shared"
 )
@@ -39,15 +38,7 @@ func (s *stubIdentityRepo) FindUserByID(_ context.Context, id uuid.UUID) (*ident
 
 func newB0UnitFixture(t *testing.T) (*McpAgentService, *McpAgentRepository, *stubIdentityRepo, uuid.UUID, uuid.UUID) {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open("file:"+uuid.NewString()+"?mode=memory&cache=shared"), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	if sqlDB, err := db.DB(); err == nil {
-		sqlDB.SetMaxOpenConns(4)
-		t.Cleanup(func() { _ = sqlDB.Close() })
-	}
-	if err := db.AutoMigrate(
+	db := testdb.Open(t,
 		&McpAgent{},
 		&McpAgentProfile{},
 		&McpCredential{},
@@ -55,9 +46,19 @@ func newB0UnitFixture(t *testing.T) (*McpAgentService, *McpAgentRepository, *stu
 		&McpConnectionEvent{},
 		&McpAgentConnection{},
 		&McpRequestEvent{},
-	); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
+	)
+	wsID := uuid.New()
+	ownerID := uuid.New()
+	t.Cleanup(func() {
+		agentIDs := db.Model(&McpAgent{}).Select("id").Where("workspace_id = ?", wsID)
+		db.Where("workspace_id = ?", wsID).Delete(&McpRequestEvent{})
+		db.Where("workspace_id = ?", wsID).Delete(&McpAgentConnection{})
+		db.Where("workspace_id = ?", wsID).Delete(&McpConnectionEvent{})
+		db.Where("agent_id IN (?)", agentIDs).Delete(&McpPermission{})
+		db.Where("agent_id IN (?)", agentIDs).Delete(&McpCredential{})
+		db.Where("agent_id IN (?)", agentIDs).Delete(&McpAgentProfile{})
+		db.Where("workspace_id = ?", wsID).Delete(&McpAgent{})
+	})
 
 	repo := &McpAgentRepository{DB: db}
 	users := &stubIdentityRepo{users: make(map[uuid.UUID]*identity.User)}
@@ -67,7 +68,7 @@ func newB0UnitFixture(t *testing.T) (*McpAgentService, *McpAgentRepository, *stu
 		Workspaces: &stubAllowWorkspaceService{},
 		Authz:      secauthz.NewService(),
 	}
-	return svc, repo, users, uuid.New(), uuid.New()
+	return svc, repo, users, wsID, ownerID
 }
 
 func TestAuthenticateSecretOwnerStatusEnforcement(t *testing.T) {

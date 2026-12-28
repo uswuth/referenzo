@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,17 +19,18 @@ import (
 	"referenzo/backend/internal/modules/contextspaces/spaces"
 	"referenzo/backend/internal/modules/workspaces"
 	"referenzo/backend/internal/platform/config"
+	"referenzo/backend/internal/platform/testdb"
 	"referenzo/backend/internal/shared"
 )
 
-// newPostgresTestApp boots an Application against a real PostgreSQL instance
-// specified by DATABASE_URL. It intentionally fails immediately if DATABASE_URL
-// is unset or unreachable and never falls back to SQLite.
+// newPostgresTestApp boots an Application against the isolated local
+// referenzo_test PostgreSQL instance specified by TEST_DATABASE_URL. It never
+// falls back to DATABASE_URL or SQLite.
 func newPostgresTestApp(t *testing.T) *Application {
 	t.Helper()
-	dsn := strings.TrimSpace(os.Getenv("DATABASE_URL"))
-	if dsn == "" {
-		t.Fatal("DATABASE_URL must be set for PostgreSQL integration tests (refusing to fall back to SQLite)")
+	dsn, err := testdb.LoadTestDatabaseURL()
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	cfg := config.Config{
@@ -40,7 +40,6 @@ func newPostgresTestApp(t *testing.T) *Application {
 		Host:                  "127.0.0.1",
 		Port:                  "0",
 		LogLevel:              "error",
-		DBDriver:              "postgres",
 		DatabaseURL:           dsn,
 		CORSOrigins:           []string{"http://localhost:5173"},
 		DBMaxOpenConns:        16,
@@ -76,7 +75,11 @@ func newPostgresTestApp(t *testing.T) *Application {
 	defer cancel()
 	if err := sqlDB.PingContext(pingCtx); err != nil {
 		_ = application.Shutdown(context.Background())
-		t.Fatalf("PostgreSQL unreachable at DATABASE_URL: %v", err)
+		t.Fatalf("PostgreSQL unreachable at TEST_DATABASE_URL: %v", err)
+	}
+	if err := testdb.VerifyConnectedTarget(application.DB); err != nil {
+		_ = application.Shutdown(context.Background())
+		t.Fatalf("test PostgreSQL target verification failed: %v", err)
 	}
 
 	t.Cleanup(func() {

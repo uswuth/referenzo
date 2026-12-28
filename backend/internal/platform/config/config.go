@@ -24,9 +24,7 @@ type Config struct {
 	LogFormat       string
 	LogVerbose      bool
 	LogNoColor      bool
-	DBDriver        string
 	DatabaseURL     string
-	DatabasePath    string
 	CORSOrigins     []string
 	TrustProxy      bool
 	TrustedProxies  []string
@@ -99,8 +97,8 @@ func (c Config) Validate() error {
 				return errors.New("CORS_ORIGINS must not contain wildcard '*' outside development/test")
 			}
 		}
-		if c.DBDriver == "postgres" && strings.TrimSpace(c.DatabaseURL) == "" {
-			return errors.New("DATABASE_URL is required when DB_DRIVER=postgres")
+		if strings.TrimSpace(c.DatabaseURL) == "" {
+			return errors.New("DATABASE_URL is required")
 		}
 		if strings.TrimSpace(c.SMTPHost) == "" || strings.TrimSpace(c.SMTPFrom) == "" {
 			return errors.New("SMTP_HOST and SMTP_FROM must be configured outside development/test")
@@ -133,21 +131,9 @@ func Load() Config {
 
 	env := getEnv("APP_ENV", "development")
 	dbURL := getEnv("DATABASE_URL", "")
-	dbDriver := strings.ToLower(getEnv("DB_DRIVER", ""))
-	if dbDriver == "" {
-		if dbURL != "" {
-			dbDriver = "postgres"
-		} else {
-			dbDriver = "sqlite"
-		}
-	}
 
 	defaultOpen := 25
 	defaultIdle := 5
-	if dbDriver == "sqlite" {
-		defaultOpen = 1
-		defaultIdle = 1
-	}
 
 	jwtSecret := getEnv("JWT_SECRET", "")
 	if jwtSecret == "" && (strings.EqualFold(env, "development") || strings.EqualFold(env, "test")) {
@@ -171,9 +157,7 @@ func Load() Config {
 		LogFormat:       strings.ToLower(getEnv("LOG_FORMAT", "")),
 		LogVerbose:      getEnvBool("LOG_VERBOSE", false),
 		LogNoColor:      getEnvBool("LOG_NO_COLOR", false),
-		DBDriver:        dbDriver,
 		DatabaseURL:     dbURL,
-		DatabasePath:    getEnv("DATABASE_PATH", "./data/referenzo.db"),
 		CORSOrigins:     splitCSV(getEnv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
 		TrustProxy:      getEnvBool("TRUST_PROXY", false),
 		TrustedProxies:  splitCSV(getEnv("TRUSTED_PROXIES", "")),

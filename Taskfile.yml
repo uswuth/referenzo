@@ -77,7 +77,7 @@ tasks:
   test:
     desc: Run Go and frontend checks
     cmds:
-      - cmd: go test -v ./...
+      - cmd: go test -p 1 -v ./...
         dir: backend
       - cmd: vp test
         dir: apps/frontend

@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
 	"referenzo/backend/internal/middleware"
 	"referenzo/backend/internal/modules/workspaces"
+	"referenzo/backend/internal/platform/testdb"
 	secauthz "referenzo/backend/internal/security/authorization"
 	secid "referenzo/backend/internal/security/identity"
 	"referenzo/backend/internal/shared"
@@ -35,17 +35,7 @@ func (s *stubAllowWorkspaceService) ResolveHumanActor(_ context.Context, workspa
 
 func newRepoWithBrokenTopToolsQuery(t *testing.T) (*McpAgentRepository, uuid.UUID, uuid.UUID) {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open("file:"+uuid.NewString()+"?mode=memory&cache=shared"), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	if sqlDB, err := db.DB(); err == nil {
-		sqlDB.SetMaxOpenConns(4)
-		t.Cleanup(func() { _ = sqlDB.Close() })
-	}
-	if err := db.AutoMigrate(&McpAgent{}, &McpAgentConnection{}, &McpRequestEvent{}); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
+	db := testdb.Open(t, &McpAgent{}, &McpAgentConnection{}, &McpRequestEvent{})
 
 	wsID := uuid.New()
 	agentID := uuid.New()
@@ -64,6 +54,9 @@ func newRepoWithBrokenTopToolsQuery(t *testing.T) (*McpAgentRepository, uuid.UUI
 	}).Error; err != nil {
 		t.Fatalf("seed agent: %v", err)
 	}
+	t.Cleanup(func() {
+		db.Where("id = ?", agentID).Delete(&McpAgent{})
+	})
 
 	// Register a GORM row callback (Scan uses Row callbacks) that fails
 	// specifically on the topTools aggregation query.

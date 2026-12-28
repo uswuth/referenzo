@@ -4,17 +4,16 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
 	"referenzo/backend/internal/modules/identity"
 	"referenzo/backend/internal/platform/config"
+	"referenzo/backend/internal/platform/testdb"
 	"referenzo/backend/internal/shared"
 )
 
@@ -73,27 +72,19 @@ func (r *failingRotateRepo) RevokeFamily(ctx context.Context, familyID, sessionI
 
 func newTestSessionService(t *testing.T) (*SessionService, *SessionRepository, *gorm.DB, *identity.User) {
 	t.Helper()
-	dbPath := filepath.Join(t.TempDir(), "sessions_test.db")
-	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open sqlite db: %v", err)
-	}
-	sqlDB, err := db.DB()
-	if err != nil {
-		t.Fatalf("get sql db: %v", err)
-	}
-	sqlDB.SetMaxOpenConns(1)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	if err := db.AutoMigrate(&Session{}, &RefreshToken{}, &SessionDevice{}, &AuthenticationEvent{}); err != nil {
-		t.Fatalf("automigrate: %v", err)
-	}
+	db := testdb.Open(t, &Session{}, &RefreshToken{}, &SessionDevice{}, &AuthenticationEvent{})
 
 	user := &identity.User{
 		ID:                 uuid.New(),
 		Status:             identity.StatusActive,
 		CredentialsVersion: 1,
 	}
+	t.Cleanup(func() {
+		db.Where("user_id = ?", user.ID.String()).Delete(&AuthenticationEvent{})
+		db.Where("user_id = ?", user.ID).Delete(&RefreshToken{})
+		db.Where("session_id IN (?)", db.Model(&Session{}).Select("id").Where("user_id = ?", user.ID)).Delete(&SessionDevice{})
+		db.Where("user_id = ?", user.ID).Delete(&Session{})
+	})
 	cfg := &config.Config{
 		SessionTTL:         24 * time.Hour,
 		AbsoluteSessionTTL: 90 * 24 * time.Hour,

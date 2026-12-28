@@ -1,17 +1,14 @@
 package main
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"referenzo/backend/pkg/server"
 	"referenzo/desktop/internal/auth"
 )
 
@@ -67,31 +64,30 @@ func desktopAssetHandler(distDir string) http.Handler {
 }
 
 func main() {
-	cfg := server.LoadConfig()
-
-	backend, err := server.New(cfg)
-	if err != nil {
-		slog.Error("failed to initialize embedded backend", "error", err)
-		os.Exit(1)
+	appName := os.Getenv("APP_NAME")
+	if appName == "" {
+		appName = "referenzo"
+	}
+	appVersion := os.Getenv("APP_VERSION")
+	if appVersion == "" {
+		appVersion = "0.1.0"
+	}
+	appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	if appEnv == "" {
+		appEnv = "development"
 	}
 
-	go func() {
-		if serveErr := backend.Start(); serveErr != nil {
-			backend.LogError("embedded backend exited", serveErr)
-		}
-	}()
-
-	desktopService := NewAppService(cfg)
-
-	apiBaseURL := os.Getenv("REFERENZO_API_BASE_URL")
+	apiBaseURL := strings.TrimSpace(os.Getenv("REFERENZO_API_BASE_URL"))
 	if apiBaseURL == "" {
-		apiBaseURL = "http://" + cfg.Address() + "/api/v1"
+		apiBaseURL = "http://127.0.0.1:8080/api/v1"
 	}
-	webBaseURL := os.Getenv("REFERENZO_WEB_BASE_URL")
+	webBaseURL := strings.TrimSpace(os.Getenv("REFERENZO_WEB_BASE_URL"))
 	if webBaseURL == "" {
 		webBaseURL = "http://localhost:5173"
 	}
-	allowLoopbackHTTP := os.Getenv("REFERENZO_DEV_LOOPBACK_HTTP") != "false" && cfg.Env == "development"
+	allowLoopbackHTTP := os.Getenv("REFERENZO_DEV_LOOPBACK_HTTP") != "false" && appEnv == "development"
+
+	desktopService := NewAppService(appName, appVersion, apiBaseURL)
 
 	authService, err := auth.NewDesktopAuthService(auth.Config{
 		ClientID:                  auth.DefaultClientID,
@@ -117,11 +113,6 @@ func main() {
 		},
 		OnShutdown: func() {
 			authService.CancelLogin()
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			if shutdownErr := backend.Shutdown(ctx); shutdownErr != nil {
-				backend.LogError("failed to shutdown embedded backend", shutdownErr)
-			}
 		},
 	})
 

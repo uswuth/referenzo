@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -47,11 +46,9 @@ func newMCPTestApp(t *testing.T) (*app.Application, *httptest.Server, *mcpagents
 		Host:               "127.0.0.1",
 		Port:               "0",
 		LogLevel:           "error",
-		DBDriver:           "sqlite",
-		DatabasePath:       filepath.Join(t.TempDir(), "mcp-test.db"),
 		CORSOrigins:        []string{"http://localhost:5173"},
-		DBMaxOpenConns:     1,
-		DBMaxIdleConns:     1,
+		DBMaxOpenConns:     8,
+		DBMaxIdleConns:     4,
 		JWTSecret:          "test-secret-key-must-be-at-least-32-bytes-long",
 		JWTIssuer:          "referenzo",
 		JWTAudience:        "referenzo-api",
@@ -59,11 +56,15 @@ func newMCPTestApp(t *testing.T) (*app.Application, *httptest.Server, *mcpagents
 		CookieSameSite:     "Lax",
 	}
 
-	application, err := app.New(cfg)
+	application, err := app.NewTestAppWithPostgres(t, cfg)
 	if err != nil {
 		t.Fatalf("app.New failed: %v", err)
 	}
-	t.Cleanup(func() { _ = application.Shutdown(context.Background()) })
+	app.CleanupTestData(t, application.DB)
+	t.Cleanup(func() {
+		app.CleanupTestData(t, application.DB)
+		_ = application.Shutdown(context.Background())
+	})
 
 	mcpServer, err := shared.Resolve[*mcpagents.McpProtocolServer](shared.BeanMcpProtocolServer)
 	if err != nil {

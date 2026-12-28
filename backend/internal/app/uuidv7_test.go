@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -41,11 +40,9 @@ func TestUUIDv7PersistentIDsAndUUIDv4SecurityBoundaries(t *testing.T) {
 		Host:               "127.0.0.1",
 		Port:               "0",
 		LogLevel:           "error",
-		DBDriver:           "sqlite",
-		DatabasePath:       filepath.Join(t.TempDir(), "uuidv7.db"),
 		CORSOrigins:        []string{"http://localhost:5173"},
-		DBMaxOpenConns:     1,
-		DBMaxIdleConns:     1,
+		DBMaxOpenConns:     8,
+		DBMaxIdleConns:     4,
 		JWTSecret:          "test-secret-key-must-be-at-least-32-bytes-long",
 		JWTIssuer:          "referenzo",
 		JWTAudience:        "referenzo-api",
@@ -56,11 +53,15 @@ func TestUUIDv7PersistentIDsAndUUIDv4SecurityBoundaries(t *testing.T) {
 		CookieSameSite:     "Lax",
 	}
 
-	application, err := app.New(cfg)
+	application, err := app.NewTestAppWithPostgres(t, cfg)
 	if err != nil {
 		t.Fatalf("app.New failed: %v", err)
 	}
-	t.Cleanup(func() { _ = application.Shutdown(context.Background()) })
+	app.CleanupTestData(t, application.DB)
+	t.Cleanup(func() {
+		app.CleanupTestData(t, application.DB)
+		_ = application.Shutdown(context.Background())
+	})
 
 	ctx := context.Background()
 

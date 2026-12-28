@@ -12,9 +12,7 @@ import (
 func main() {
 	cfg := config.Load()
 	db, err := database.New(database.Options{
-		Driver:          cfg.DBDriver,
 		URL:             cfg.DatabaseURL,
-		Path:            cfg.DatabasePath,
 		MaxOpenConns:    cfg.DBMaxOpenConns,
 		MaxIdleConns:    cfg.DBMaxIdleConns,
 		ConnMaxLifetime: cfg.DBConnMaxLife,

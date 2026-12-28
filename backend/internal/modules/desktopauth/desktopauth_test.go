@@ -11,39 +11,26 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
 	"referenzo/backend/internal/modules/identity"
 	"referenzo/backend/internal/modules/sessions"
 	"referenzo/backend/internal/platform/config"
+	"referenzo/backend/internal/platform/testdb"
 	"referenzo/backend/internal/shared"
 )
 
-func newTestDesktopAuthEnv(t *testing.T) (*DesktopAuthService, *DesktopAuthRepository, *gorm.DB, *identity.User) {
+func newTestDesktopAuthEnv(t *testing.T) (*DesktopAuthService, *DesktopAuthRepository, *gorm.DB, *identity.User, func(uuid.UUID)) {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	sqlDB, err := db.DB()
-	if err != nil {
-		t.Fatalf("sql.DB: %v", err)
-	}
-	sqlDB.SetMaxOpenConns(1)
-	sqlDB.SetMaxIdleConns(1)
-
-	if err := db.AutoMigrate(
+	db := testdb.Open(t,
 		&identity.User{},
 		&sessions.Session{},
 		&sessions.RefreshToken{},
 		&sessions.SessionDevice{},
 		&sessions.AuthenticationEvent{},
 		&DesktopAuthTransaction{},
-	); err != nil {
-		t.Fatalf("automigrate: %v", err)
-	}
+	)
 
 	user := &identity.User{
 		ID:                 uuid.New(),
@@ -55,6 +42,29 @@ func newTestDesktopAuthEnv(t *testing.T) (*DesktopAuthService, *DesktopAuthRepos
 	if err := db.Create(user).Error; err != nil {
 		t.Fatalf("create user: %v", err)
 	}
+	var txMu sync.Mutex
+	var txIDs []uuid.UUID
+	trackTx := func(id uuid.UUID) {
+		if id == uuid.Nil {
+			return
+		}
+		txMu.Lock()
+		txIDs = append(txIDs, id)
+		txMu.Unlock()
+	}
+	t.Cleanup(func() {
+		db.Where("user_id = ?", user.ID).Delete(&sessions.AuthenticationEvent{})
+		db.Where("user_id = ?", user.ID).Delete(&sessions.RefreshToken{})
+		db.Where("session_id IN (?)", db.Model(&sessions.Session{}).Select("id").Where("user_id = ?", user.ID)).Delete(&sessions.SessionDevice{})
+		db.Where("user_id = ?", user.ID).Delete(&sessions.Session{})
+		txMu.Lock()
+		ids := append([]uuid.UUID(nil), txIDs...)
+		txMu.Unlock()
+		if len(ids) > 0 {
+			db.Where("id IN ?", ids).Delete(&DesktopAuthTransaction{})
+		}
+		db.Where("id = ?", user.ID).Delete(&identity.User{})
+	})
 
 	cfg := &config.Config{
 		AccessTokenTTL:            15 * time.Minute,
@@ -77,7 +87,7 @@ func newTestDesktopAuthEnv(t *testing.T) (*DesktopAuthService, *DesktopAuthRepos
 		SessionRepository: sessRepo,
 		SessionService:    sessSvc,
 	}
-	return svc, repo, db, user
+	return svc, repo, db, user, trackTx
 }
 
 func makePKCEPair(verifier string) (string, string) {
@@ -137,7 +147,7 @@ func TestValidateLoopbackRedirectURI(t *testing.T) {
 }
 
 func TestAuthorizeValidation(t *testing.T) {
-	svc, _, _, _ := newTestDesktopAuthEnv(t)
+	svc, _, _, _, _ := newTestDesktopAuthEnv(t)
 	ctx := context.Background()
 	_, challenge := makePKCEPair(strings.Repeat("a", 43))
 	state := strings.Repeat("s", 32)
@@ -174,7 +184,7 @@ func TestAuthorizeValidation(t *testing.T) {
 }
 
 func TestApproveExchangeRefreshAndReplay(t *testing.T) {
-	svc, _, db, user := newTestDesktopAuthEnv(t)
+	svc, _, db, user, trackTx := newTestDesktopAuthEnv(t)
 	ctx := context.Background()
 	verifier, challenge := makePKCEPair("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
 	state := "state-1234567890-abcdefghijklmnopqrstuvwxyz"
@@ -191,6 +201,7 @@ func TestApproveExchangeRefreshAndReplay(t *testing.T) {
 		t.Fatalf("authorize: %v", err)
 	}
 	txID := uuid.MustParse(authRes.TransactionID)
+	trackTx(txID)
 
 	// Metadata must expose status/client_id/expires_at only.
 	meta, err := svc.GetTransaction(ctx, txID)
@@ -297,7 +308,7 @@ func TestApproveExchangeRefreshAndReplay(t *testing.T) {
 }
 
 func TestWrongPKCEVerifierBurnsValidCode(t *testing.T) {
-	svc, _, db, user := newTestDesktopAuthEnv(t)
+	svc, _, db, user, trackTx := newTestDesktopAuthEnv(t)
 	ctx := context.Background()
 	verifier, challenge := makePKCEPair("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
 	state := strings.Repeat("q", 32)
@@ -314,6 +325,7 @@ func TestWrongPKCEVerifierBurnsValidCode(t *testing.T) {
 		t.Fatalf("authorize: %v", err)
 	}
 	txID := uuid.MustParse(authRes.TransactionID)
+	trackTx(txID)
 	approveRes, err := svc.Approve(ctx, txID, user.ID, "127.0.0.1", "browser")
 	if err != nil {
 		t.Fatalf("approve: %v", err)
@@ -348,7 +360,7 @@ func TestWrongPKCEVerifierBurnsValidCode(t *testing.T) {
 	assertHTTPStatus(t, err, http.StatusUnauthorized)
 
 	var sessCount int64
-	if err := db.Model(&sessions.Session{}).Count(&sessCount).Error; err != nil {
+	if err := db.Model(&sessions.Session{}).Where("user_id = ?", user.ID).Count(&sessCount).Error; err != nil {
 		t.Fatalf("count sessions: %v", err)
 	}
 	if sessCount != 0 {
@@ -356,7 +368,7 @@ func TestWrongPKCEVerifierBurnsValidCode(t *testing.T) {
 	}
 
 	var failEvents int64
-	if err := db.Model(&sessions.AuthenticationEvent{}).Where("event_type = ? AND outcome = ?", "desktop_auth_exchange_failed", "failure").Count(&failEvents).Error; err != nil {
+	if err := db.Model(&sessions.AuthenticationEvent{}).Where("user_id = ? AND event_type = ? AND outcome = ?", user.ID.String(), "desktop_auth_exchange_failed", "failure").Count(&failEvents).Error; err != nil {
 		t.Fatalf("count failure events: %v", err)
 	}
 	if failEvents != 1 {
@@ -365,7 +377,7 @@ func TestWrongPKCEVerifierBurnsValidCode(t *testing.T) {
 }
 
 func TestDenyClearsStateAndReturnsAccessDenied(t *testing.T) {
-	svc, _, db, user := newTestDesktopAuthEnv(t)
+	svc, _, db, user, trackTx := newTestDesktopAuthEnv(t)
 	ctx := context.Background()
 	_, challenge := makePKCEPair(strings.Repeat("v", 43))
 	state := strings.Repeat("d", 32)
@@ -382,6 +394,7 @@ func TestDenyClearsStateAndReturnsAccessDenied(t *testing.T) {
 		t.Fatalf("authorize: %v", err)
 	}
 	txID := uuid.MustParse(authRes.TransactionID)
+	trackTx(txID)
 
 	denyRes, err := svc.Deny(ctx, txID, user.ID, "127.0.0.1", "browser")
 	if err != nil {
@@ -402,7 +415,7 @@ func TestDenyClearsStateAndReturnsAccessDenied(t *testing.T) {
 }
 
 func TestConcurrentExchangeAllowsSingleSession(t *testing.T) {
-	svc, _, db, user := newTestDesktopAuthEnv(t)
+	svc, _, db, user, trackTx := newTestDesktopAuthEnv(t)
 	ctx := context.Background()
 	verifier, challenge := makePKCEPair("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
 	state := strings.Repeat("c", 32)
@@ -419,6 +432,7 @@ func TestConcurrentExchangeAllowsSingleSession(t *testing.T) {
 		t.Fatalf("authorize: %v", err)
 	}
 	txID := uuid.MustParse(authRes.TransactionID)
+	trackTx(txID)
 	approveRes, err := svc.Approve(ctx, txID, user.ID, "127.0.0.1", "browser")
 	if err != nil {
 		t.Fatalf("approve: %v", err)
@@ -460,7 +474,7 @@ func TestConcurrentExchangeAllowsSingleSession(t *testing.T) {
 	}
 
 	var sessCount int64
-	if err := db.Model(&sessions.Session{}).Count(&sessCount).Error; err != nil {
+	if err := db.Model(&sessions.Session{}).Where("user_id = ?", user.ID).Count(&sessCount).Error; err != nil {
 		t.Fatalf("count sessions: %v", err)
 	}
 	if sessCount != 1 {
@@ -469,7 +483,7 @@ func TestConcurrentExchangeAllowsSingleSession(t *testing.T) {
 }
 
 func TestExpiredTransactionEnforcedAndClearsState(t *testing.T) {
-	svc, _, db, user := newTestDesktopAuthEnv(t)
+	svc, _, db, user, trackTx := newTestDesktopAuthEnv(t)
 	ctx := context.Background()
 	_, challenge := makePKCEPair(strings.Repeat("e", 43))
 	state := strings.Repeat("t", 32)
@@ -486,6 +500,7 @@ func TestExpiredTransactionEnforcedAndClearsState(t *testing.T) {
 		t.Fatalf("authorize: %v", err)
 	}
 	txID := uuid.MustParse(authRes.TransactionID)
+	trackTx(txID)
 	past := time.Now().UTC().Add(-time.Second)
 	if err := db.Model(&DesktopAuthTransaction{}).Where("id = ?", txID.String()).Update("expires_at", past).Error; err != nil {
 		t.Fatalf("expire tx: %v", err)

@@ -15,7 +15,7 @@ func (PostgresAdapter) Name() string { return "postgres" }
 
 func (PostgresAdapter) Dialector(opts Options) (gorm.Dialector, error) {
 	if strings.TrimSpace(opts.URL) == "" {
-		return nil, fmt.Errorf("DATABASE_URL is required when DB_DRIVER=postgres")
+		return nil, fmt.Errorf("DATABASE_URL is required (PostgreSQL is the only supported database)")
 	}
 	return postgres.Open(opts.URL), nil
 }

@@ -7,7 +7,7 @@ import (
 )
 
 type UserProfile struct {
-	UserID       uuid.UUID  `gorm:"type:text;primaryKey"`
+	UserID       uuid.UUID  `gorm:"type:uuid;primaryKey"`
 	FullName     string     `gorm:"type:text;not null"`
 	DisplayName  string     `gorm:"type:text;not null"`
 	Username     *string    `gorm:"type:text;uniqueIndex"`
@@ -22,8 +22,8 @@ type UserProfile struct {
 func (UserProfile) TableName() string { return "user_profiles" }
 
 type UserAddress struct {
-	ID         uuid.UUID `gorm:"type:text;primaryKey"`
-	UserID     uuid.UUID `gorm:"type:text;not null;uniqueIndex"`
+	ID         uuid.UUID `gorm:"type:uuid;primaryKey"`
+	UserID     uuid.UUID `gorm:"type:uuid;not null;uniqueIndex"`
 	CountryID  string    `gorm:"type:text;not null;default:''"`
 	StateID    string    `gorm:"type:text;not null;default:''"`
 	CityID     string    `gorm:"type:text;not null;default:''"`

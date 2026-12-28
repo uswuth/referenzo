@@ -16,11 +16,11 @@ const (
 )
 
 type Workspace struct {
-	ID          uuid.UUID `gorm:"type:text;primaryKey"`
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey"`
 	Name        string    `gorm:"type:text;not null"`
 	Slug        string    `gorm:"type:text;not null;uniqueIndex"`
 	Description string    `gorm:"type:text;not null;default:''"`
-	OwnerID     uuid.UUID `gorm:"type:text;not null;index"`
+	OwnerID     uuid.UUID `gorm:"type:uuid;not null;index"`
 	CreatedAt   time.Time `gorm:"not null"`
 	UpdatedAt   time.Time `gorm:"not null"`
 }
@@ -28,9 +28,9 @@ type Workspace struct {
 func (Workspace) TableName() string { return "workspaces" }
 
 type WorkspaceMember struct {
-	ID          uuid.UUID `gorm:"type:text;primaryKey"`
-	WorkspaceID uuid.UUID `gorm:"type:text;not null;uniqueIndex:idx_ws_member"`
-	UserID      uuid.UUID `gorm:"type:text;not null;uniqueIndex:idx_ws_member;index"`
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey"`
+	WorkspaceID uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:idx_ws_member"`
+	UserID      uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:idx_ws_member;index"`
 	Role        Role      `gorm:"type:text;not null;default:'member'"`
 	Status      string    `gorm:"type:text;not null;default:'active'"`
 	JoinedAt    time.Time `gorm:"not null"`
@@ -39,12 +39,12 @@ type WorkspaceMember struct {
 func (WorkspaceMember) TableName() string { return "workspace_members" }
 
 type WorkspaceInvitation struct {
-	ID          uuid.UUID  `gorm:"type:text;primaryKey"`
-	WorkspaceID uuid.UUID  `gorm:"type:text;not null;index"`
+	ID          uuid.UUID  `gorm:"type:uuid;primaryKey"`
+	WorkspaceID uuid.UUID  `gorm:"type:uuid;not null;index"`
 	Email       string     `gorm:"type:text;not null;index"`
 	Role        Role       `gorm:"type:text;not null"`
 	TokenHash   string     `gorm:"type:text;not null;uniqueIndex"`
-	InvitedBy   uuid.UUID  `gorm:"type:text;not null"`
+	InvitedBy   uuid.UUID  `gorm:"type:uuid;not null"`
 	ExpiresAt   time.Time  `gorm:"not null;index"`
 	AcceptedAt  *time.Time `gorm:""`
 	CreatedAt   time.Time  `gorm:"not null"`

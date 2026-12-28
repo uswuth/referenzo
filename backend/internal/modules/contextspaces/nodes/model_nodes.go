@@ -57,12 +57,12 @@ const (
 // Materialized paths use immutable UUID segments (/<rootID>/<childID>/<nodeID>) so
 // renaming or editing a node's slug never requires rewriting descendant paths.
 type ContextNode struct {
-	ID             uuid.UUID           `gorm:"type:text;primaryKey"`
-	GraphID        uuid.UUID           `gorm:"type:text;not null;uniqueIndex:idx_node_graph_slug,priority:1;index:idx_node_graph_parent_order,priority:1;index:idx_node_space_graph,priority:2;index:idx_node_graph_path,priority:1;index:idx_node_graph_status,priority:1;index:idx_node_graph_type,priority:1"`
+	ID             uuid.UUID           `gorm:"type:uuid;primaryKey"`
+	GraphID        uuid.UUID           `gorm:"type:uuid;not null;uniqueIndex:idx_node_graph_slug,priority:1;index:idx_node_graph_parent_order,priority:1;index:idx_node_space_graph,priority:2;index:idx_node_graph_path,priority:1;index:idx_node_graph_status,priority:1;index:idx_node_graph_type,priority:1"`
 	Graph          spaces.ContextGraph `gorm:"foreignKey:GraphID;references:ID;constraint:OnDelete:CASCADE"`
-	ContextSpaceID uuid.UUID           `gorm:"type:text;not null;index:idx_node_space_graph,priority:1"`
+	ContextSpaceID uuid.UUID           `gorm:"type:uuid;not null;index:idx_node_space_graph,priority:1"`
 	ContextSpace   spaces.ContextSpace `gorm:"foreignKey:ContextSpaceID;references:ID;constraint:OnDelete:CASCADE"`
-	ParentID       *uuid.UUID          `gorm:"type:text;index:idx_node_graph_parent_order,priority:2"`
+	ParentID       *uuid.UUID          `gorm:"type:uuid;index:idx_node_graph_parent_order,priority:2"`
 	NodeType       NodeType            `gorm:"type:text;not null;index:idx_node_graph_type,priority:2"`
 	Name           string              `gorm:"type:text;not null"`
 	Slug           string              `gorm:"type:text;not null;uniqueIndex:idx_node_graph_slug,priority:2"`
@@ -76,7 +76,7 @@ type ContextNode struct {
 	Path           string              `gorm:"type:text;not null;index:idx_node_graph_path,priority:2"`
 	Metadata       shared.JSONMap      `gorm:"not null;default:'{}'"`
 	Status         spaces.Status       `gorm:"type:text;not null;default:'active';index:idx_node_graph_status,priority:2"`
-	CreatedBy      uuid.UUID           `gorm:"type:text;not null;index"`
+	CreatedBy      uuid.UUID           `gorm:"type:uuid;not null;index"`
 	CreatedByType  secid.ActorType     `gorm:"type:text;not null;default:'admin'"`
 	CreatedAt      time.Time           `gorm:"not null"`
 	UpdatedAt      time.Time           `gorm:"not null"`
