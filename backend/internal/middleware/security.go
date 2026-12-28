@@ -22,6 +22,9 @@ func SecurityHeaders(enableHSTS bool) fiber.Handler {
 			c.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}
 		path := c.Path()
+		if strings.HasPrefix(path, "/api/v1/auth/desktop") {
+			c.Set("Referrer-Policy", "no-referrer")
+		}
 		if strings.HasPrefix(path, "/api/v1/auth") ||
 			strings.HasPrefix(path, "/api/v1/profiles") ||
 			strings.HasPrefix(path, "/api/v1/sessions") {

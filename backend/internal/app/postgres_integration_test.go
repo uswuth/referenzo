@@ -51,6 +51,7 @@ func newPostgresTestApp(t *testing.T) *Application {
 		JWTAudience:           "referenzo-pg-test-api",
 		AccessTokenTTL:        15 * time.Minute,
 		SessionTTL:            24 * time.Hour,
+		AbsoluteSessionTTL:    90 * 24 * time.Hour,
 		RefreshTokenTTL:       24 * time.Hour,
 		CookieSameSite:        "Lax",
 		AuthMaxFailedAttempts: 5,

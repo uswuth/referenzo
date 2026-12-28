@@ -75,5 +75,8 @@ func (m *JWTManager) VerifyAccessToken(tokenString string) (*AccessClaims, error
 	if claims.UserID == "" || claims.SessionID == "" {
 		return nil, NewUnauthorizedError("Malformed access token claims")
 	}
+	if claims.Subject == "" || claims.Subject != claims.UserID {
+		return nil, NewUnauthorizedError("Malformed access token subject")
+	}
 	return claims, nil
 }

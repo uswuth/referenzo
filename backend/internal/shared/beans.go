@@ -23,6 +23,10 @@ const (
 	BeanAuthController = "auth.controller"
 	BeanAuthDevSeeder  = "auth.dev_seeder"
 
+	BeanDesktopAuthRepository = "desktopauth.repository"
+	BeanDesktopAuthService    = "desktopauth.service"
+	BeanDesktopAuthController = "desktopauth.controller"
+
 	BeanProfileRepository = "profiles.repository"
 	BeanProfileService    = "profiles.service"
 	BeanProfileController = "profiles.controller"

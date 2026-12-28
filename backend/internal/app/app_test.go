@@ -53,6 +53,7 @@ func newTestApp(t *testing.T, dbPath string) *app.Application {
 		JWTAudience:           "referenzo-api",
 		AccessTokenTTL:        15 * time.Minute,
 		SessionTTL:            24 * time.Hour,
+		AbsoluteSessionTTL:    90 * 24 * time.Hour,
 		RefreshTokenTTL:       72 * time.Hour,
 		CookieSameSite:        "Lax",
 		AuthMaxFailedAttempts: 3,
@@ -442,9 +443,10 @@ func TestSecurityRecheckFixes(t *testing.T) {
 
 	// H-06: TrustProxy config validation rejects empty or wildcard CIDRs
 	badProxyCfg := config.Config{
-		Env:        "development",
-		JWTSecret:  "test-secret-minimum-32-characters-long",
-		TrustProxy: true,
+		Env:                "development",
+		JWTSecret:          "test-secret-minimum-32-characters-long",
+		AbsoluteSessionTTL: 90 * 24 * time.Hour,
+		TrustProxy:         true,
 	}
 	if err := badProxyCfg.Validate(); err == nil {
 		t.Fatal("expected TrustProxy=true with empty TrustedProxies to fail validation")

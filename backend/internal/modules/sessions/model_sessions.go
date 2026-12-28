@@ -6,13 +6,24 @@ import (
 	"github.com/google/uuid"
 )
 
+const (
+	ClientTypeWeb     = "web"
+	ClientTypeDesktop = "desktop"
+
+	ClientIDWeb     = "referenzo-web"
+	ClientIDDesktop = "referenzo-desktop"
+)
+
 type Session struct {
 	ID                 uuid.UUID  `gorm:"type:text;primaryKey"`
 	UserID             uuid.UUID  `gorm:"type:text;not null;index"`
 	TokenHash          string     `gorm:"type:text;not null;uniqueIndex"`
 	CSRFToken          string     `gorm:"type:text;not null"`
+	ClientType         string     `gorm:"type:text;not null;default:'web';index"`
+	ClientID           string     `gorm:"type:text;not null;default:'referenzo-web'"`
 	CredentialsVersion int64      `gorm:"not null;default:1"`
 	ExpiresAt          time.Time  `gorm:"not null;index"`
+	AbsoluteExpiresAt  *time.Time `gorm:"index"`
 	RevokedAt          *time.Time `gorm:"index"`
 	LastSeenAt         time.Time  `gorm:"not null"`
 	CreatedAt          time.Time  `gorm:"not null"`
@@ -62,6 +73,7 @@ func (AuthenticationEvent) TableName() string { return "authentication_events" }
 
 type SessionDTO struct {
 	ID          string    `json:"id"`
+	ClientType  string    `json:"client_type"`
 	DeviceLabel string    `json:"device_label"`
 	IPAddress   string    `json:"ip_address"`
 	UserAgent   string    `json:"user_agent"`
@@ -71,10 +83,18 @@ type SessionDTO struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
+type PreparedSession struct {
+	Session *Session
+	Refresh *RefreshToken
+	Device  *SessionDevice
+	Issued  *IssuedSession
+}
+
 type IssuedSession struct {
-	Session      *Session
-	RawSession   string
-	RawRefresh   string
-	AccessToken  string
-	AccessExpiry time.Time
+	Session       *Session
+	RawSession    string
+	RawRefresh    string
+	AccessToken   string
+	AccessExpiry  time.Time
+	RefreshExpiry time.Time
 }
