@@ -151,7 +151,7 @@ export function StyleGuideSectionsA() {
 
           <p className="max-w-xl text-base leading-relaxed text-[var(--rfz-fg-secondary)]">
             A desktop-grade visual language engineered for AI context orchestration—combining
-            quiet surface hierarchy, adaptive density, Mica translucency, and intentional motion.
+            quiet surface hierarchy, custom --rfz-* tokens, Mica translucency, and intentional motion.
           </p>
 
           <div className="flex flex-wrap items-center gap-4 pt-2 font-mono text-xs text-[var(--rfz-fg-muted)]">
@@ -205,7 +205,7 @@ export function StyleGuideSectionsA() {
         <div className="grid gap-x-10 gap-y-8 md:grid-cols-2 lg:grid-cols-3">
           {[
             ["01", "Visual Hierarchy", "Typography scale, contrast, and spacing carry structure before borders ever appear."],
-            ["02", "Spatial Balance", "Generous negative space in Comfortable mode; crisp shared edges in Compact mode."],
+            ["02", "Spatial Balance", "Consistent spacing and shared edges driven by custom --rfz-* layout tokens."],
             ["03", "Surface Depth", "Six semantic elevation tiers distinguish workspace rails, panes, and floating popovers."],
             ["04", "Typography-Led", "Monospace metadata anchors human-readable prose without heavy chrome."],
             ["05", "System Consistency", "Zero hardcoded hex values inside components—every pixel resolves from --rfz-*."],

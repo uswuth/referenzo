@@ -79,7 +79,7 @@ html {
   }
 }
 
-/* Adaptive Panel Surface (respects Mira / Lyra density) */
+/* Panel Surface (custom --rfz-* tokens) */
 .rfz-panel {
   background-color: var(--rfz-surface-primary);
   border: 1px solid var(--rfz-border);
@@ -142,7 +142,7 @@ html {
   transition-duration: 150ms;
 }
 
-/* Step markers inside stepped slider track (vertical line; rounded in Mira, sharp in Lyra) */
+/* Step markers inside stepped slider track */
 [data-slot="slider-ticks"] .rfz-slider-tick {
   width: 2px;
   height: 36%;

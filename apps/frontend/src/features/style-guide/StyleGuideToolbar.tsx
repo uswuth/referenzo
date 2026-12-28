@@ -1,4 +1,4 @@
-import { EyeOff, Layers, LayoutGrid, Moon, Sparkles, Sun } from "lucide-react";
+import { EyeOff, Moon, Sparkles, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppearanceStore } from "@/store/useAppearanceStore";
@@ -14,18 +14,15 @@ const SECTIONS = [
   { id: "sec-08", label: "08 Surfaces" },
   { id: "sec-09", label: "09 Components" },
   { id: "sec-10", label: "10 Motion" },
-  { id: "sec-11", label: "11 Density" },
-  { id: "sec-12", label: "12 Guidelines" },
+  { id: "sec-12", label: "11 Guidelines" },
 ];
 
 export function StyleGuideToolbar() {
   const {
     theme,
-    density,
     transparency,
     reducedMotion,
     setTheme,
-    setDensity,
     setTransparency,
     setReducedMotion,
   } = useAppearanceStore();
@@ -59,25 +56,6 @@ export function StyleGuideToolbar() {
               </Button>
             </TooltipTrigger>
             <TooltipContent>Switch global Light / Dark theme</TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="sm"
-                variant="secondary"
-                aria-label="Toggle density"
-                onClick={() => setDensity(density === "mira" ? "lyra" : "mira")}
-              >
-                {density === "mira" ? (
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                ) : (
-                  <Layers className="h-3.5 w-3.5" />
-                )}
-                <span>{density === "mira" ? "Comfortable" : "Compact"}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Switch Comfortable / Compact layout density</TooltipContent>
           </Tooltip>
 
           <Tooltip>

@@ -6,11 +6,11 @@ const meta = {
   component: RadioGroup,
   tags: ["ai-generated"],
   args: {
-    "aria-label": "Density",
-    defaultValue: "mira",
+    "aria-label": "Theme",
+    defaultValue: "dark",
     children: [
-      { value: "mira", label: "Comfortable" },
-      { value: "lyra", label: "Compact" },
+      { value: "dark", label: "Dark" },
+      { value: "light", label: "Light" },
     ].map((option) => (
       <label key={option.value} className="flex items-center gap-2 text-xs">
         <RadioGroupItem value={option.value} />
@@ -33,7 +33,7 @@ export const Disabled: Story = {
 
 export const SelectsOption: Story = {
   play: async ({ canvas, userEvent }) => {
-    const option = canvas.getByRole("radio", { name: "Compact" });
+    const option = canvas.getByRole("radio", { name: "Light" });
     await expect(option).not.toBeChecked();
     await userEvent.click(option);
     await expect(option).toBeChecked();

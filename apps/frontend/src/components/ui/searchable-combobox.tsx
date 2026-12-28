@@ -39,7 +39,7 @@ export interface SearchableComboboxProps {
 
 /**
  * Reusable server-side searchable combobox built on shadcn Popover + Command.
- * Respects Referenzo density tokens (Mira/Lyra) and never filters client-side so
+ * Uses custom Referenzo --rfz-* tokens and never filters client-side so
  * large datasets (states, cities) stay bounded by server search.
  */
 export function SearchableCombobox({

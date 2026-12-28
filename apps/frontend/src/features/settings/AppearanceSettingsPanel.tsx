@@ -1,4 +1,4 @@
-import { EyeOff, Layers, LayoutGrid, Moon, RotateCcw, Sparkles, Sun } from "lucide-react";
+import { EyeOff, Moon, RotateCcw, Sparkles, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -8,11 +8,9 @@ import { useAppearanceStore } from "@/store/useAppearanceStore";
 export function AppearanceSettingsPanel() {
   const {
     theme,
-    density,
     transparency,
     reducedMotion,
     setTheme,
-    setDensity,
     setTransparency,
     setReducedMotion,
     resetDefaults,
@@ -60,38 +58,6 @@ export function AppearanceSettingsPanel() {
             >
               <Sun className="h-3.5 w-3.5" />
               Light
-            </Button>
-          </div>
-        </div>
-
-        <Separator />
-
-        {/* Layout Density */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-medium text-[var(--rfz-fg)]">Layout Density</p>
-            <p className="text-xs text-[var(--rfz-fg-muted)]">
-              Switch between Comfortable and Compact layout density.
-            </p>
-          </div>
-          <div className="inline-flex rounded-[var(--rfz-radius-md)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-secondary)] p-1">
-            <Button
-              type="button"
-              size="sm"
-              variant={density === "mira" ? "default" : "ghost"}
-              onClick={() => setDensity("mira")}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              Comfortable
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={density === "lyra" ? "default" : "ghost"}
-              onClick={() => setDensity("lyra")}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              Compact
             </Button>
           </div>
         </div>
