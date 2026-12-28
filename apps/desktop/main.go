@@ -3,7 +3,10 @@ package main
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -11,6 +14,57 @@ import (
 	"referenzo/backend/pkg/server"
 	"referenzo/desktop/internal/auth"
 )
+
+const desktopBridgeScriptPath = "/desktop-bridge.js"
+
+const desktopBridgeScriptTag = `<script src="/desktop-bridge.js"></script>`
+
+const desktopBridgeBootstrapJS = `(function () {
+  var rt = import('/wails/runtime.js');
+  function call(fqn) {
+    return rt.then(function (m) { return m.Call.ByName(fqn); });
+  }
+  window.__referenzoDesktop = {
+    GetAppInfo: function () { return call('main.AppService.GetAppInfo'); },
+    auth: {
+      GetStatus: function () { return call('main.DesktopAuthBinding.GetStatus'); },
+      RestoreSession: function () { return call('main.DesktopAuthBinding.RestoreSession'); },
+      StartLogin: function () { return call('main.DesktopAuthBinding.StartLogin'); },
+      CancelLogin: function () { return call('main.DesktopAuthBinding.CancelLogin'); },
+      RefreshSession: function () { return call('main.DesktopAuthBinding.RefreshSession'); },
+      Logout: function () { return call('main.DesktopAuthBinding.Logout'); }
+    }
+  };
+})();
+`
+
+func desktopAssetHandler(distDir string) http.Handler {
+	fsHandler := application.AssetFileServerFS(os.DirFS(distDir))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == desktopBridgeScriptPath {
+			w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write([]byte(desktopBridgeBootstrapJS))
+			return
+		}
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			raw, err := os.ReadFile(filepath.Join(distDir, "index.html"))
+			if err == nil {
+				html := string(raw)
+				if strings.Contains(html, "<head>") {
+					html = strings.Replace(html, "<head>", "<head>\n    "+desktopBridgeScriptTag, 1)
+				} else {
+					html = desktopBridgeScriptTag + "\n" + html
+				}
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.Header().Set("Cache-Control", "no-store")
+				_, _ = w.Write([]byte(html))
+				return
+			}
+		}
+		fsHandler.ServeHTTP(w, r)
+	})
+}
 
 func main() {
 	cfg := server.LoadConfig()
@@ -35,7 +89,7 @@ func main() {
 	}
 	webBaseURL := os.Getenv("REFERENZO_WEB_BASE_URL")
 	if webBaseURL == "" {
-		webBaseURL = "http://127.0.0.1:5173"
+		webBaseURL = "http://localhost:5173"
 	}
 	allowLoopbackHTTP := os.Getenv("REFERENZO_DEV_LOOPBACK_HTTP") != "false" && cfg.Env == "development"
 
@@ -59,7 +113,7 @@ func main() {
 			application.NewService(authBinding),
 		},
 		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(os.DirFS("../frontend/dist")),
+			Handler: desktopAssetHandler("../frontend/dist"),
 		},
 		OnShutdown: func() {
 			authService.CancelLogin()

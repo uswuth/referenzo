@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const DESKTOP_AUTH_SERVICE_FQN = "referenzo/desktop.DesktopAuthBinding";
+export const DESKTOP_AUTH_SERVICE_FQN = "main.DesktopAuthBinding";
 
 export const desktopAuthStateSchema = z.enum(["signed_out", "authorizing", "signed_in", "error"]);
 

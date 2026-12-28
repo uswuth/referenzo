@@ -145,11 +145,23 @@ export default function App() {
   if (!meQuery.data) {
     if (isDesktopAuthAvailable()) {
       return (
-        <div className="min-h-screen bg-[var(--rfz-surface-app)]">
-          <div className="mx-auto max-w-md px-6 pt-6">
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--rfz-surface-app)] p-6">
+          <div className="w-full max-w-sm space-y-6">
+            <div className="flex flex-col items-center gap-3 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-[var(--rfz-radius-md)] bg-[var(--rfz-primary)] text-lg font-bold text-[var(--rfz-primary-fg)]">
+                R
+              </div>
+              <div className="space-y-1">
+                <h1 className="text-xl font-semibold tracking-tight text-[var(--rfz-fg)]">
+                  Welcome to Referenzo
+                </h1>
+                <p className="text-xs text-[var(--rfz-fg-muted)]">
+                  Sign in in your browser to enable Cloud Sync, MCP, and AI Agents.
+                </p>
+              </div>
+            </div>
             <DesktopAuthControl />
           </div>
-          <AuthPage />
         </div>
       );
     }

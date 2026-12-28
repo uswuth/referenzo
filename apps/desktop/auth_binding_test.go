@@ -47,6 +47,11 @@ func TestDesktopAuthBinding_WailsRegistrationAndNonSecretContract(t *testing.T) 
 	}
 
 	pkgPath := reflect.TypeOf(*binding).PkgPath()
+	// Under `go test` the package path is the module path ("referenzo/desktop");
+	// in the compiled executable (`go build .`) Go reports it as "main".
+	if pkgPath != "main" && pkgPath != "referenzo/desktop" {
+		t.Fatalf("unexpected Wails binding package path %q", pkgPath)
+	}
 	wantMethods := []string{
 		"GetStatus",
 		"RestoreSession",

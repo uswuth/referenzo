@@ -6,9 +6,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import {
   createDesktopAuthController,
   type DesktopAuthBindings,
+  type DesktopAuthControllerState,
   type DesktopAuthStatus,
   resolveDesktopAuthBindings,
 } from "@/lib/desktopAuthBridge";
+
+const FALLBACK_SNAPSHOT: DesktopAuthControllerState = {
+  status: { state: "signed_out" },
+  initializing: false,
+  loginPending: false,
+  logoutPending: false,
+  refreshPending: false,
+};
 
 export interface DesktopAuthControlProps {
   /** Optional binding override for tests; defaults to the Wails runtime bridge. */
@@ -46,26 +55,8 @@ export function DesktopAuthControl({
 
   const snapshot = useSyncExternalStore(
     (onStoreChange) => (controller ? controller.subscribe(onStoreChange) : () => {}),
-    () =>
-      controller
-        ? controller.getState()
-        : {
-            status: { state: "signed_out" as const },
-            initializing: false,
-            loginPending: false,
-            logoutPending: false,
-            refreshPending: false,
-          },
-    () =>
-      controller
-        ? controller.getState()
-        : {
-            status: { state: "signed_out" as const },
-            initializing: false,
-            loginPending: false,
-            logoutPending: false,
-            refreshPending: false,
-          },
+    () => (controller ? controller.getState() : FALLBACK_SNAPSHOT),
+    () => (controller ? controller.getState() : FALLBACK_SNAPSHOT),
   );
 
   useEffect(() => {
