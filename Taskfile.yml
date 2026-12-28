@@ -63,7 +63,7 @@ tasks:
       - wails3 build
 
   migrate:
-    desc: Sync SQLite schemas from Go structs using GORM AutoMigrate
+    desc: Sync PostgreSQL schemas from Go structs using GORM AutoMigrate
     dir: backend
     cmds:
       - go run ./cmd/migrate
