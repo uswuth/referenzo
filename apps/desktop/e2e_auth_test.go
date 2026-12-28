@@ -1,4 +1,4 @@
-//go:build e2e_sqlite
+//go:build e2e_postgres
 
 package main
 
@@ -12,9 +12,9 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
-	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -96,9 +96,13 @@ func doJSONReq(t *testing.T, client *http.Client, method, fullURL string, body a
 	return resp.StatusCode, raw
 }
 
-func TestDesktopAuthE2E_RealBackendAndSQLiteLifecycle(t *testing.T) {
+func TestDesktopAuthE2E_RealBackendLifecycle(t *testing.T) {
+	testDSN, err := server.LoadTestDatabaseURL()
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	port := reserveFreeLoopbackPort(t)
-	dbPath := filepath.Join(t.TempDir(), "e2e-desktop-auth.sqlite")
 	webBaseURL := "http://127.0.0.1:5173"
 	apiBaseURL := "http://127.0.0.1:" + port + "/api/v1"
 
@@ -109,12 +113,11 @@ func TestDesktopAuthE2E_RealBackendAndSQLiteLifecycle(t *testing.T) {
 		Host:                  "127.0.0.1",
 		Port:                  port,
 		LogLevel:              "error",
-		DBDriver:              "sqlite",
-		DatabasePath:          dbPath,
+		DatabaseURL:           testDSN,
 		CORSOrigins:           []string{webBaseURL},
-		DBMaxOpenConns:        1,
-		DBMaxIdleConns:        1,
-		DBConnMaxLife:         time.Minute,
+		DBMaxOpenConns:        8,
+		DBMaxIdleConns:        4,
+		DBConnMaxLife:         5 * time.Minute,
 		JWTSecret:             "e2e-test-secret-key-must-be-at-least-32-bytes",
 		JWTIssuer:             "referenzo-e2e",
 		JWTAudience:           "referenzo-e2e-api",
@@ -138,10 +141,47 @@ func TestDesktopAuthE2E_RealBackendAndSQLiteLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("server.New: %v", err)
 	}
+	if err := srv.VerifyTestTarget(); err != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_ = srv.Shutdown(ctx)
+		cancel()
+		t.Fatalf("verify test database target: %v", err)
+	}
+
+	var trackMu sync.Mutex
+	var createdTxIDs []string
+	var createdSessionIDs []string
+	trackTx := func(id string) {
+		if id == "" {
+			return
+		}
+		trackMu.Lock()
+		createdTxIDs = append(createdTxIDs, id)
+		trackMu.Unlock()
+	}
+	trackSession := func(id string) {
+		if id == "" {
+			return
+		}
+		trackMu.Lock()
+		createdSessionIDs = append(createdSessionIDs, id)
+		trackMu.Unlock()
+	}
+
+	// Register Shutdown first so LIFO t.Cleanup runs row cleanup while DB is open.
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(ctx)
+	})
+	t.Cleanup(func() {
+		trackMu.Lock()
+		txs := append([]string(nil), createdTxIDs...)
+		sessions := append([]string(nil), createdSessionIDs...)
+		trackMu.Unlock()
+		if cleanErr := srv.CleanupDesktopAuthE2E(txs, sessions); cleanErr != nil {
+			t.Errorf("cleanup desktop auth E2E rows: %v", cleanErr)
+		}
 	})
 	if err := srv.RunSeeds(context.Background()); err != nil {
 		t.Fatalf("srv.RunSeeds: %v", err)
@@ -165,6 +205,14 @@ func TestDesktopAuthE2E_RealBackendAndSQLiteLifecycle(t *testing.T) {
 	if loginStatus != http.StatusOK {
 		t.Fatalf("web login failed (%d): %s", loginStatus, string(loginRaw))
 	}
+	var loginEnv struct {
+		Data struct {
+			SessionID string `json:"session_id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(loginRaw, &loginEnv); err == nil {
+		trackSession(loginEnv.Data.SessionID)
+	}
 	csrfToken := cookieVal(jar, apiBaseURL+"/auth/login", "rfz_csrf")
 	if csrfToken == "" {
 		t.Fatal("expected rfz_csrf cookie from real backend login")
@@ -180,6 +228,7 @@ func TestDesktopAuthE2E_RealBackendAndSQLiteLifecycle(t *testing.T) {
 			if txID == "" {
 				return errors.New("missing transaction_id in consent URL")
 			}
+			trackTx(txID)
 
 			go func() {
 				// 1. Consent UI fetches transaction metadata (must not leak sensitive fields).
@@ -248,6 +297,7 @@ func TestDesktopAuthE2E_RealBackendAndSQLiteLifecycle(t *testing.T) {
 	binding1 := NewDesktopAuthBinding(svc1)
 
 	st := binding1.StartLogin()
+	trackSession(st.SessionID)
 	if st.State != auth.StateSignedIn || st.UserID == "" || st.SessionID == "" {
 		t.Fatalf("expected signed_in after real E2E login, got %+v", st)
 	}
@@ -291,7 +341,7 @@ func TestDesktopAuthE2E_RealBackendAndSQLiteLifecycle(t *testing.T) {
 		t.Fatal("expected old refresh token reuse to be rejected by real backend")
 	}
 
-	// Stage 4: Logout revokes remote session in SQLite and deletes stored credential.
+	// Stage 4: Logout revokes remote session in PostgreSQL and deletes stored credential.
 	out := binding2.Logout()
 	if out.State != auth.StateSignedOut {
 		t.Fatalf("expected signed_out after logout, got %+v", out)
