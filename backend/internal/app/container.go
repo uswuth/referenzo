@@ -14,6 +14,7 @@ import (
 	"referenzo/backend/internal/middleware"
 	"referenzo/backend/internal/modules/auth"
 	"referenzo/backend/internal/modules/contextspaces"
+	"referenzo/backend/internal/modules/desktopauth"
 	"referenzo/backend/internal/modules/geography"
 	"referenzo/backend/internal/modules/health"
 	"referenzo/backend/internal/modules/identity"
@@ -44,6 +45,7 @@ func AllModels() []any {
 		&sessions.RefreshToken{},
 		&sessions.SessionDevice{},
 		&sessions.AuthenticationEvent{},
+		&desktopauth.DesktopAuthTransaction{},
 		&profiles.UserProfile{},
 		&profiles.UserAddress{},
 		&geography.Country{},
@@ -145,6 +147,7 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 		sessions.RegisterBeans,
 		profiles.RegisterBeans,
 		auth.RegisterBeans,
+		desktopauth.RegisterBeans,
 		geography.RegisterBeans,
 		workspaces.RegisterBeans,
 		mcpagents.RegisterBeans,
@@ -184,6 +187,10 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 		return nil, err
 	}
 	authCtrl, err := shared.Resolve[*auth.AuthController](shared.BeanAuthController)
+	if err != nil {
+		return nil, err
+	}
+	desktopAuthCtrl, err := shared.Resolve[*desktopauth.DesktopAuthController](shared.BeanDesktopAuthController)
 	if err != nil {
 		return nil, err
 	}
@@ -267,6 +274,7 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 	api.Use(publicRateLimit)
 	health.RegisterRoutes(api, healthCtrl)
 	auth.RegisterRoutes(api, authCtrl, authMW, authRateLimit)
+	desktopauth.RegisterRoutes(api, desktopAuthCtrl, authMW, authRateLimit)
 	sessions.RegisterRoutes(api, sessionCtrl, authMW)
 	profiles.RegisterRoutes(api, profileCtrl, authMW)
 	geography.RegisterRoutes(api, geoCtrl)

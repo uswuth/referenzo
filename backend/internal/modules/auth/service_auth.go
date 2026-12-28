@@ -72,7 +72,7 @@ func (s *AuthService) Login(ctx context.Context, req LoginRequest, ip, userAgent
 }
 
 func (s *AuthService) Refresh(ctx context.Context, rawRefresh, ip, userAgent string) (*sessions.IssuedSession, error) {
-	return s.Sessions.Rotate(ctx, rawRefresh, ip, userAgent)
+	return s.Sessions.RotateForClient(ctx, rawRefresh, sessions.ClientTypeWeb, ip, userAgent)
 }
 
 func (s *AuthService) Logout(ctx context.Context, sessionID, userID uuid.UUID, ip, userAgent string) error {

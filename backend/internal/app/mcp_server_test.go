@@ -41,21 +41,22 @@ func (rt *bearerRoundTripper) RoundTrip(req *http.Request) (*http.Response, erro
 func newMCPTestApp(t *testing.T) (*app.Application, *httptest.Server, *mcpagents.McpProtocolServer, mcpagents.McpAgentRepositoryInterface, mcpagents.McpAgentServiceInterface, mcpagents.EventPublisher, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	cfg := config.Config{
-		AppName:        "referenzo-mcp-test",
-		AppVersion:     "0.1.0",
-		Env:            "test",
-		Host:           "127.0.0.1",
-		Port:           "0",
-		LogLevel:       "error",
-		DBDriver:       "sqlite",
-		DatabasePath:   filepath.Join(t.TempDir(), "mcp-test.db"),
-		CORSOrigins:    []string{"http://localhost:5173"},
-		DBMaxOpenConns: 1,
-		DBMaxIdleConns: 1,
-		JWTSecret:      "test-secret-key-must-be-at-least-32-bytes-long",
-		JWTIssuer:      "referenzo",
-		JWTAudience:    "referenzo-api",
-		CookieSameSite: "Lax",
+		AppName:            "referenzo-mcp-test",
+		AppVersion:         "0.1.0",
+		Env:                "test",
+		Host:               "127.0.0.1",
+		Port:               "0",
+		LogLevel:           "error",
+		DBDriver:           "sqlite",
+		DatabasePath:       filepath.Join(t.TempDir(), "mcp-test.db"),
+		CORSOrigins:        []string{"http://localhost:5173"},
+		DBMaxOpenConns:     1,
+		DBMaxIdleConns:     1,
+		JWTSecret:          "test-secret-key-must-be-at-least-32-bytes-long",
+		JWTIssuer:          "referenzo",
+		JWTAudience:        "referenzo-api",
+		AbsoluteSessionTTL: 90 * 24 * time.Hour,
+		CookieSameSite:     "Lax",
 	}
 
 	application, err := app.New(cfg)

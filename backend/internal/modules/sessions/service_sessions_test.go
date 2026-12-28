@@ -59,11 +59,11 @@ func (r *failingRotateRepo) FindRefreshTokenByHash(ctx context.Context, tokenHas
 	return r.SessionRepositoryInterface.FindRefreshTokenByHash(ctx, tokenHash)
 }
 
-func (r *failingRotateRepo) RotateRefreshToken(ctx context.Context, oldID uuid.UUID, next *RefreshToken, session *Session, newSessHash string, now time.Time) error {
+func (r *failingRotateRepo) RotateRefreshToken(ctx context.Context, oldID uuid.UUID, next *RefreshToken, session *Session, newSessHash string, now time.Time, enforceAbsoluteExpiry bool) error {
 	if r.rotateErr != nil {
 		return r.rotateErr
 	}
-	return r.SessionRepositoryInterface.RotateRefreshToken(ctx, oldID, next, session, newSessHash, now)
+	return r.SessionRepositoryInterface.RotateRefreshToken(ctx, oldID, next, session, newSessHash, now, enforceAbsoluteExpiry)
 }
 
 func (r *failingRotateRepo) RevokeFamily(ctx context.Context, familyID, sessionID uuid.UUID, now time.Time) error {
@@ -95,8 +95,9 @@ func newTestSessionService(t *testing.T) (*SessionService, *SessionRepository, *
 		CredentialsVersion: 1,
 	}
 	cfg := &config.Config{
-		SessionTTL:      24 * time.Hour,
-		RefreshTokenTTL: 72 * time.Hour,
+		SessionTTL:         24 * time.Hour,
+		AbsoluteSessionTTL: 90 * 24 * time.Hour,
+		RefreshTokenTTL:    72 * time.Hour,
 	}
 	repo := &SessionRepository{DB: db}
 	svc := &SessionService{
@@ -174,7 +175,7 @@ func TestRotateRefreshToken_Expired(t *testing.T) {
 		t.Fatalf("find token: %v", err)
 	}
 	dummyNext := &RefreshToken{ID: uuid.New(), SessionID: issued.Session.ID, UserID: user.ID, FamilyID: tok.FamilyID, TokenHash: "dummy", ExpiresAt: time.Now().UTC().Add(time.Hour), CreatedAt: time.Now().UTC()}
-	if err := repo.RotateRefreshToken(ctx, tok.ID, dummyNext, issued.Session, "dummy-sess", time.Now().UTC()); !errors.Is(err, ErrRefreshTokenExpired) {
+	if err := repo.RotateRefreshToken(ctx, tok.ID, dummyNext, issued.Session, "dummy-sess", time.Now().UTC(), true); !errors.Is(err, ErrRefreshTokenExpired) {
 		t.Fatalf("expected ErrRefreshTokenExpired from repository, got %v", err)
 	}
 
@@ -269,7 +270,7 @@ func TestRotateRefreshToken_RevokedDoesNotRevokeFamily(t *testing.T) {
 
 	// Verify repository-level classification after conditional UPDATE matches 0 rows.
 	dummyNext := &RefreshToken{ID: uuid.New(), SessionID: issued.Session.ID, UserID: user.ID, FamilyID: tok.FamilyID, TokenHash: "dummy", ExpiresAt: time.Now().UTC().Add(time.Hour), CreatedAt: time.Now().UTC()}
-	if err := repo.RotateRefreshToken(ctx, tok.ID, dummyNext, issued.Session, "dummy-sess", time.Now().UTC()); !errors.Is(err, ErrRefreshTokenRevoked) {
+	if err := repo.RotateRefreshToken(ctx, tok.ID, dummyNext, issued.Session, "dummy-sess", time.Now().UTC(), true); !errors.Is(err, ErrRefreshTokenRevoked) {
 		t.Fatalf("expected ErrRefreshTokenRevoked from repository, got %v", err)
 	}
 
@@ -311,7 +312,7 @@ func TestRotateRefreshToken_MissingDoesNotRevokeFamily(t *testing.T) {
 	// Verify repository-level classification after conditional UPDATE matches 0 rows.
 	missingID := uuid.New()
 	dummyNext := &RefreshToken{ID: uuid.New(), SessionID: issued.Session.ID, UserID: user.ID, FamilyID: uuid.New(), TokenHash: "dummy", ExpiresAt: time.Now().UTC().Add(time.Hour), CreatedAt: time.Now().UTC()}
-	if err := repo.RotateRefreshToken(ctx, missingID, dummyNext, issued.Session, "dummy-sess", time.Now().UTC()); !errors.Is(err, ErrRefreshTokenNotFound) {
+	if err := repo.RotateRefreshToken(ctx, missingID, dummyNext, issued.Session, "dummy-sess", time.Now().UTC(), true); !errors.Is(err, ErrRefreshTokenNotFound) {
 		t.Fatalf("expected ErrRefreshTokenNotFound from repository, got %v", err)
 	}
 
@@ -456,5 +457,306 @@ func TestRotateRefreshToken_RevokeFamilyDBFailurePropagates(t *testing.T) {
 	}
 	if !foundAudit {
 		t.Fatalf("expected token_reuse_revocation_failed audit event, got %+v", failRepo.events)
+	}
+}
+
+func TestAbsoluteSessionLifetime_CapsSlidingExpiryAndRejectsWithoutReuseRevocation(t *testing.T) {
+	svc, _, db, user := newTestSessionService(t)
+	ctx := context.Background()
+
+	issued, err := svc.Issue(ctx, user.ID, "127.0.0.1", "test-agent")
+	if err != nil {
+		t.Fatalf("issue failed: %v", err)
+	}
+
+	// Cap sliding expiration when absolute_expires_at is sooner than now + SessionTTL.
+	nearCap := time.Now().UTC().Add(2 * time.Hour).Truncate(time.Second)
+	if err := db.Model(&Session{}).
+		Where("id = ?", issued.Session.ID.String()).
+		Update("absolute_expires_at", nearCap).Error; err != nil {
+		t.Fatalf("set near absolute cap: %v", err)
+	}
+
+	rotated, err := svc.Rotate(ctx, issued.RawRefresh, "127.0.0.1", "test-agent")
+	if err != nil {
+		t.Fatalf("rotate within cap failed: %v", err)
+	}
+	if rotated.Session.ExpiresAt.After(nearCap) {
+		t.Fatalf("expected sliding expires_at (%v) capped at absolute_expires_at (%v)", rotated.Session.ExpiresAt, nearCap)
+	}
+
+	// Expire absolute lifetime; Rotate must return 401 and NOT trigger reuse detection.
+	pastCap := time.Now().UTC().Add(-time.Second)
+	if err := db.Model(&Session{}).
+		Where("id = ?", issued.Session.ID.String()).
+		Update("absolute_expires_at", pastCap).Error; err != nil {
+		t.Fatalf("expire absolute cap: %v", err)
+	}
+
+	_, err = svc.Rotate(ctx, rotated.RawRefresh, "127.0.0.1", "test-agent")
+	assertAppErrorStatus(t, err, http.StatusUnauthorized)
+
+	var reuseEvents int64
+	if err := db.Model(&AuthenticationEvent{}).
+		Where("session_id = ? AND event_type = ?", issued.Session.ID.String(), "token_reuse_detected").
+		Count(&reuseEvents).Error; err != nil {
+		t.Fatalf("count reuse events: %v", err)
+	}
+	if reuseEvents != 0 {
+		t.Fatalf("expected 0 reuse events on absolute expiry, got %d", reuseEvents)
+	}
+}
+
+func TestAbsoluteSessionLifetime_NullAllowedWhenUnenforcedAndFailsClosedWhenEnforced(t *testing.T) {
+	svc, repo, db, user := newTestSessionService(t)
+	ctx := context.Background()
+
+	issued, err := svc.Issue(ctx, user.ID, "127.0.0.1", "test-agent")
+	if err != nil {
+		t.Fatalf("issue failed: %v", err)
+	}
+	if err := db.Model(&Session{}).
+		Where("id = ?", issued.Session.ID.String()).
+		Update("absolute_expires_at", nil).Error; err != nil {
+		t.Fatalf("clear absolute_expires_at: %v", err)
+	}
+
+	// Stage 3 (enforce=false, default): existing NULL rows remain usable during rollout.
+	svc.Config.AbsoluteSessionTTLEnforce = false
+	if _, err := svc.ValidateSessionByID(ctx, issued.Session.ID); err != nil {
+		t.Fatalf("expected ValidateSessionByID to allow NULL when enforce=false, got %v", err)
+	}
+	if _, _, _, err := svc.ValidateSessionByToken(ctx, issued.RawSession); err != nil {
+		t.Fatalf("expected ValidateSessionByToken to allow NULL when enforce=false, got %v", err)
+	}
+	list, err := svc.ListActive(ctx, user.ID, issued.Session.ID)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("expected ListActive to include NULL row when enforce=false, got len=%d err=%v", len(list), err)
+	}
+	rotated, err := svc.Rotate(ctx, issued.RawRefresh, "127.0.0.1", "test-agent")
+	if err != nil {
+		t.Fatalf("expected Rotate to allow NULL when enforce=false, got %v", err)
+	}
+
+	// Stage 4 (enforce=true): NULL absolute_expires_at fails closed across all paths.
+	svc.Config.AbsoluteSessionTTLEnforce = true
+	if _, err := svc.ValidateSessionByID(ctx, rotated.Session.ID); err == nil {
+		t.Fatalf("expected ValidateSessionByID to reject NULL absolute_expires_at")
+	} else {
+		assertAppErrorStatus(t, err, http.StatusUnauthorized)
+	}
+	if _, _, _, err := svc.ValidateSessionByToken(ctx, rotated.RawSession); err == nil {
+		t.Fatalf("expected ValidateSessionByToken to reject NULL absolute_expires_at")
+	} else {
+		assertAppErrorStatus(t, err, http.StatusUnauthorized)
+	}
+	enforcedList, err := svc.ListActive(ctx, user.ID, rotated.Session.ID)
+	if err != nil || len(enforcedList) != 0 {
+		t.Fatalf("expected ListActive to exclude NULL row when enforce=true, got len=%d err=%v", len(enforcedList), err)
+	}
+	if _, err := svc.Rotate(ctx, rotated.RawRefresh, "127.0.0.1", "test-agent"); err == nil {
+		t.Fatalf("expected Rotate to reject NULL absolute_expires_at")
+	} else {
+		assertAppErrorStatus(t, err, http.StatusUnauthorized)
+	}
+	// Repository conditional UPDATE must also reject NULL absolute_expires_at when enforce=true.
+	tok, err := repo.FindRefreshTokenByHash(ctx, shared.HashToken(rotated.RawRefresh))
+	if err != nil {
+		t.Fatalf("find refresh token: %v", err)
+	}
+	dummyNext := &RefreshToken{ID: uuid.New(), SessionID: rotated.Session.ID, UserID: user.ID, FamilyID: tok.FamilyID, TokenHash: "dummy", ExpiresAt: time.Now().UTC().Add(time.Hour), CreatedAt: time.Now().UTC()}
+	if err := repo.RotateRefreshToken(ctx, tok.ID, dummyNext, rotated.Session, "dummy-sess", time.Now().UTC(), true); !errors.Is(err, ErrSessionNotFound) {
+		t.Fatalf("expected ErrSessionNotFound for NULL absolute_expires_at, got %v", err)
+	}
+}
+
+func TestBackfillAbsoluteExpiresAt_IdempotentAndNoGracePeriod(t *testing.T) {
+	svc, repo, db, user := newTestSessionService(t)
+	ctx := context.Background()
+
+	issued, err := svc.Issue(ctx, user.ID, "127.0.0.1", "test-agent")
+	if err != nil {
+		t.Fatalf("issue failed: %v", err)
+	}
+	created := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	if err := db.Model(&Session{}).
+		Where("id = ?", issued.Session.ID.String()).
+		Updates(map[string]any{"created_at": created, "absolute_expires_at": nil}).Error; err != nil {
+		t.Fatalf("prepare null row: %v", err)
+	}
+
+	ttl := 90 * 24 * time.Hour
+	updated, err := repo.BackfillAbsoluteExpiresAt(ctx, ttl, 10)
+	if err != nil {
+		t.Fatalf("backfill failed: %v", err)
+	}
+	if updated != 1 {
+		t.Fatalf("expected 1 row backfilled, got %d", updated)
+	}
+
+	var sess Session
+	if err := db.Take(&sess, "id = ?", issued.Session.ID.String()).Error; err != nil {
+		t.Fatalf("reload session: %v", err)
+	}
+	want := created.Add(ttl)
+	if sess.AbsoluteExpiresAt == nil || !sess.AbsoluteExpiresAt.UTC().Equal(want) {
+		t.Fatalf("expected absolute_expires_at=%v, got %v", want, sess.AbsoluteExpiresAt)
+	}
+
+	// Second run is a no-op (idempotent).
+	updatedAgain, err := repo.BackfillAbsoluteExpiresAt(ctx, ttl, 10)
+	if err != nil {
+		t.Fatalf("second backfill failed: %v", err)
+	}
+	if updatedAgain != 0 {
+		t.Fatalf("expected 0 rows on second backfill, got %d", updatedAgain)
+	}
+}
+
+func TestListActive_IncludesClientType(t *testing.T) {
+	svc, repo, _, user := newTestSessionService(t)
+	ctx := context.Background()
+
+	prepared, err := svc.PrepareSession(ctx, user.ID, ClientTypeDesktop, ClientIDDesktop, "127.0.0.1", "Referenzo Desktop")
+	if err != nil {
+		t.Fatalf("prepare session failed: %v", err)
+	}
+	if err := repo.CreateSession(ctx, prepared.Session, prepared.Refresh, prepared.Device); err != nil {
+		t.Fatalf("create session failed: %v", err)
+	}
+
+	list, err := svc.ListActive(ctx, user.ID, prepared.Session.ID)
+	if err != nil {
+		t.Fatalf("list active failed: %v", err)
+	}
+	if len(list) != 1 || list[0].ClientType != ClientTypeDesktop {
+		t.Fatalf("expected 1 desktop session, got %+v", list)
+	}
+}
+
+func TestCreateSessionTx_RollbackLeavesZeroPartialRecords(t *testing.T) {
+	svc, repo, db, user := newTestSessionService(t)
+	ctx := context.Background()
+
+	// Seed an existing session whose device ID we will intentionally collide with
+	// to force CreateSessionTx to fail after inserting sessions and refresh_tokens.
+	existing, err := svc.PrepareSession(ctx, user.ID, ClientTypeWeb, ClientIDWeb, "127.0.0.1", "existing-agent")
+	if err != nil {
+		t.Fatalf("prepare existing session: %v", err)
+	}
+	if err := repo.CreateSession(ctx, existing.Session, existing.Refresh, existing.Device); err != nil {
+		t.Fatalf("create existing session: %v", err)
+	}
+
+	// Case 1: RefreshToken unique constraint failure rolls back Session.
+	dupRefresh, err := svc.PrepareSession(ctx, user.ID, ClientTypeDesktop, ClientIDDesktop, "127.0.0.1", "desktop-1")
+	if err != nil {
+		t.Fatalf("prepare dupRefresh session: %v", err)
+	}
+	dupRefresh.Refresh.TokenHash = existing.Refresh.TokenHash
+	if err := repo.CreateSession(ctx, dupRefresh.Session, dupRefresh.Refresh, dupRefresh.Device); err == nil {
+		t.Fatal("expected CreateSession to fail on duplicate refresh token hash")
+	}
+	assertSessionAbsent(t, db, dupRefresh.Session.ID)
+
+	// Case 2: SessionDevice primary key failure rolls back both Session and RefreshToken.
+	dupDevice, err := svc.PrepareSession(ctx, user.ID, ClientTypeDesktop, ClientIDDesktop, "127.0.0.1", "desktop-2")
+	if err != nil {
+		t.Fatalf("prepare dupDevice session: %v", err)
+	}
+	dupDevice.Device.ID = existing.Device.ID
+	if err := repo.CreateSession(ctx, dupDevice.Session, dupDevice.Refresh, dupDevice.Device); err == nil {
+		t.Fatal("expected CreateSession to fail on duplicate session device ID")
+	}
+	assertSessionAbsent(t, db, dupDevice.Session.ID)
+}
+
+func assertSessionAbsent(t *testing.T, db *gorm.DB, sessionID uuid.UUID) {
+	t.Helper()
+	var sessCount, refreshCount, deviceCount int64
+	if err := db.Model(&Session{}).Where("id = ?", sessionID.String()).Count(&sessCount).Error; err != nil {
+		t.Fatalf("count sessions: %v", err)
+	}
+	if err := db.Model(&RefreshToken{}).Where("session_id = ?", sessionID.String()).Count(&refreshCount).Error; err != nil {
+		t.Fatalf("count refresh tokens: %v", err)
+	}
+	if err := db.Model(&SessionDevice{}).Where("session_id = ?", sessionID.String()).Count(&deviceCount).Error; err != nil {
+		t.Fatalf("count session devices: %v", err)
+	}
+	if sessCount != 0 || refreshCount != 0 || deviceCount != 0 {
+		t.Fatalf("expected zero partial records after rollback, got sessions=%d refresh_tokens=%d session_devices=%d",
+			sessCount, refreshCount, deviceCount)
+	}
+}
+
+func TestRotateForClient_CrossClientRejectedWithoutMutation(t *testing.T) {
+	svc, repo, db, user := newTestSessionService(t)
+	ctx := context.Background()
+
+	// Issue a web session.
+	webIssued, err := svc.Issue(ctx, user.ID, "127.0.0.1", "web-browser")
+	if err != nil {
+		t.Fatalf("issue web session: %v", err)
+	}
+	// Issue a desktop session.
+	desktopPrep, err := svc.PrepareSession(ctx, user.ID, ClientTypeDesktop, ClientIDDesktop, "127.0.0.1", "desktop-app")
+	if err != nil {
+		t.Fatalf("prepare desktop session: %v", err)
+	}
+	if err := repo.CreateSession(ctx, desktopPrep.Session, desktopPrep.Refresh, desktopPrep.Device); err != nil {
+		t.Fatalf("create desktop session: %v", err)
+	}
+	desktopIssued := desktopPrep.Issued
+
+	// 1. Desktop refresh token rejected on web rotation.
+	_, err = svc.RotateForClient(ctx, desktopIssued.RawRefresh, ClientTypeWeb, "127.0.0.1", "web-browser")
+	assertAppErrorStatus(t, err, http.StatusUnauthorized)
+
+	// 2. Web refresh token rejected on desktop rotation.
+	_, err = svc.RotateForClient(ctx, webIssued.RawRefresh, ClientTypeDesktop, "127.0.0.1", "desktop-app")
+	assertAppErrorStatus(t, err, http.StatusUnauthorized)
+
+	// Verify neither token was consumed, revoked, nor triggered reuse detection.
+	for _, tc := range []struct {
+		name  string
+		token string
+		sid   uuid.UUID
+	}{
+		{"web", webIssued.RawRefresh, webIssued.Session.ID},
+		{"desktop", desktopIssued.RawRefresh, desktopIssued.Session.ID},
+	} {
+		tok, findErr := repo.FindRefreshTokenByHash(ctx, shared.HashToken(tc.token))
+		if findErr != nil {
+			t.Fatalf("%s find token: %v", tc.name, findErr)
+		}
+		if tok.UsedAt != nil || tok.RevokedAt != nil {
+			t.Fatalf("%s token was mutated on cross-client rejection: used_at=%v revoked_at=%v", tc.name, tok.UsedAt, tok.RevokedAt)
+		}
+		var reuseEvents int64
+		if countErr := db.Model(&AuthenticationEvent{}).
+			Where("session_id = ? AND event_type = ?", tc.sid.String(), "token_reuse_detected").
+			Count(&reuseEvents).Error; countErr != nil {
+			t.Fatalf("%s count reuse events: %v", tc.name, countErr)
+		}
+		if reuseEvents != 0 {
+			t.Fatalf("%s expected 0 reuse events, got %d", tc.name, reuseEvents)
+		}
+	}
+
+	// Both tokens must still rotate cleanly on their own client type and return RefreshExpiry.
+	webRot, err := svc.RotateForClient(ctx, webIssued.RawRefresh, ClientTypeWeb, "127.0.0.1", "web-browser")
+	if err != nil {
+		t.Fatalf("web rotate should still succeed: %v", err)
+	}
+	if webRot.RefreshExpiry.IsZero() {
+		t.Fatalf("expected non-zero RefreshExpiry for web rotation")
+	}
+
+	desktopRot, err := svc.RotateForClient(ctx, desktopIssued.RawRefresh, ClientTypeDesktop, "127.0.0.1", "desktop-app")
+	if err != nil {
+		t.Fatalf("desktop rotate should still succeed: %v", err)
+	}
+	if desktopRot.RefreshExpiry.IsZero() {
+		t.Fatalf("expected non-zero RefreshExpiry for desktop rotation")
 	}
 }

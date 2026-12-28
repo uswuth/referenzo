@@ -37,6 +37,7 @@ func newTestApp(t *testing.T, dbFilename string) *Application {
 		JWTAudience:           "referenzo-test-api",
 		AccessTokenTTL:        15 * time.Minute,
 		SessionTTL:            24 * time.Hour,
+		AbsoluteSessionTTL:    90 * 24 * time.Hour,
 		RefreshTokenTTL:       24 * time.Hour,
 		CookieSameSite:        "Lax",
 		AuthMaxFailedAttempts: 5,

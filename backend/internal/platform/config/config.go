@@ -36,12 +36,15 @@ type Config struct {
 	DBMaxIdleConns int
 	DBConnMaxLife  time.Duration
 
-	JWTSecret       string
-	JWTIssuer       string
-	JWTAudience     string
-	AccessTokenTTL  time.Duration
-	SessionTTL      time.Duration
-	RefreshTokenTTL time.Duration
+	JWTSecret                 string
+	JWTIssuer                 string
+	JWTAudience               string
+	AccessTokenTTL            time.Duration
+	SessionTTL                time.Duration
+	AbsoluteSessionTTL        time.Duration
+	AbsoluteSessionTTLEnforce bool
+	RefreshTokenTTL           time.Duration
+	absoluteSessionTTLErr     error
 
 	CookieDomain   string
 	CookieSecure   bool
@@ -70,6 +73,15 @@ func (c Config) IsDevOrTest() bool {
 func (c Config) Validate() error {
 	if len(c.JWTSecret) < 32 {
 		return errors.New("JWT_SECRET must be at least 32 characters")
+	}
+	if c.absoluteSessionTTLErr != nil {
+		return c.absoluteSessionTTLErr
+	}
+	if c.AbsoluteSessionTTL <= 0 {
+		return errors.New("ABSOLUTE_SESSION_TTL_HOURS must be greater than zero")
+	}
+	if c.SessionTTL > 0 && c.AbsoluteSessionTTL < c.SessionTTL {
+		return errors.New("ABSOLUTE_SESSION_TTL_HOURS must be greater than or equal to SESSION_TTL_HOURS")
 	}
 	if !c.IsDevOrTest() {
 		lowerSecret := strings.ToLower(c.JWTSecret)
@@ -147,6 +159,8 @@ func Load() Config {
 		}
 	}
 
+	absSessionTTLHours, absSessionTTLErr := parsePositiveEnvInt("ABSOLUTE_SESSION_TTL_HOURS", 2160)
+
 	return Config{
 		AppName:         getEnv("APP_NAME", "referenzo"),
 		AppVersion:      getEnv("APP_VERSION", "0.1.0"),
@@ -169,12 +183,15 @@ func Load() Config {
 		DBMaxIdleConns: getEnvInt("DB_MAX_IDLE_CONNS", defaultIdle),
 		DBConnMaxLife:  time.Duration(getEnvInt("DB_CONN_MAX_LIFE_MINUTES", 30)) * time.Minute,
 
-		JWTSecret:       jwtSecret,
-		JWTIssuer:       getEnv("JWT_ISSUER", "referenzo"),
-		JWTAudience:     getEnv("JWT_AUDIENCE", "referenzo-api"),
-		AccessTokenTTL:  time.Duration(getEnvInt("ACCESS_TOKEN_TTL_MINUTES", 15)) * time.Minute,
-		SessionTTL:      time.Duration(getEnvInt("SESSION_TTL_HOURS", 168)) * time.Hour,
-		RefreshTokenTTL: time.Duration(getEnvInt("REFRESH_TOKEN_TTL_HOURS", 720)) * time.Hour,
+		JWTSecret:                 jwtSecret,
+		JWTIssuer:                 getEnv("JWT_ISSUER", "referenzo"),
+		JWTAudience:               getEnv("JWT_AUDIENCE", "referenzo-api"),
+		AccessTokenTTL:            time.Duration(getEnvInt("ACCESS_TOKEN_TTL_MINUTES", 15)) * time.Minute,
+		SessionTTL:                time.Duration(getEnvInt("SESSION_TTL_HOURS", 168)) * time.Hour,
+		AbsoluteSessionTTL:        time.Duration(absSessionTTLHours) * time.Hour,
+		AbsoluteSessionTTLEnforce: getEnvBool("ABSOLUTE_SESSION_TTL_ENFORCE", false),
+		RefreshTokenTTL:           time.Duration(getEnvInt("REFRESH_TOKEN_TTL_HOURS", 720)) * time.Hour,
+		absoluteSessionTTLErr:     absSessionTTLErr,
 
 		CookieDomain:   getEnv("COOKIE_DOMAIN", ""),
 		CookieSecure:   getEnvBool("COOKIE_SECURE", !strings.EqualFold(env, "development") && !strings.EqualFold(env, "test")),
@@ -206,6 +223,22 @@ func getEnv(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func parsePositiveEnvInt(key string, fallback int) (int, error) {
+	raw, ok := os.LookupEnv(key)
+	if !ok {
+		return fallback, nil
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return fallback, nil
+	}
+	value, err := strconv.Atoi(trimmed)
+	if err != nil || value <= 0 {
+		return 0, fmt.Errorf("%s must be a positive integer, got %q", key, trimmed)
+	}
+	return value, nil
 }
 
 func getEnvInt(key string, fallback int) int {

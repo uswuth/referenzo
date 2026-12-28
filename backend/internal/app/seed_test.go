@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"referenzo/backend/internal/app"
 	"referenzo/backend/internal/modules/geography"
@@ -67,21 +68,22 @@ func TestRunSeedsIsIdempotentAndSeedsOnlyMissingCountries(t *testing.T) {
 	t.Setenv("GEO_DATASET_PATH", datasetFile)
 
 	cfg := config.Config{
-		AppName:        "referenzo-test",
-		AppVersion:     "0.1.0",
-		Env:            "test",
-		Host:           "127.0.0.1",
-		Port:           "0",
-		LogLevel:       "error",
-		DBDriver:       "sqlite",
-		DatabasePath:   filepath.Join(t.TempDir(), "seed-test.db"),
-		CORSOrigins:    []string{"http://localhost:5173"},
-		DBMaxOpenConns: 1,
-		DBMaxIdleConns: 1,
-		JWTSecret:      "test-secret-key-must-be-at-least-32-bytes-long",
-		JWTIssuer:      "referenzo",
-		JWTAudience:    "referenzo-api",
-		CookieSameSite: "Lax",
+		AppName:            "referenzo-test",
+		AppVersion:         "0.1.0",
+		Env:                "test",
+		Host:               "127.0.0.1",
+		Port:               "0",
+		LogLevel:           "error",
+		DBDriver:           "sqlite",
+		DatabasePath:       filepath.Join(t.TempDir(), "seed-test.db"),
+		CORSOrigins:        []string{"http://localhost:5173"},
+		DBMaxOpenConns:     1,
+		DBMaxIdleConns:     1,
+		JWTSecret:          "test-secret-key-must-be-at-least-32-bytes-long",
+		JWTIssuer:          "referenzo",
+		JWTAudience:        "referenzo-api",
+		AbsoluteSessionTTL: 90 * 24 * time.Hour,
+		CookieSameSite:     "Lax",
 	}
 
 	application, err := app.New(cfg)
