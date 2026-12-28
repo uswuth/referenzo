@@ -223,6 +223,11 @@ export interface RequestOptions {
    * requests or `cancelPendingRequests()` (e.g. long-running generation tasks).
    */
   background?: boolean;
+  /**
+   * When true, skips recording this request/response in the in-memory API Inspector
+   * store (e.g. OAuth callbacks carrying one-time authorization codes or state).
+   */
+  suppressLog?: boolean;
 }
 
 const inFlightControllers = new Map<string, AbortController>();
@@ -320,18 +325,20 @@ export async function apiRequest<T>(
     const parsed = createSuccessSchema(schema).safeParse(response.data);
 
     if (!parsed.success) {
-      recordLog({
-        method,
-        path,
-        status: response.status,
-        ok: false,
-        durationMs,
-        requestId: "",
-        payload: {
-          invalidContract: parsed.error.issues,
-          rawBody: redactSensitivePayload(response.data),
-        },
-      });
+      if (!options?.suppressLog) {
+        recordLog({
+          method,
+          path,
+          status: response.status,
+          ok: false,
+          durationMs,
+          requestId: "",
+          payload: {
+            invalidContract: parsed.error.issues,
+            rawBody: redactSensitivePayload(response.data),
+          },
+        });
+      }
       throw new ApiClientError({
         message: "Unexpected API response format",
         code: "CONTRACT_ERROR",
@@ -340,15 +347,17 @@ export async function apiRequest<T>(
       });
     }
 
-    recordLog({
-      method,
-      path,
-      status: response.status,
-      ok: true,
-      durationMs,
-      requestId: parsed.data.request_id,
-      payload: redactSensitivePayload(response.data),
-    });
+    if (!options?.suppressLog) {
+      recordLog({
+        method,
+        path,
+        status: response.status,
+        ok: true,
+        durationMs,
+        requestId: parsed.data.request_id,
+        payload: redactSensitivePayload(response.data),
+      });
+    }
     return parsed.data.data;
   } catch (error) {
     if (error instanceof ApiClientError) {
@@ -371,15 +380,17 @@ export async function apiRequest<T>(
       const status = error.response.status;
       const parsedErr = apiErrorResponseSchema.safeParse(rawBody);
 
-      recordLog({
-        method,
-        path,
-        status,
-        ok: false,
-        durationMs,
-        requestId: parsedErr.success ? parsedErr.data.request_id : "",
-        payload: redactSensitivePayload(rawBody),
-      });
+      if (!options?.suppressLog) {
+        recordLog({
+          method,
+          path,
+          status,
+          ok: false,
+          durationMs,
+          requestId: parsedErr.success ? parsedErr.data.request_id : "",
+          payload: redactSensitivePayload(rawBody),
+        });
+      }
 
       if (parsedErr.success) {
         throw new ApiClientError({
@@ -400,15 +411,17 @@ export async function apiRequest<T>(
       });
     }
 
-    recordLog({
-      method,
-      path,
-      status: 0,
-      ok: false,
-      durationMs,
-      requestId: "",
-      payload: { error: error instanceof Error ? error.message : "Network error" },
-    });
+    if (!options?.suppressLog) {
+      recordLog({
+        method,
+        path,
+        status: 0,
+        ok: false,
+        durationMs,
+        requestId: "",
+        payload: { error: error instanceof Error ? error.message : "Network error" },
+      });
+    }
     throw new ApiClientError({
       message: "Backend server unreachable",
       code: "NETWORK_ERROR",
