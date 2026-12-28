@@ -63,6 +63,8 @@ jobs:
         run: go vet ./...
 
       - name: Run unit & SQLite integration tests with race detector
+        env:
+          CGO_ENABLED: "1"
         run: go test -race -count=1 -timeout=5m ./...
 
       - name: Build server binary
