@@ -5,6 +5,7 @@ import {
   apiErrorResponseSchema,
   apiRequest,
   cancelPendingRequests,
+  classifyHttpFailure,
   clearHttpLogs,
   createSuccessSchema,
   formatApiError,
@@ -129,10 +130,72 @@ export type CityOption = z.infer<typeof citySchema>;
 
 const request = apiRequest;
 
+type RawLoginOutcome =
+  | { status: "succeeded"; userId: string }
+  | { status: "failed" };
+
+type TerminationMode = "logout" | "account_scoped";
+
+let activeLoginOutcomePromise: Promise<RawLoginOutcome> | null = null;
+
+function createSessionEndingError(message: string): ApiClientError {
+  return new ApiClientError({
+    message,
+    code: "SESSION_ENDING",
+    status: 0,
+    requestId: "",
+    retryable: true,
+  });
+}
+
 function finalizeConfirmedSessionEnd(): void {
   refreshCoordinator.invalidateSession();
   cancelPendingRequests();
   clearHttpLogs();
+}
+
+async function executeSessionTermination<T>(
+  mode: TerminationMode,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const preTerminationUserId = refreshCoordinator.getActiveUserId();
+  const releaseSessionEnd = refreshCoordinator.beginSessionEnd();
+  try {
+    let lastLoginOutcome: RawLoginOutcome | null = null;
+    while (activeLoginOutcomePromise) {
+      const currentLogin = activeLoginOutcomePromise;
+      lastLoginOutcome = await currentLogin;
+      if (activeLoginOutcomePromise === currentLogin) {
+        break;
+      }
+    }
+
+    if (
+      mode === "account_scoped" &&
+      lastLoginOutcome?.status === "succeeded" &&
+      lastLoginOutcome.userId !== preTerminationUserId
+    ) {
+      throw new ApiClientError({
+        message:
+          "Active session changed due to a concurrent login; termination aborted to protect the account",
+        code: "SESSION_CHANGED",
+        status: 0,
+        requestId: "",
+        retryable: false,
+      });
+    }
+
+    const res = await operation();
+    finalizeConfirmedSessionEnd();
+    return res;
+  } catch (error) {
+    if (error instanceof ApiClientError && classifyHttpFailure(error) === "unauthenticated") {
+      finalizeConfirmedSessionEnd();
+    }
+    throw error;
+  } finally {
+    releaseSessionEnd();
+  }
 }
 
 export const api = {
@@ -144,45 +207,76 @@ export const api = {
       retryOnAuthRefresh: false,
     }),
   login: async (payload: { email: string; password: string }) => {
-    const res = await request("POST", "/auth/login", authResponseSchema, payload, {
+    if (refreshCoordinator.isSessionEnding()) {
+      throw createSessionEndingError("Cannot sign in while session termination is in progress");
+    }
+
+    while (activeLoginOutcomePromise) {
+      await activeLoginOutcomePromise;
+      if (refreshCoordinator.isSessionEnding()) {
+        throw createSessionEndingError("Cannot sign in while session termination is in progress");
+      }
+    }
+
+    const requestEpoch = refreshCoordinator.getSessionEpoch();
+    const rawHttpPromise = request("POST", "/auth/login", authResponseSchema, payload, {
       skipAuthRefresh: true,
       retryOnAuthRefresh: false,
     });
+    const outcomePromise: Promise<RawLoginOutcome> = rawHttpPromise.then(
+      (res) => ({ status: "succeeded", userId: res.user_id }),
+      () => ({ status: "failed" }),
+    );
+    activeLoginOutcomePromise = outcomePromise;
+
+    let res: AuthResponse;
+    try {
+      res = await rawHttpPromise;
+    } finally {
+      if (activeLoginOutcomePromise === outcomePromise) {
+        activeLoginOutcomePromise = null;
+      }
+    }
+
+    if (
+      requestEpoch !== refreshCoordinator.getSessionEpoch() ||
+      refreshCoordinator.isSessionEnding()
+    ) {
+      throw createSessionEndingError("Login was superseded by session termination");
+    }
     refreshCoordinator.setActiveUserId(res.user_id);
     return res;
   },
-  logout: async (options?: RequestOptions) => {
-    const res = await request(
-      "POST",
-      "/auth/logout",
-      z.object({ logged_out: z.boolean() }),
-      undefined,
-      {
-        cancelPrevious: false,
-        ...options,
-        skipAuthRefresh: true,
-        retryOnAuthRefresh: false,
-      },
-    );
-    finalizeConfirmedSessionEnd();
-    return res;
-  },
-  logoutAll: async (options?: RequestOptions) => {
-    const res = await request(
-      "POST",
-      "/auth/logout-all",
-      z.object({ logged_out_all: z.boolean() }),
-      undefined,
-      {
-        cancelPrevious: false,
-        ...options,
-        skipAuthRefresh: true,
-        retryOnAuthRefresh: false,
-      },
-    );
-    finalizeConfirmedSessionEnd();
-    return res;
-  },
+  logout: (options?: RequestOptions) =>
+    executeSessionTermination("logout", () =>
+      request(
+        "POST",
+        "/auth/logout",
+        z.object({ logged_out: z.boolean() }),
+        undefined,
+        {
+          cancelPrevious: false,
+          ...options,
+          skipAuthRefresh: true,
+          retryOnAuthRefresh: false,
+        },
+      ),
+    ),
+  logoutAll: (options?: RequestOptions) =>
+    executeSessionTermination("account_scoped", () =>
+      request(
+        "POST",
+        "/auth/logout-all",
+        z.object({ logged_out_all: z.boolean() }),
+        undefined,
+        {
+          cancelPrevious: false,
+          ...options,
+          skipAuthRefresh: true,
+          retryOnAuthRefresh: false,
+        },
+      ),
+    ),
   verifyEmail: (token: string) =>
     request("POST", "/auth/verify-email", z.object({ verified: z.boolean() }), { token }, {
       skipAuthRefresh: true,
@@ -198,25 +292,33 @@ export const api = {
       skipAuthRefresh: true,
       retryOnAuthRefresh: false,
     }),
-  deactivateAccount: async (options?: RequestOptions) => {
-    const res = await request(
-      "POST",
-      "/auth/deactivate",
-      z.object({ deactivated: z.boolean() }),
-      undefined,
-      {
-        cancelPrevious: false,
-        ...options,
-        skipAuthRefresh: true,
-        retryOnAuthRefresh: false,
-      },
-    );
-    finalizeConfirmedSessionEnd();
-    return res;
-  },
+  deactivateAccount: (options?: RequestOptions) =>
+    executeSessionTermination("account_scoped", () =>
+      request(
+        "POST",
+        "/auth/deactivate",
+        z.object({ deactivated: z.boolean() }),
+        undefined,
+        {
+          cancelPrevious: false,
+          ...options,
+          skipAuthRefresh: true,
+          retryOnAuthRefresh: false,
+        },
+      ),
+    ),
 
-  getMyProfile: (options?: RequestOptions) =>
-    request("GET", "/profiles/me", personalAccountSchema, undefined, options),
+  getMyProfile: async (options?: RequestOptions) => {
+    const requestEpoch = refreshCoordinator.getSessionEpoch();
+    const profile = await request("GET", "/profiles/me", personalAccountSchema, undefined, options);
+    if (
+      requestEpoch === refreshCoordinator.getSessionEpoch() &&
+      !refreshCoordinator.isSessionEnding()
+    ) {
+      refreshCoordinator.setActiveUserId(profile.user_id);
+    }
+    return profile;
+  },
   updateMyProfile: (
     payload: {
       full_name?: string;

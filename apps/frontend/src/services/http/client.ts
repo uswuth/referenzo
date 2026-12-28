@@ -298,6 +298,13 @@ async function apiRequestInternal<T>(
       throw error;
     }
 
+    if (
+      requestEpoch !== refreshCoordinator.getSessionEpoch() ||
+      refreshCoordinator.isSessionEnding()
+    ) {
+      throw error;
+    }
+
     if (options?.signal?.aborted) {
       throw new ApiClientError({
         message: "Request cancelled",
@@ -330,6 +337,13 @@ async function apiRequestInternal<T>(
         retryable: refreshResult.error.retryable,
         cause: error,
       });
+    }
+
+    if (
+      requestEpoch !== refreshCoordinator.getSessionEpoch() ||
+      refreshCoordinator.isSessionEnding()
+    ) {
+      throw error;
     }
 
     if (options?.signal?.aborted) {

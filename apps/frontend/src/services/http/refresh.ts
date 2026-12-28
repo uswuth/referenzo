@@ -23,6 +23,8 @@ export interface AuthEventHandlers {
 export interface RefreshCoordinator {
   refresh: () => Promise<RefreshResult>;
   invalidateSession: () => void;
+  beginSessionEnd: () => () => void;
+  isSessionEnding: () => boolean;
   setActiveUserId: (userId: string | null) => void;
   getActiveUserId: () => string | null;
   getSessionEpoch: () => number;
@@ -43,12 +45,13 @@ export function createRefreshCoordinator(
   let inFlightId = 0;
   let nextRefreshId = 0;
   let sessionEpoch = 0;
+  let endingSessionCount = 0;
   let activeUserId: string | null = null;
   let failureNotifiedForEpoch: number | null = null;
   let handlers: AuthEventHandlers = {};
 
   const notifyDefinitiveAuthFailure = (error: ApiClientError, expectedEpoch: number) => {
-    if (expectedEpoch !== sessionEpoch) {
+    if (expectedEpoch !== sessionEpoch || endingSessionCount > 0) {
       return;
     }
     if (failureNotifiedForEpoch === expectedEpoch) {
@@ -67,6 +70,18 @@ export function createRefreshCoordinator(
     }
   };
 
+  const beginSessionEnd = (): (() => void) => {
+    endingSessionCount += 1;
+    let released = false;
+    return () => {
+      if (released) {
+        return;
+      }
+      released = true;
+      endingSessionCount = Math.max(0, endingSessionCount - 1);
+    };
+  };
+
   const setActiveUserId = (userId: string | null) => {
     if (userId !== activeUserId) {
       invalidateSession();
@@ -75,6 +90,10 @@ export function createRefreshCoordinator(
   };
 
   const refresh = (): Promise<RefreshResult> => {
+    if (endingSessionCount > 0) {
+      return Promise.resolve({ status: "invalidated" });
+    }
+
     if (inFlight && inFlightEpoch === sessionEpoch) {
       return inFlight;
     }
@@ -87,7 +106,7 @@ export function createRefreshCoordinator(
       try {
         const session = await performRefresh();
 
-        if (requestEpoch !== sessionEpoch) {
+        if (requestEpoch !== sessionEpoch || endingSessionCount > 0) {
           return { status: "invalidated" };
         }
 
@@ -102,7 +121,7 @@ export function createRefreshCoordinator(
         handlers.onSessionRefreshed?.(session);
         return { status: "refreshed", session };
       } catch (err) {
-        if (requestEpoch !== sessionEpoch) {
+        if (requestEpoch !== sessionEpoch || endingSessionCount > 0) {
           return { status: "invalidated" };
         }
 
@@ -139,6 +158,8 @@ export function createRefreshCoordinator(
   return {
     refresh,
     invalidateSession,
+    beginSessionEnd,
+    isSessionEnding: () => endingSessionCount > 0,
     setActiveUserId,
     getActiveUserId: () => activeUserId,
     getSessionEpoch: () => sessionEpoch,
