@@ -21,6 +21,7 @@ backend/data/
 
 # Build outputs & binaries
 bin/
+apps/desktop/bin/
 dist/
 dist-ssr/
 tmp/
