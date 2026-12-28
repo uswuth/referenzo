@@ -102,6 +102,9 @@ func newMCPTestApp(t *testing.T) (*app.Application, *httptest.Server, *mcpagents
 	if err := application.DB.Exec("UPDATE user_emails SET verified = ?, verified_at = ? WHERE user_id = ?", true, time.Now().UTC(), ownerID.String()).Error; err != nil {
 		t.Fatalf("verify owner email: %v", err)
 	}
+	if err := application.DB.Exec("UPDATE users SET status = ? WHERE id = ?", "active", ownerID.String()).Error; err != nil {
+		t.Fatalf("activate owner user: %v", err)
+	}
 	ws, err := wsSvc.Create(context.Background(), ownerID, workspaces.CreateWorkspaceRequest{
 		Name: "MCP Test Workspace",
 	})

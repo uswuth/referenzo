@@ -3,10 +3,12 @@ package mcpagents
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"referenzo/backend/assets"
+	"referenzo/backend/internal/modules/identity"
 	"referenzo/backend/internal/modules/workspaces"
 	secauthz "referenzo/backend/internal/security/authorization"
 	"referenzo/backend/internal/shared"
@@ -32,8 +34,29 @@ type McpAgentServiceInterface interface {
 
 type McpAgentService struct {
 	Repository McpAgentRepositoryInterface          `di.inject:"mcp_agents.repository"`
+	Users      identity.IdentityRepositoryInterface `di.inject:"identity.repository"`
 	Workspaces workspaces.WorkspaceServiceInterface `di.inject:"workspaces.service"`
 	Authz      secauthz.ServiceInterface            `di.inject:"security.authorization_service"`
+	Events     EventPublisher                       `di.inject:"mcp_agents.events"`
+
+	evictorMu      sync.RWMutex
+	sessionEvictor func(sessionID string, connectionID uuid.UUID)
+}
+
+// SetSessionEvictor attaches the protocol server eviction callback used on revocation.
+func (s *McpAgentService) SetSessionEvictor(fn func(sessionID string, connectionID uuid.UUID)) {
+	s.evictorMu.Lock()
+	s.sessionEvictor = fn
+	s.evictorMu.Unlock()
+}
+
+func (s *McpAgentService) evictSession(sessionID string, connectionID uuid.UUID) {
+	s.evictorMu.RLock()
+	fn := s.sessionEvictor
+	s.evictorMu.RUnlock()
+	if fn != nil {
+		fn(sessionID, connectionID)
+	}
 }
 
 func (s *McpAgentService) authorizeHuman(ctx context.Context, workspaceID, actorID uuid.UUID, capability secauthz.Capability) error {
@@ -331,8 +354,25 @@ func (s *McpAgentService) Revoke(ctx context.Context, workspaceID, agentID, acto
 		EventType: "agent_revoked",
 		CreatedAt: now,
 	}
-	if err := s.Repository.RevokeAgent(ctx, agentID, evt, now); err != nil {
+	closedConns, err := s.Repository.RevokeAgent(ctx, agentID, evt, now)
+	if err != nil {
 		return shared.NewInternalError(err)
+	}
+	for i := range closedConns {
+		conn := closedConns[i]
+		s.evictSession(conn.SessionID, conn.ID)
+		if s.Events != nil {
+			s.Events.Publish(AgentEvent{
+				Type:         "connection.closed",
+				Timestamp:    now,
+				ConnectionID: conn.ID.String(),
+				SessionID:    conn.SessionID,
+				AgentID:      conn.AgentID.String(),
+				WorkspaceID:  conn.WorkspaceID.String(),
+				OwnerUserID:  conn.OwnerUserID.String(),
+				ErrorMessage: "agent revoked",
+			})
+		}
 	}
 	return nil
 }
@@ -344,6 +384,9 @@ func (s *McpAgentService) UpdatePermissions(ctx context.Context, workspaceID, ag
 	agent, err := s.Repository.FindByID(ctx, workspaceID, agentID)
 	if err != nil {
 		return nil, shared.MapRepoError(err, ErrAgentNotFound, "MCP agent not found")
+	}
+	if agent.Status == AgentStatusRevoked {
+		return nil, shared.NewBadRequestError("Cannot update permissions for a revoked agent")
 	}
 
 	now := time.Now().UTC()
@@ -378,6 +421,17 @@ func (s *McpAgentService) AuthenticateSecret(ctx context.Context, rawSecret stri
 	now := time.Now().UTC()
 	if cred.RevokedAt != nil || (cred.ExpiresAt != nil && now.After(*cred.ExpiresAt)) || agent.Status == AgentStatusRevoked {
 		return nil, nil, shared.NewUnauthorizedError("MCP agent credential revoked or expired")
+	}
+	// Fail closed if owner status cannot be validated or owner is no longer active.
+	if s.Users == nil {
+		return nil, nil, shared.NewUnauthorizedError("MCP agent owner verification unavailable")
+	}
+	owner, err := s.Users.FindUserByID(ctx, agent.OwnerUserID)
+	if err != nil {
+		return nil, nil, shared.NewUnauthorizedError("MCP agent owner unavailable")
+	}
+	if owner == nil || owner.Status != identity.StatusActive || owner.DeletedAt != nil {
+		return nil, nil, shared.NewUnauthorizedError("MCP agent owner is not active")
 	}
 	perms, err := s.Repository.ListPermissions(ctx, agent.ID)
 	if err != nil {

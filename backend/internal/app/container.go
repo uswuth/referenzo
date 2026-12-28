@@ -214,10 +214,15 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 	if err != nil {
 		return nil, err
 	}
+	mcpSvc, err := shared.Resolve[*mcpagents.McpAgentService](shared.BeanMcpAgentService)
+	if err != nil {
+		return nil, err
+	}
 	mcpServer, err := shared.Resolve[*mcpagents.McpProtocolServer](shared.BeanMcpProtocolServer)
 	if err != nil {
 		return nil, err
 	}
+	mcpSvc.SetSessionEvictor(mcpServer.EvictSession)
 	mcpRepo, err := shared.Resolve[*mcpagents.McpAgentRepository](shared.BeanMcpAgentRepository)
 	if err != nil {
 		return nil, err

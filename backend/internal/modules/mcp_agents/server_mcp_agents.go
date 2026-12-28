@@ -6,8 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
+	"net"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -63,9 +66,24 @@ type McpProtocolServer struct {
 	initOnce    sync.Once
 	httpHandler http.Handler
 
+	authLimiterMu sync.Mutex
+	authBuckets   map[string]*authRateBucket
+
 	mu       sync.RWMutex
 	sessions map[string]activeSessionInfo
 }
+
+type authRateBucket struct {
+	count   int
+	resetAt time.Time
+}
+
+const (
+	defaultSessionTimeout     = 30 * time.Minute
+	defaultAuthFailMaxPerMin  = 30
+	authFailWindow            = time.Minute
+	maxAuthFailRateLimitKeys  = 4096
+)
 
 var (
 	secretPattern   = regexp.MustCompile(`rfz_mcp_[A-Za-z0-9_-]+`)
@@ -73,7 +91,57 @@ var (
 	maxIconsJSONLen = 4096
 )
 
-const defaultSessionTimeout = 30 * time.Minute
+func clientIPFromRequest(r *http.Request) string {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err == nil && host != "" {
+		return host
+	}
+	return strings.TrimSpace(r.RemoteAddr)
+}
+
+// allowAuthFailure tracks failed or missing MCP authentication attempts per client IP.
+// Valid authenticated requests never call this limiter and are never blocked by it.
+func (s *McpProtocolServer) allowAuthFailure(ip string, now time.Time) (allowed bool, retryAfter int) {
+	if ip == "" {
+		ip = "unknown"
+	}
+	s.authLimiterMu.Lock()
+	defer s.authLimiterMu.Unlock()
+
+	if s.authBuckets == nil {
+		s.authBuckets = make(map[string]*authRateBucket)
+	}
+	if len(s.authBuckets) > maxAuthFailRateLimitKeys/2 {
+		for k, b := range s.authBuckets {
+			if now.After(b.resetAt) {
+				delete(s.authBuckets, k)
+			}
+		}
+		if len(s.authBuckets) > maxAuthFailRateLimitKeys {
+			for k := range s.authBuckets {
+				delete(s.authBuckets, k)
+				if len(s.authBuckets) <= maxAuthFailRateLimitKeys/2 {
+					break
+				}
+			}
+		}
+	}
+
+	bucket, exists := s.authBuckets[ip]
+	if !exists || now.After(bucket.resetAt) {
+		s.authBuckets[ip] = &authRateBucket{count: 1, resetAt: now.Add(authFailWindow)}
+		return true, 0
+	}
+	bucket.count++
+	if bucket.count > defaultAuthFailMaxPerMin {
+		ra := int(math.Ceil(bucket.resetAt.Sub(now).Seconds()))
+		if ra < 1 {
+			ra = 1
+		}
+		return false, ra
+	}
+	return true, 0
+}
 
 // sanitizeErrorMessage redacts any leaked credentials and truncates error text.
 func sanitizeErrorMessage(raw string) string {
@@ -138,16 +206,27 @@ func (s *McpProtocolServer) authMiddleware(next http.Handler) http.Handler {
 		}
 		w.Header().Set("X-Request-ID", correlationID)
 
+		clientIP := clientIPFromRequest(r)
 		rawToken := extractMCPCredential(r)
 		if rawToken == "" || !strings.HasPrefix(rawToken, "rfz_mcp_") {
-			s.recordRejectedAuth(r.Context(), correlationID, "missing_credential", "Missing or malformed rfz_mcp_* credential")
+			if allowed, retryAfter := s.allowAuthFailure(clientIP, time.Now().UTC()); !allowed {
+				w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+				writeMCPErrorJSON(w, http.StatusTooManyRequests, "RATE_LIMITED", "Too many authentication failures; please try again later")
+				return
+			}
+			s.logRejectedAuth(correlationID, clientIP, "missing_credential", "Missing or malformed rfz_mcp_* credential")
 			writeMCPErrorJSON(w, http.StatusUnauthorized, "UNAUTHORIZED", "Valid rfz_mcp_* credential required")
 			return
 		}
 
 		agent, scopes, err := s.Service.AuthenticateSecret(r.Context(), rawToken)
 		if err != nil {
-			s.recordRejectedAuth(r.Context(), correlationID, "invalid_credential", sanitizeErrorMessage(err.Error()))
+			if allowed, retryAfter := s.allowAuthFailure(clientIP, time.Now().UTC()); !allowed {
+				w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+				writeMCPErrorJSON(w, http.StatusTooManyRequests, "RATE_LIMITED", "Too many authentication failures; please try again later")
+				return
+			}
+			s.logRejectedAuth(correlationID, clientIP, "invalid_credential", sanitizeErrorMessage(err.Error()))
 			writeMCPErrorJSON(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid, expired, or revoked MCP agent credential")
 			return
 		}
@@ -309,6 +388,10 @@ func (s *McpProtocolServer) instrumentMiddleware(auth *authenticatedAgent) mcp.M
 				} else if info, ok := s.lookupSession(ctx, sessionID); ok {
 					id := info.ConnectionID
 					connID = &id
+				} else if method == "tools/call" {
+					// Guard against a race where revocation closed/evicted the session
+					// between authMiddleware and tool execution.
+					return nil, errPermissionDenied("MCP session is closed or revoked")
 				}
 			}
 
@@ -352,7 +435,9 @@ func (s *McpProtocolServer) instrumentMiddleware(auth *authenticatedAgent) mcp.M
 			}
 
 			if sessionID != "" {
-				_ = s.Repository.TouchConnectionActivity(ctx, sessionID, completed)
+				if err := s.Repository.TouchConnectionActivity(ctx, sessionID, completed); err != nil && s.Logger != nil {
+					s.Logger.Warn("failed to update mcp connection activity", "session_id", sessionID, "error", err)
+				}
 			}
 
 			evt := &McpRequestEvent{
@@ -541,7 +626,9 @@ func (s *McpProtocolServer) handleDisconnect(ctx context.Context, sessionID stri
 	}
 	s.mu.Unlock()
 
-	_ = s.Repository.CloseConnection(ctx, sessionID, status, sanitizeErrorMessage(errMsg), now)
+	if err := s.Repository.CloseConnection(ctx, sessionID, status, sanitizeErrorMessage(errMsg), now); err != nil && s.Logger != nil {
+		s.Logger.Warn("failed to close mcp connection", "session_id", sessionID, "status", status, "error", err)
+	}
 	if _, err := s.Repository.MarkAgentDisconnectedIfIdle(ctx, auth.AgentID, now); err != nil && s.Logger != nil {
 		s.Logger.Warn("failed to update idle agent status on disconnect", "agent_id", auth.AgentID.String(), "error", err)
 	}
@@ -640,20 +727,15 @@ func eventTypeFromRecord(evt *McpRequestEvent) string {
 	return fmt.Sprintf("request.%s", evt.Outcome)
 }
 
-func (s *McpProtocolServer) recordRejectedAuth(ctx context.Context, correlationID, code, msg string) {
-	now := time.Now().UTC()
-	s.recordRequest(ctx, &McpRequestEvent{
-		ID:            uuid.New(),
-		RequestID:     uuid.NewString(),
-		CorrelationID: correlationID,
-		EventType:     "auth.rejected",
-		Method:        "auth/verify",
-		Outcome:       OutcomeRejected,
-		ErrorCode:     code,
-		ErrorMessage:  msg,
-		StartedAt:     now,
-		CompletedAt:   &now,
-	})
+func (s *McpProtocolServer) logRejectedAuth(correlationID, clientIP, code, msg string) {
+	if s.Logger != nil {
+		s.Logger.Warn("mcp authentication rejected",
+			"correlation_id", correlationID,
+			"client_ip", clientIP,
+			"error_code", code,
+			"error", sanitizeErrorMessage(msg),
+		)
+	}
 }
 
 func (s *McpProtocolServer) recordRequest(ctx context.Context, evt *McpRequestEvent) {
