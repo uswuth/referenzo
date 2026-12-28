@@ -2,6 +2,10 @@
 opencode.json
 .opencode/
 
+# Local custom agent skills (private, never publish to repo)
+.agents/skills/
+skills-lock.json
+
 # Environment & secrets
 .env
 .env.*
@@ -17,6 +21,7 @@ backend/data/
 
 # Build outputs & binaries
 bin/
+apps/desktop/bin/
 dist/
 dist-ssr/
 tmp/

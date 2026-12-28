@@ -15,6 +15,8 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AuthPage } from "@/features/auth/AuthPage";
+import { DesktopAuthControl } from "@/features/desktop-auth/DesktopAuthControl";
+import { DesktopConsentPage } from "@/features/desktop-auth/DesktopConsentPage";
 import { InspectorPanel } from "@/features/InspectorPanel";
 import { ObservatoryPage } from "@/features/observatory/ObservatoryPage";
 import { OverviewPanel } from "@/features/OverviewPanel";
@@ -23,6 +25,8 @@ import { SessionsPage } from "@/features/sessions/SessionsPage";
 import { AppearanceSettingsPanel } from "@/features/settings/AppearanceSettingsPanel";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
 import { api, cancelPendingRequests } from "@/lib/api";
+import { DESKTOP_CONSENT_PATH } from "@/lib/desktopAuthApi";
+import { isDesktopAuthAvailable } from "@/lib/desktopAuthBridge";
 import { getPlatformInfo } from "@/lib/platform";
 import { applyAppearanceToDocument, useAppearanceStore } from "@/store/useAppearanceStore";
 import { useInspectorStore, type DashboardTab } from "@/store/useInspectorStore";
@@ -139,7 +143,43 @@ export default function App() {
   }
 
   if (!meQuery.data) {
+    if (isDesktopAuthAvailable()) {
+      return (
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--rfz-surface-app)] p-6">
+          <div className="w-full max-w-sm space-y-6">
+            <div className="flex flex-col items-center gap-3 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-[var(--rfz-radius-md)] bg-[var(--rfz-primary)] text-lg font-bold text-[var(--rfz-primary-fg)]">
+                R
+              </div>
+              <div className="space-y-1">
+                <h1 className="text-xl font-semibold tracking-tight text-[var(--rfz-fg)]">
+                  Welcome to Referenzo
+                </h1>
+                <p className="text-xs text-[var(--rfz-fg-muted)]">
+                  Sign in in your browser to enable Cloud Sync, MCP, and AI Agents.
+                </p>
+              </div>
+            </div>
+            <DesktopAuthControl />
+          </div>
+        </div>
+      );
+    }
     return <AuthPage />;
+  }
+
+  if (pathname === DESKTOP_CONSENT_PATH) {
+    const transactionId =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("transaction_id")
+        : null;
+    return (
+      <DesktopConsentPage
+        transactionId={transactionId}
+        accountLabel={meQuery.data.email}
+        onNavigateHome={() => navigate("/")}
+      />
+    );
   }
 
   const backendOnline = Boolean(healthQuery.data && !healthQuery.error);
@@ -203,6 +243,7 @@ export default function App() {
         ) : null}
 
         <div className="space-y-2 border-t border-[var(--rfz-border)] pt-4 text-xs">
+          <DesktopAuthControl compact />
           <div className="flex items-center justify-between px-2">
             <span className="text-[var(--rfz-fg-muted)]">Backend</span>
             <Badge variant={backendOnline ? "success" : "destructive"}>

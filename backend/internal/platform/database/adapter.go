@@ -9,9 +9,7 @@ import (
 )
 
 type Options struct {
-	Driver          string
 	URL             string
-	Path            string
 	MaxOpenConns    int
 	MaxIdleConns    int
 	ConnMaxLifetime time.Duration

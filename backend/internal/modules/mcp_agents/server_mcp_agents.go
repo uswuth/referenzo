@@ -1,13 +1,18 @@
 package mcpagents
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"math"
+	"net"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -55,16 +60,42 @@ type activeSessionInfo struct {
 // McpProtocolServer implements Referenzo's authenticated Streamable HTTP MCP server.
 // Each authenticated client session receives its own isolated mcp.Server instance.
 type McpProtocolServer struct {
-	Service    McpAgentServiceInterface    `di.inject:"mcp_agents.service"`
-	Repository McpAgentRepositoryInterface `di.inject:"mcp_agents.repository"`
-	Events     EventPublisher              `di.inject:"mcp_agents.events"`
-	Logger     *slog.Logger                `di.inject:"platform.logger"`
+	Service         McpAgentServiceInterface    `di.inject:"mcp_agents.service"`
+	Repository      McpAgentRepositoryInterface `di.inject:"mcp_agents.repository"`
+	Events          EventPublisher              `di.inject:"mcp_agents.events"`
+	Logger          *slog.Logger                `di.inject:"platform.logger"`
+	StreamKeepAlive time.Duration
 
 	initOnce    sync.Once
 	httpHandler http.Handler
 
+	authLimiterMu sync.Mutex
+	authBuckets   map[string]*authRateBucket
+
 	mu       sync.RWMutex
 	sessions map[string]activeSessionInfo
+}
+
+type authRateBucket struct {
+	count   int
+	resetAt time.Time
+}
+
+const (
+	defaultSessionTimeout    = 30 * time.Minute
+	defaultStreamKeepAlive   = 20 * time.Second
+	defaultAuthFailMaxPerMin = 30
+	authFailWindow           = time.Minute
+	maxAuthFailRateLimitKeys = 4096
+	maxMCPStreamingPeekBytes = 2 << 20 // matches Fiber BodyLimit (2 MiB)
+	protocolVersionBatchDrop = "2025-06-18"
+)
+
+func (s *McpProtocolServer) streamKeepAlive() time.Duration {
+	if s.StreamKeepAlive <= 0 {
+		return defaultStreamKeepAlive
+	}
+	return s.StreamKeepAlive
 }
 
 var (
@@ -73,7 +104,57 @@ var (
 	maxIconsJSONLen = 4096
 )
 
-const defaultSessionTimeout = 30 * time.Minute
+func clientIPFromRequest(r *http.Request) string {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err == nil && host != "" {
+		return host
+	}
+	return strings.TrimSpace(r.RemoteAddr)
+}
+
+// allowAuthFailure tracks failed or missing MCP authentication attempts per client IP.
+// Valid authenticated requests never call this limiter and are never blocked by it.
+func (s *McpProtocolServer) allowAuthFailure(ip string, now time.Time) (allowed bool, retryAfter int) {
+	if ip == "" {
+		ip = "unknown"
+	}
+	s.authLimiterMu.Lock()
+	defer s.authLimiterMu.Unlock()
+
+	if s.authBuckets == nil {
+		s.authBuckets = make(map[string]*authRateBucket)
+	}
+	if len(s.authBuckets) > maxAuthFailRateLimitKeys/2 {
+		for k, b := range s.authBuckets {
+			if now.After(b.resetAt) {
+				delete(s.authBuckets, k)
+			}
+		}
+		if len(s.authBuckets) > maxAuthFailRateLimitKeys {
+			for k := range s.authBuckets {
+				delete(s.authBuckets, k)
+				if len(s.authBuckets) <= maxAuthFailRateLimitKeys/2 {
+					break
+				}
+			}
+		}
+	}
+
+	bucket, exists := s.authBuckets[ip]
+	if !exists || now.After(bucket.resetAt) {
+		s.authBuckets[ip] = &authRateBucket{count: 1, resetAt: now.Add(authFailWindow)}
+		return true, 0
+	}
+	bucket.count++
+	if bucket.count > defaultAuthFailMaxPerMin {
+		ra := int(math.Ceil(bucket.resetAt.Sub(now).Seconds()))
+		if ra < 1 {
+			ra = 1
+		}
+		return false, ra
+	}
+	return true, 0
+}
 
 // sanitizeErrorMessage redacts any leaked credentials and truncates error text.
 func sanitizeErrorMessage(raw string) string {
@@ -112,6 +193,7 @@ func (s *McpProtocolServer) ensureHandler() http.Handler {
 		}, &mcp.StreamableHTTPOptions{
 			JSONResponse:               true,
 			SessionTimeout:             defaultSessionTimeout,
+			StreamKeepAlive:            s.streamKeepAlive(),
 			Logger:                     s.Logger,
 			DisableLocalhostProtection: false,
 		})
@@ -125,7 +207,86 @@ func (s *McpProtocolServer) HTTPHandler() http.Handler {
 	return s.ensureHandler()
 }
 
+// isStreamingMCPPost reports whether a JSON-RPC POST body represents an actual
+// streaming call that go-sdk v1.9.1 serves over SSE even with JSONResponse: true.
+//
+// Per go-sdk v1.9.1 (streamable.go:1615-1695, server.go:1379):
+//   - Only "subscriptions/listen" forces SSE when JSONResponse is enabled.
+//   - "subscriptions/listen" requires a non-null JSON-RPC request ID (notifications
+//     are rejected and never stream).
+//   - JSON-RPC batch arrays are rejected with HTTP 400 when Mcp-Protocol-Version >= 2025-06-18.
+func isStreamingMCPPost(body []byte, protocolVersion string) bool {
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) == 0 {
+		return false
+	}
+	type rpcEnvelope struct {
+		Method string          `json:"method"`
+		ID     json.RawMessage `json:"id"`
+	}
+	hasValidID := func(raw json.RawMessage) bool {
+		id := bytes.TrimSpace(raw)
+		return len(id) > 0 && !bytes.Equal(id, []byte("null"))
+	}
+	if trimmed[0] == '[' {
+		if protocolVersion != "" && protocolVersion >= protocolVersionBatchDrop {
+			return false
+		}
+		var batch []rpcEnvelope
+		if err := json.Unmarshal(trimmed, &batch); err != nil {
+			return false
+		}
+		for _, item := range batch {
+			if item.Method == "subscriptions/listen" && hasValidID(item.ID) {
+				return true
+			}
+		}
+		return false
+	}
+	var single rpcEnvelope
+	if err := json.Unmarshal(trimmed, &single); err != nil {
+		return false
+	}
+	return single.Method == "subscriptions/listen" && hasValidID(single.ID)
+}
+
+func peekStreamingMCPPost(r *http.Request) bool {
+	if r == nil || r.Method != http.MethodPost || r.Body == nil {
+		return false
+	}
+	origBody := r.Body
+	prefix, err := io.ReadAll(io.LimitReader(origBody, maxMCPStreamingPeekBytes+1))
+	if err != nil {
+		r.Body = struct {
+			io.Reader
+			io.Closer
+		}{
+			Reader: io.MultiReader(bytes.NewReader(prefix), origBody),
+			Closer: origBody,
+		}
+		return false
+	}
+	if len(prefix) > maxMCPStreamingPeekBytes {
+		r.Body = struct {
+			io.Reader
+			io.Closer
+		}{
+			Reader: io.MultiReader(bytes.NewReader(prefix), origBody),
+			Closer: origBody,
+		}
+		return false
+	}
+	r.Body = io.NopCloser(bytes.NewReader(prefix))
+	_ = origBody.Close()
+	return isStreamingMCPPost(prefix, strings.TrimSpace(r.Header.Get("Mcp-Protocol-Version")))
+}
+
 // FiberHandler mounts the Streamable HTTP MCP handler on Fiber v3, separate from /api/v1 REST routes.
+//
+// For authenticated streaming POST requests (subscriptions/listen), fasthttp's single
+// absolute WriteTimeout is cleared inside authMiddleware strictly AFTER credential
+// and session-ownership verification succeed. Standalone GET /mcp and ordinary JSON
+// POST requests intentionally retain the server's configured WriteTimeout.
 func (s *McpProtocolServer) FiberHandler() fiber.Handler {
 	return adaptor.HTTPHandler(s.ensureHandler())
 }
@@ -138,16 +299,27 @@ func (s *McpProtocolServer) authMiddleware(next http.Handler) http.Handler {
 		}
 		w.Header().Set("X-Request-ID", correlationID)
 
+		clientIP := clientIPFromRequest(r)
 		rawToken := extractMCPCredential(r)
 		if rawToken == "" || !strings.HasPrefix(rawToken, "rfz_mcp_") {
-			s.recordRejectedAuth(r.Context(), correlationID, "missing_credential", "Missing or malformed rfz_mcp_* credential")
+			if allowed, retryAfter := s.allowAuthFailure(clientIP, time.Now().UTC()); !allowed {
+				w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+				writeMCPErrorJSON(w, http.StatusTooManyRequests, "RATE_LIMITED", "Too many authentication failures; please try again later")
+				return
+			}
+			s.logRejectedAuth(correlationID, clientIP, "missing_credential", "Missing or malformed rfz_mcp_* credential")
 			writeMCPErrorJSON(w, http.StatusUnauthorized, "UNAUTHORIZED", "Valid rfz_mcp_* credential required")
 			return
 		}
 
 		agent, scopes, err := s.Service.AuthenticateSecret(r.Context(), rawToken)
 		if err != nil {
-			s.recordRejectedAuth(r.Context(), correlationID, "invalid_credential", sanitizeErrorMessage(err.Error()))
+			if allowed, retryAfter := s.allowAuthFailure(clientIP, time.Now().UTC()); !allowed {
+				w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+				writeMCPErrorJSON(w, http.StatusTooManyRequests, "RATE_LIMITED", "Too many authentication failures; please try again later")
+				return
+			}
+			s.logRejectedAuth(correlationID, clientIP, "invalid_credential", sanitizeErrorMessage(err.Error()))
 			writeMCPErrorJSON(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid, expired, or revoked MCP agent credential")
 			return
 		}
@@ -173,7 +345,7 @@ func (s *McpProtocolServer) authMiddleware(next http.Handler) http.Handler {
 			if info, ok := s.lookupSession(r.Context(), sessionID); ok {
 				if info.AgentID != authCtx.AgentID || info.WorkspaceID != authCtx.WorkspaceID {
 					s.recordRequest(r.Context(), &McpRequestEvent{
-						ID:            uuid.New(),
+						ID:            shared.NewID(),
 						RequestID:     uuid.NewString(),
 						CorrelationID: correlationID,
 						ConnectionID:  &info.ConnectionID,
@@ -196,6 +368,19 @@ func (s *McpProtocolServer) authMiddleware(next http.Handler) http.Handler {
 			if r.Method == http.MethodDelete {
 				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), mcpAuthContextKey{}, authCtx)))
 				s.handleDisconnect(r.Context(), sessionID, authCtx, ConnectionStatusDisconnected, "")
+				return
+			}
+		}
+
+		// Clear fasthttp's single absolute WriteTimeout strictly AFTER authentication
+		// and session-ownership checks succeed, and only for actual streaming POST
+		// requests (subscriptions/listen with valid request ID).
+		if peekStreamingMCPPost(r) {
+			if err := http.NewResponseController(w).SetWriteDeadline(time.Time{}); err != nil {
+				if s.Logger != nil {
+					s.Logger.Warn("failed to disable write deadline for streaming mcp post", "correlation_id", correlationID, "error", err)
+				}
+				writeMCPErrorJSON(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Unable to initialize streaming transport")
 				return
 			}
 		}
@@ -309,6 +494,10 @@ func (s *McpProtocolServer) instrumentMiddleware(auth *authenticatedAgent) mcp.M
 				} else if info, ok := s.lookupSession(ctx, sessionID); ok {
 					id := info.ConnectionID
 					connID = &id
+				} else if method == "tools/call" {
+					// Guard against a race where revocation closed/evicted the session
+					// between authMiddleware and tool execution.
+					return nil, errPermissionDenied("MCP session is closed or revoked")
 				}
 			}
 
@@ -352,11 +541,13 @@ func (s *McpProtocolServer) instrumentMiddleware(auth *authenticatedAgent) mcp.M
 			}
 
 			if sessionID != "" {
-				_ = s.Repository.TouchConnectionActivity(ctx, sessionID, completed)
+				if err := s.Repository.TouchConnectionActivity(ctx, sessionID, completed); err != nil && s.Logger != nil {
+					s.Logger.Warn("failed to update mcp connection activity", "session_id", sessionID, "error", err)
+				}
 			}
 
 			evt := &McpRequestEvent{
-				ID:            uuid.New(),
+				ID:            shared.NewID(),
 				RequestID:     requestID,
 				CorrelationID: authCorrelation(auth),
 				ConnectionID:  connID,
@@ -432,7 +623,7 @@ func (s *McpProtocolServer) ensureConnection(ctx context.Context, sessionID stri
 	}
 
 	conn := &McpAgentConnection{
-		ID:             uuid.New(),
+		ID:             shared.NewID(),
 		SessionID:      sessionID,
 		AgentID:        auth.AgentID,
 		WorkspaceID:    auth.WorkspaceID,
@@ -500,7 +691,7 @@ func (s *McpProtocolServer) captureInitialize(ctx context.Context, sessionID str
 	}
 
 	evt := &McpRequestEvent{
-		ID:            uuid.New(),
+		ID:            shared.NewID(),
 		RequestID:     uuid.NewString(),
 		CorrelationID: auth.CorrelationID,
 		ConnectionID:  connID,
@@ -541,7 +732,9 @@ func (s *McpProtocolServer) handleDisconnect(ctx context.Context, sessionID stri
 	}
 	s.mu.Unlock()
 
-	_ = s.Repository.CloseConnection(ctx, sessionID, status, sanitizeErrorMessage(errMsg), now)
+	if err := s.Repository.CloseConnection(ctx, sessionID, status, sanitizeErrorMessage(errMsg), now); err != nil && s.Logger != nil {
+		s.Logger.Warn("failed to close mcp connection", "session_id", sessionID, "status", status, "error", err)
+	}
 	if _, err := s.Repository.MarkAgentDisconnectedIfIdle(ctx, auth.AgentID, now); err != nil && s.Logger != nil {
 		s.Logger.Warn("failed to update idle agent status on disconnect", "agent_id", auth.AgentID.String(), "error", err)
 	}
@@ -553,7 +746,7 @@ func (s *McpProtocolServer) handleDisconnect(ctx context.Context, sessionID stri
 		}
 	}
 	evt := &McpRequestEvent{
-		ID:            uuid.New(),
+		ID:            shared.NewID(),
 		RequestID:     uuid.NewString(),
 		CorrelationID: auth.CorrelationID,
 		ConnectionID:  connIDPtr,
@@ -640,20 +833,15 @@ func eventTypeFromRecord(evt *McpRequestEvent) string {
 	return fmt.Sprintf("request.%s", evt.Outcome)
 }
 
-func (s *McpProtocolServer) recordRejectedAuth(ctx context.Context, correlationID, code, msg string) {
-	now := time.Now().UTC()
-	s.recordRequest(ctx, &McpRequestEvent{
-		ID:            uuid.New(),
-		RequestID:     uuid.NewString(),
-		CorrelationID: correlationID,
-		EventType:     "auth.rejected",
-		Method:        "auth/verify",
-		Outcome:       OutcomeRejected,
-		ErrorCode:     code,
-		ErrorMessage:  msg,
-		StartedAt:     now,
-		CompletedAt:   &now,
-	})
+func (s *McpProtocolServer) logRejectedAuth(correlationID, clientIP, code, msg string) {
+	if s.Logger != nil {
+		s.Logger.Warn("mcp authentication rejected",
+			"correlation_id", correlationID,
+			"client_ip", clientIP,
+			"error_code", code,
+			"error", sanitizeErrorMessage(msg),
+		)
+	}
 }
 
 func (s *McpProtocolServer) recordRequest(ctx context.Context, evt *McpRequestEvent) {

@@ -1,27 +1,43 @@
-import axios, { AxiosError } from "axios";
 import { z } from "zod";
-import { getApiBaseUrl } from "@/lib/platform";
+import {
+  ApiClientError,
+  apiErrorPayloadSchema,
+  apiErrorResponseSchema,
+  apiRequest,
+  cancelPendingRequests,
+  classifyHttpFailure,
+  clearHttpLogs,
+  createSuccessSchema,
+  formatApiError,
+  getInFlightRequestCount,
+  httpClient,
+  isCancelledError,
+  redactSensitivePayload,
+  refreshCoordinator,
+  setHttpLogListener,
+  type RequestOptions,
+} from "@/services/http";
 import { useInspectorStore } from "@/store/useInspectorStore";
 
-export const apiErrorPayloadSchema = z.object({
-  code: z.string(),
-  message: z.string(),
-  details: z.unknown().nullable().optional(),
-  retryable: z.boolean(),
+setHttpLogListener({
+  onLog: (entry) => useInspectorStore.getState().addLog(entry),
+  onClear: () => useInspectorStore.getState().clearLogs(),
 });
 
-export const apiErrorResponseSchema = z.object({
-  success: z.literal(false),
-  error: apiErrorPayloadSchema,
-  request_id: z.string(),
-});
-
-export const createSuccessSchema = <T extends z.ZodTypeAny>(dataSchema: T) =>
-  z.object({
-    success: z.literal(true),
-    data: dataSchema,
-    request_id: z.string(),
-  });
+export {
+  ApiClientError,
+  apiErrorPayloadSchema,
+  apiErrorResponseSchema,
+  apiRequest,
+  cancelPendingRequests,
+  createSuccessSchema,
+  formatApiError,
+  getInFlightRequestCount,
+  httpClient,
+  isCancelledError,
+  redactSensitivePayload,
+  type RequestOptions,
+};
 
 export const healthSchema = z.object({
   status: z.string(),
@@ -112,354 +128,197 @@ export type CountryOption = z.infer<typeof countrySchema>;
 export type StateOption = z.infer<typeof stateSchema>;
 export type CityOption = z.infer<typeof citySchema>;
 
-export class ApiClientError extends Error {
-  readonly code: string;
-  readonly status: number;
-  readonly requestId: string;
-  readonly details: unknown;
-  readonly retryable: boolean;
+const request = apiRequest;
 
-  constructor(params: {
-    message: string;
-    code: string;
-    status: number;
-    requestId: string;
-    details?: unknown;
-    retryable?: boolean;
-  }) {
-    super(params.message);
-    this.name = "ApiClientError";
-    this.code = params.code;
-    this.status = params.status;
-    this.requestId = params.requestId;
-    this.details = params.details;
-    this.retryable = params.retryable ?? false;
-  }
+type RawLoginOutcome =
+  | { status: "succeeded"; userId: string }
+  | { status: "failed" };
+
+type TerminationMode = "logout" | "account_scoped";
+
+let activeLoginOutcomePromise: Promise<RawLoginOutcome> | null = null;
+
+function createSessionEndingError(message: string): ApiClientError {
+  return new ApiClientError({
+    message,
+    code: "SESSION_ENDING",
+    status: 0,
+    requestId: "",
+    retryable: true,
+  });
 }
 
-export function formatApiError(error: unknown): string {
-  if (error instanceof ApiClientError) {
-    return `${error.code}: ${error.message}`;
-  }
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return "Unexpected error";
+function finalizeConfirmedSessionEnd(): void {
+  refreshCoordinator.invalidateSession();
+  cancelPendingRequests();
+  clearHttpLogs();
 }
 
-function readCookie(name: string): string | null {
-  if (typeof document === "undefined") {
-    return null;
-  }
-  const match = document.cookie
-    .split("; ")
-    .find((row) => row.startsWith(`${name}=`));
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
-}
-
-export const httpClient = axios.create({
-  withCredentials: true,
-  headers: {
-    "Content-Type": "application/json",
-  },
-  timeout: 15000,
-});
-
-httpClient.interceptors.request.use((config) => {
-  const method = (config.method ?? "GET").toUpperCase();
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    const csrf = readCookie("rfz_csrf");
-    if (csrf) {
-      config.headers.set("X-CSRF-Token", csrf);
-    }
-  }
-  return config;
-});
-
-const SENSITIVE_KEY_PARTS = [
-  "token",
-  "secret",
-  "password",
-  "authorization",
-  "cookie",
-  "session",
-  "credential",
-  "apikey",
-  "jwt",
-];
-
-function isSensitiveKey(key: string): boolean {
-  const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return SENSITIVE_KEY_PARTS.some((part) => normalized.includes(part));
-}
-
-export function redactSensitivePayload(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(redactSensitivePayload);
-  }
-  if (value !== null && typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value)) {
-      if (isSensitiveKey(k)) {
-        out[k] = "[REDACTED]";
-      } else {
-        out[k] = redactSensitivePayload(v);
-      }
-    }
-    return out;
-  }
-  return value;
-}
-
-export interface RequestOptions {
-  /** External AbortSignal (e.g. from TanStack Query or component lifecycle). */
-  signal?: AbortSignal;
-  /** Cancel any previous in-flight request sharing the same cancelKey (default: true for GET). */
-  cancelPrevious?: boolean;
-  /** Group key for cancellation (defaults to `${method}:${pathWithoutQuery}`). */
-  cancelKey?: string;
-  /**
-   * When true, this request runs in the background and is NEVER aborted by newer
-   * requests or `cancelPendingRequests()` (e.g. long-running generation tasks).
-   */
-  background?: boolean;
-}
-
-const inFlightControllers = new Map<string, AbortController>();
-
-function defaultCancelKey(method: string, path: string): string {
-  const basePath = path.split("?")[0] ?? path;
-  return `${method}:${basePath}`;
-}
-
-export function isCancelledError(error: unknown): boolean {
-  if (error instanceof ApiClientError && error.code === "CANCELLED") {
-    return true;
-  }
-  if (axios.isCancel(error)) {
-    return true;
-  }
-  if (error instanceof AxiosError && error.code === "ERR_CANCELED") {
-    return true;
-  }
-  if (error instanceof DOMException && error.name === "AbortError") {
-    return true;
-  }
-  return false;
-}
-
-/**
- * Gracefully aborts all tracked non-background in-flight API requests.
- * Background requests (`background: true`) are intentionally left running.
- */
-export function cancelPendingRequests(keyPrefix?: string): number {
-  let cancelled = 0;
-  for (const [key, controller] of inFlightControllers.entries()) {
-    if (!keyPrefix || key.startsWith(keyPrefix)) {
-      controller.abort("navigation");
-      inFlightControllers.delete(key);
-      cancelled++;
-    }
-  }
-  return cancelled;
-}
-
-export function getInFlightRequestCount(): number {
-  return inFlightControllers.size;
-}
-
-export async function apiRequest<T>(
-  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
-  path: string,
-  schema: z.ZodType<T>,
-  data?: unknown,
-  options?: RequestOptions,
+async function executeSessionTermination<T>(
+  mode: TerminationMode,
+  operation: () => Promise<T>,
 ): Promise<T> {
-  const url = `${getApiBaseUrl()}${path}`;
-  const startedAt = performance.now();
-  const recordLog = useInspectorStore.getState().addLog;
-
-  const isBackground = options?.background === true;
-  const shouldCancelPrevious = !isBackground && (options?.cancelPrevious ?? method === "GET");
-  const cancelKey = options?.cancelKey ?? defaultCancelKey(method, path);
-
-  let controller: AbortController | null = null;
-  let detachExternalAbort: (() => void) | null = null;
-  let requestSignal: AbortSignal | undefined = options?.signal;
-
-  if (!isBackground) {
-    if (shouldCancelPrevious) {
-      const existing = inFlightControllers.get(cancelKey);
-      if (existing) {
-        existing.abort("superseded");
-        inFlightControllers.delete(cancelKey);
-      }
-    }
-    controller = new AbortController();
-    inFlightControllers.set(cancelKey, controller);
-    if (options?.signal) {
-      if (options.signal.aborted) {
-        controller.abort(options.signal.reason);
-      } else {
-        const onExternalAbort = () => controller?.abort(options.signal?.reason);
-        options.signal.addEventListener("abort", onExternalAbort, { once: true });
-        detachExternalAbort = () => options.signal?.removeEventListener("abort", onExternalAbort);
-      }
-    }
-    requestSignal = controller.signal;
-  }
-
+  const preTerminationUserId = refreshCoordinator.getActiveUserId();
+  const releaseSessionEnd = refreshCoordinator.beginSessionEnd();
   try {
-    const response = await httpClient.request<unknown>({
-      method,
-      url,
-      data,
-      signal: requestSignal,
-    });
-    const durationMs = Math.round(performance.now() - startedAt);
-    const parsed = createSuccessSchema(schema).safeParse(response.data);
-
-    if (!parsed.success) {
-      recordLog({
-        method,
-        path,
-        status: response.status,
-        ok: false,
-        durationMs,
-        requestId: "",
-        payload: {
-          invalidContract: parsed.error.issues,
-          rawBody: redactSensitivePayload(response.data),
-        },
-      });
-      throw new ApiClientError({
-        message: "Unexpected API response format",
-        code: "CONTRACT_ERROR",
-        status: response.status,
-        requestId: "",
-      });
+    let lastLoginOutcome: RawLoginOutcome | null = null;
+    while (activeLoginOutcomePromise) {
+      const currentLogin = activeLoginOutcomePromise;
+      lastLoginOutcome = await currentLogin;
+      if (activeLoginOutcomePromise === currentLogin) {
+        break;
+      }
     }
 
-    recordLog({
-      method,
-      path,
-      status: response.status,
-      ok: true,
-      durationMs,
-      requestId: parsed.data.request_id,
-      payload: redactSensitivePayload(response.data),
-    });
-    return parsed.data.data;
-  } catch (error) {
-    if (error instanceof ApiClientError) {
-      throw error;
-    }
-
-    if (isCancelledError(error)) {
+    if (
+      mode === "account_scoped" &&
+      lastLoginOutcome?.status === "succeeded" &&
+      lastLoginOutcome.userId !== preTerminationUserId
+    ) {
       throw new ApiClientError({
-        message: "Request cancelled",
-        code: "CANCELLED",
+        message:
+          "Active session changed due to a concurrent login; termination aborted to protect the account",
+        code: "SESSION_CHANGED",
         status: 0,
         requestId: "",
         retryable: false,
       });
     }
 
-    const durationMs = Math.round(performance.now() - startedAt);
-    if (error instanceof AxiosError && error.response) {
-      const rawBody: unknown = error.response.data;
-      const status = error.response.status;
-      const parsedErr = apiErrorResponseSchema.safeParse(rawBody);
-
-      recordLog({
-        method,
-        path,
-        status,
-        ok: false,
-        durationMs,
-        requestId: parsedErr.success ? parsedErr.data.request_id : "",
-        payload: redactSensitivePayload(rawBody),
-      });
-
-      if (parsedErr.success) {
-        throw new ApiClientError({
-          message: parsedErr.data.error.message,
-          code: parsedErr.data.error.code,
-          status,
-          requestId: parsedErr.data.request_id,
-          details: parsedErr.data.error.details,
-          retryable: parsedErr.data.error.retryable,
-        });
-      }
-
-      throw new ApiClientError({
-        message: `Request failed with status ${status}`,
-        code: "HTTP_ERROR",
-        status,
-        requestId: "",
-      });
+    const res = await operation();
+    finalizeConfirmedSessionEnd();
+    return res;
+  } catch (error) {
+    if (error instanceof ApiClientError && classifyHttpFailure(error) === "unauthenticated") {
+      finalizeConfirmedSessionEnd();
     }
-
-    recordLog({
-      method,
-      path,
-      status: 0,
-      ok: false,
-      durationMs,
-      requestId: "",
-      payload: { error: error instanceof Error ? error.message : "Network error" },
-    });
-    throw new ApiClientError({
-      message: "Backend server unreachable",
-      code: "NETWORK_ERROR",
-      status: 0,
-      requestId: "",
-      retryable: true,
-    });
+    throw error;
   } finally {
-    detachExternalAbort?.();
-    if (controller && inFlightControllers.get(cancelKey) === controller) {
-      inFlightControllers.delete(cancelKey);
-    }
+    releaseSessionEnd();
   }
 }
-
-const request = apiRequest;
 
 export const api = {
   getHealth: (options?: RequestOptions) => request("GET", "/health", healthSchema, undefined, options),
 
   register: (payload: { full_name: string; display_name?: string; email: string; password: string }) =>
-    request("POST", "/auth/register", registerResponseSchema, payload),
-  login: (payload: { email: string; password: string }) =>
-    request("POST", "/auth/login", authResponseSchema, payload),
-  logout: async () => {
-    cancelPendingRequests();
-    const res = await request("POST", "/auth/logout", z.object({ logged_out: z.boolean() }));
-    useInspectorStore.getState().clearLogs();
-    return res;
-  },
-  logoutAll: async () => {
-    cancelPendingRequests();
-    const res = await request("POST", "/auth/logout-all", z.object({ logged_out_all: z.boolean() }));
-    useInspectorStore.getState().clearLogs();
-    return res;
-  },
-  verifyEmail: (token: string) =>
-    request("POST", "/auth/verify-email", z.object({ verified: z.boolean() }), { token }),
-  resendVerification: (email: string) =>
-    request("POST", "/auth/resend-verification", z.object({ accepted: z.boolean() }), { email }),
-  forgotPassword: (email: string) =>
-    request("POST", "/auth/forgot-password", z.object({ accepted: z.boolean() }), { email }),
-  deactivateAccount: async () => {
-    cancelPendingRequests();
-    const res = await request("POST", "/auth/deactivate", z.object({ deactivated: z.boolean() }));
-    useInspectorStore.getState().clearLogs();
-    return res;
-  },
+    request("POST", "/auth/register", registerResponseSchema, payload, {
+      skipAuthRefresh: true,
+      retryOnAuthRefresh: false,
+    }),
+  login: async (payload: { email: string; password: string }) => {
+    if (refreshCoordinator.isSessionEnding()) {
+      throw createSessionEndingError("Cannot sign in while session termination is in progress");
+    }
 
-  getMyProfile: (options?: RequestOptions) =>
-    request("GET", "/profiles/me", personalAccountSchema, undefined, options),
+    while (activeLoginOutcomePromise) {
+      await activeLoginOutcomePromise;
+      if (refreshCoordinator.isSessionEnding()) {
+        throw createSessionEndingError("Cannot sign in while session termination is in progress");
+      }
+    }
+
+    const requestEpoch = refreshCoordinator.getSessionEpoch();
+    const rawHttpPromise = request("POST", "/auth/login", authResponseSchema, payload, {
+      skipAuthRefresh: true,
+      retryOnAuthRefresh: false,
+    });
+    const outcomePromise: Promise<RawLoginOutcome> = rawHttpPromise.then(
+      (res) => ({ status: "succeeded", userId: res.user_id }),
+      () => ({ status: "failed" }),
+    );
+    activeLoginOutcomePromise = outcomePromise;
+
+    let res: AuthResponse;
+    try {
+      res = await rawHttpPromise;
+    } finally {
+      if (activeLoginOutcomePromise === outcomePromise) {
+        activeLoginOutcomePromise = null;
+      }
+    }
+
+    if (
+      requestEpoch !== refreshCoordinator.getSessionEpoch() ||
+      refreshCoordinator.isSessionEnding()
+    ) {
+      throw createSessionEndingError("Login was superseded by session termination");
+    }
+    refreshCoordinator.setActiveUserId(res.user_id);
+    return res;
+  },
+  logout: (options?: RequestOptions) =>
+    executeSessionTermination("logout", () =>
+      request(
+        "POST",
+        "/auth/logout",
+        z.object({ logged_out: z.boolean() }),
+        undefined,
+        {
+          cancelPrevious: false,
+          ...options,
+          skipAuthRefresh: true,
+          retryOnAuthRefresh: false,
+        },
+      ),
+    ),
+  logoutAll: (options?: RequestOptions) =>
+    executeSessionTermination("account_scoped", () =>
+      request(
+        "POST",
+        "/auth/logout-all",
+        z.object({ logged_out_all: z.boolean() }),
+        undefined,
+        {
+          cancelPrevious: false,
+          ...options,
+          skipAuthRefresh: true,
+          retryOnAuthRefresh: false,
+        },
+      ),
+    ),
+  verifyEmail: (token: string) =>
+    request("POST", "/auth/verify-email", z.object({ verified: z.boolean() }), { token }, {
+      skipAuthRefresh: true,
+      retryOnAuthRefresh: false,
+    }),
+  resendVerification: (email: string) =>
+    request("POST", "/auth/resend-verification", z.object({ accepted: z.boolean() }), { email }, {
+      skipAuthRefresh: true,
+      retryOnAuthRefresh: false,
+    }),
+  forgotPassword: (email: string) =>
+    request("POST", "/auth/forgot-password", z.object({ accepted: z.boolean() }), { email }, {
+      skipAuthRefresh: true,
+      retryOnAuthRefresh: false,
+    }),
+  deactivateAccount: (options?: RequestOptions) =>
+    executeSessionTermination("account_scoped", () =>
+      request(
+        "POST",
+        "/auth/deactivate",
+        z.object({ deactivated: z.boolean() }),
+        undefined,
+        {
+          cancelPrevious: false,
+          ...options,
+          skipAuthRefresh: true,
+          retryOnAuthRefresh: false,
+        },
+      ),
+    ),
+
+  getMyProfile: async (options?: RequestOptions) => {
+    const requestEpoch = refreshCoordinator.getSessionEpoch();
+    const profile = await request("GET", "/profiles/me", personalAccountSchema, undefined, options);
+    if (
+      requestEpoch === refreshCoordinator.getSessionEpoch() &&
+      !refreshCoordinator.isSessionEnding()
+    ) {
+      refreshCoordinator.setActiveUserId(profile.user_id);
+    }
+    return profile;
+  },
   updateMyProfile: (
     payload: {
       full_name?: string;

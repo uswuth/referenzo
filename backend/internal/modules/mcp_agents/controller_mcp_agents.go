@@ -3,6 +3,7 @@ package mcpagents
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -15,8 +16,9 @@ type McpAgentController struct {
 	Events    EventPublisher           `di.inject:"mcp_agents.events"`
 	Validator *shared.Validator        `di.inject:"shared.validator"`
 
-	ctxMu       sync.RWMutex
-	shutdownCtx context.Context
+	ctxMu             sync.RWMutex
+	shutdownCtx       context.Context
+	heartbeatInterval time.Duration
 }
 
 // SetShutdownContext attaches an application-scoped context that terminates
@@ -32,6 +34,24 @@ func (ctrl *McpAgentController) getShutdownContext() context.Context {
 	ctx := ctrl.shutdownCtx
 	ctrl.ctxMu.RUnlock()
 	return ctx
+}
+
+// SetSSEHeartbeatInterval overrides the default Observatory SSE heartbeat interval.
+// A non-positive duration restores defaultSSEHeartbeatInterval.
+func (ctrl *McpAgentController) SetSSEHeartbeatInterval(d time.Duration) {
+	ctrl.ctxMu.Lock()
+	ctrl.heartbeatInterval = d
+	ctrl.ctxMu.Unlock()
+}
+
+func (ctrl *McpAgentController) getSSEHeartbeatInterval() time.Duration {
+	ctrl.ctxMu.RLock()
+	d := ctrl.heartbeatInterval
+	ctrl.ctxMu.RUnlock()
+	if d <= 0 {
+		return sseHeartbeatInterval
+	}
+	return d
 }
 
 func (ctrl *McpAgentController) Register(c fiber.Ctx) error {

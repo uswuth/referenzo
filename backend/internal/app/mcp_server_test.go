@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -41,28 +40,31 @@ func (rt *bearerRoundTripper) RoundTrip(req *http.Request) (*http.Response, erro
 func newMCPTestApp(t *testing.T) (*app.Application, *httptest.Server, *mcpagents.McpProtocolServer, mcpagents.McpAgentRepositoryInterface, mcpagents.McpAgentServiceInterface, mcpagents.EventPublisher, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	cfg := config.Config{
-		AppName:        "referenzo-mcp-test",
-		AppVersion:     "0.1.0",
-		Env:            "test",
-		Host:           "127.0.0.1",
-		Port:           "0",
-		LogLevel:       "error",
-		DBDriver:       "sqlite",
-		DatabasePath:   filepath.Join(t.TempDir(), "mcp-test.db"),
-		CORSOrigins:    []string{"http://localhost:5173"},
-		DBMaxOpenConns: 1,
-		DBMaxIdleConns: 1,
-		JWTSecret:      "test-secret-key-must-be-at-least-32-bytes-long",
-		JWTIssuer:      "referenzo",
-		JWTAudience:    "referenzo-api",
-		CookieSameSite: "Lax",
+		AppName:            "referenzo-mcp-test",
+		AppVersion:         "0.1.0",
+		Env:                "test",
+		Host:               "127.0.0.1",
+		Port:               "0",
+		LogLevel:           "error",
+		CORSOrigins:        []string{"http://localhost:5173"},
+		DBMaxOpenConns:     8,
+		DBMaxIdleConns:     4,
+		JWTSecret:          "test-secret-key-must-be-at-least-32-bytes-long",
+		JWTIssuer:          "referenzo",
+		JWTAudience:        "referenzo-api",
+		AbsoluteSessionTTL: 90 * 24 * time.Hour,
+		CookieSameSite:     "Lax",
 	}
 
-	application, err := app.New(cfg)
+	application, err := app.NewTestAppWithPostgres(t, cfg)
 	if err != nil {
 		t.Fatalf("app.New failed: %v", err)
 	}
-	t.Cleanup(func() { _ = application.Shutdown(context.Background()) })
+	app.CleanupTestData(t, application.DB)
+	t.Cleanup(func() {
+		app.CleanupTestData(t, application.DB)
+		_ = application.Shutdown(context.Background())
+	})
 
 	mcpServer, err := shared.Resolve[*mcpagents.McpProtocolServer](shared.BeanMcpProtocolServer)
 	if err != nil {
@@ -100,6 +102,9 @@ func newMCPTestApp(t *testing.T) (*app.Application, *httptest.Server, *mcpagents
 	}
 	if err := application.DB.Exec("UPDATE user_emails SET verified = ?, verified_at = ? WHERE user_id = ?", true, time.Now().UTC(), ownerID.String()).Error; err != nil {
 		t.Fatalf("verify owner email: %v", err)
+	}
+	if err := application.DB.Exec("UPDATE users SET status = ? WHERE id = ?", "active", ownerID.String()).Error; err != nil {
+		t.Fatalf("activate owner user: %v", err)
 	}
 	ws, err := wsSvc.Create(context.Background(), ownerID, workspaces.CreateWorkspaceRequest{
 		Name: "MCP Test Workspace",

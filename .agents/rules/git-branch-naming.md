@@ -1,59 +1,48 @@
-# Git Branch Naming Rules
+# Git Branch & Workflow Rules
 
-Mandatory rules for creating Git branches in Referenzo.
+Keep branching simple. Reuse the two domain branches instead of creating new unique branches for every task.
 
-## Format
+## Branches
 
 ```text
-<type>/<short-slug>
+main
+ ├── feat/backend    (all backend work — reused continuously)
+ └── feat/frontend   (all frontend work — reused continuously)
 ```
 
-Allowed types: `feat`, `fix`, `refactor`, `chore`, `docs`, `test`, `ci`, `perf`.
+1. **Backend tasks** (Go, DB, migrations, API, middleware, auth): work on `feat/backend`.
+2. **Frontend tasks** (React, TypeScript, UI, routing, state, tests): work on `feat/frontend`.
+3. **Never leave dead task branches** — reuse `feat/backend` and `feat/frontend`.
+4. **Never mix** unrelated backend and frontend changes on the same branch.
 
-## Rules
+## Issue-First Workflow
 
-1. **Keep it short and professional:** Use lowercase `kebab-case`, **2–4 words max** after the prefix (aim for ≤ 30 characters total).
-2. **Do not expose sensitive or verbose details:** Never put full task descriptions, security/audit finding details, vulnerability names, internal secrets, or long explanations in branch names.
-3. **Prefer neutral, optimal scopes:** Name the area or high-level intent, not the implementation steps or bug specifics. Anyone viewing the branch list should see clean organization without sensitive context leaking.
-4. **No redundant words:** Avoid filler like `update-`, `implement-`, `for-the-`, `and-`, `new-`, `wip-`, or dates.
+- Create a GitHub Issue for every feature, implementation task, or bug fix.
+- Reference it in commit messages and PRs (`Refs: #<number>` or `Closes: #<number>`).
 
-## Examples
+## Backend + Frontend Tasks
 
-| Avoid (verbose / exposes details) | Use instead |
-| --- | --- |
-| `fix/auth-token-bypass-in-middleware-and-nil-workspace-check` | `fix/auth-checks` |
-| `feat/add-dynamic-mcp-agent-avatar-with-dashboard-icons` | `feat/agent-avatars` |
-| `refactor/move-actor-type-out-of-context-spaces-into-security` | `refactor/security-layer` |
-| `ci/cache-staticcheck-and-govulncheck-binaries-in-github-actions` | `ci/workflow-cache` |
-| `docs/create-frontend-component-standards-and-agent-rules` | `docs/component-standards` |
+When a task needs changes in **both** backend and frontend, do **one domain at a time**:
+
+1. **Plan first:** Write one implementation plan covering both backend and frontend scope, API contracts, and the GitHub Issue(s).
+2. **Backend first (`feat/backend`):**
+   - Switch to `feat/backend` and pull latest.
+   - Implement, run tests/vet/build, then **commit and push** to `origin`.
+3. **Switch & sync to Frontend (`feat/frontend`):**
+   - Never switch with uncommitted changes.
+   - Switch to `feat/frontend`, pull latest, and pull/merge `feat/backend` so API contracts match.
+   - Read the GitHub Issue before coding.
+4. **Frontend next (`feat/frontend`):**
+   - Implement, run typecheck/lint/tests/build, then **commit and push** to `origin`.
+5. **Same cycle every time:** `Issue → Plan → Branch → Implement → Verify → Commit & Push → Review/Merge`.
+6. **Merge to `main`:** Only merge into `main` once **both** `feat/backend` and `feat/frontend` pass all checks (tests, lint, typecheck, build, CI).
 
 ## Commit Messages
 
-Apply the same clean, professional standard to every commit: short, neutral title and structured details in the body.
-
 ```bash
-git commit -m "<type>(<scope>): <short neutral title>" -m "<details, bullet list, and refs>"
+git commit -m "<type>(<scope>): <short neutral title>" -m "<details, bullet list, and Refs: #issue>"
 ```
 
-### Rules
-
-1. **Title (`-m` #1):**
-   - Use Conventional Commits: `<type>(<scope>): <short summary>` (or `<type>: <short summary>` when no narrow scope applies).
-   - Keep it concise (**≤ 50–72 characters**), imperative mood, lowercase, no trailing period.
-   - Same privacy/clarity standard as branches: do not cram implementation specifics, audit findings, or sensitive details into the title.
-2. **Description (`-m` #2):**
-   - Put the context, change listing (bullet points), verification notes, and issue/PR references here.
-   - Use clear bullet points (`- ...`) so history is scannable without bloating the subject line.
-   - Never include secrets, tokens, or credentials.
-
-### Example
-
-```bash
-git commit \
-  -m "ci(backend): cache pinned analysis tools" \
-  -m "- Enable explicit Go module/build caching in setup-go
-- Cache staticcheck and govulncheck binaries in ~/go/bin
-- Pin tool versions in job env to keep cache keys in sync
-
-Refs: backend-ci, backend-postgres-ci"
-```
+- Keep the title concise (≤ 72 chars), imperative, lowercase, no trailing period.
+- Put bullet points, verification notes, and issue references in the body.
+- Never include secrets, tokens, or credentials.

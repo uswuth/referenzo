@@ -48,9 +48,7 @@ func main() {
 
 	cfg := config.Load()
 	db, err := database.New(database.Options{
-		Driver:          cfg.DBDriver,
 		URL:             cfg.DatabaseURL,
-		Path:            cfg.DatabasePath,
 		MaxOpenConns:    cfg.DBMaxOpenConns,
 		MaxIdleConns:    cfg.DBMaxIdleConns,
 		ConnMaxLifetime: cfg.DBConnMaxLife,
@@ -61,21 +59,6 @@ func main() {
 		os.Exit(1)
 	}
 	defer func() { _ = database.Close(db) }()
-
-	if err := database.Migrate(db,
-		&geography.Country{},
-		&geography.CountryCallingCode{},
-		&geography.State{},
-		&geography.County{},
-		&geography.City{},
-		&geography.PostalCode{},
-		&geography.Timezone{},
-		&geography.CountryTimezone{},
-		&geography.GeoImport{},
-	); err != nil {
-		fmt.Fprintf(os.Stderr, "migrate geography tables: %v\n", err)
-		os.Exit(1)
-	}
 
 	repo := &geography.GeographyRepository{DB: db}
 	summary, err := repo.ReplaceDatasetStream(ctx, "dr5hn/countries-states-cities-database", *license, *version, func(consume func(geography.ImportCountryInput) error) error {

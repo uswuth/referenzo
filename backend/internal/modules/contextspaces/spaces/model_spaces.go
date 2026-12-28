@@ -29,8 +29,8 @@ const (
 // ContextSpace represents an independent knowledge domain inside a Workspace.
 // It is a container that owns exactly one ContextGraph; it is not itself a graph node.
 type ContextSpace struct {
-	ID            uuid.UUID            `gorm:"type:text;primaryKey"`
-	WorkspaceID   uuid.UUID            `gorm:"type:text;not null;uniqueIndex:idx_cs_ws_slug,priority:1;index:idx_cs_ws_status_order,priority:1"`
+	ID            uuid.UUID            `gorm:"type:uuid;primaryKey"`
+	WorkspaceID   uuid.UUID            `gorm:"type:uuid;not null;uniqueIndex:idx_cs_ws_slug,priority:1;index:idx_cs_ws_status_order,priority:1"`
 	Workspace     workspaces.Workspace `gorm:"foreignKey:WorkspaceID;references:ID;constraint:OnDelete:CASCADE"`
 	Name          string               `gorm:"type:text;not null"`
 	Slug          string               `gorm:"type:text;not null;uniqueIndex:idx_cs_ws_slug,priority:2"`
@@ -39,7 +39,7 @@ type ContextSpace struct {
 	Color         string               `gorm:"type:text;not null;default:''"`
 	SortOrder     int                  `gorm:"not null;default:0;index:idx_cs_ws_status_order,priority:3"`
 	Status        Status               `gorm:"type:text;not null;default:'active';index:idx_cs_ws_status_order,priority:2"`
-	CreatedBy     uuid.UUID            `gorm:"type:text;not null;index"`
+	CreatedBy     uuid.UUID            `gorm:"type:uuid;not null;index"`
 	CreatedByType secid.ActorType      `gorm:"type:text;not null;default:'admin'"`
 	CreatedAt     time.Time            `gorm:"not null"`
 	UpdatedAt     time.Time            `gorm:"not null"`
@@ -50,10 +50,10 @@ func (ContextSpace) TableName() string { return "context_spaces" }
 
 // ContextGraph is the minimal 1:1 graph container owned by a single ContextSpace.
 type ContextGraph struct {
-	ID             uuid.UUID    `gorm:"type:text;primaryKey"`
-	ContextSpaceID uuid.UUID    `gorm:"type:text;not null;uniqueIndex"`
+	ID             uuid.UUID    `gorm:"type:uuid;primaryKey"`
+	ContextSpaceID uuid.UUID    `gorm:"type:uuid;not null;uniqueIndex"`
 	ContextSpace   ContextSpace `gorm:"foreignKey:ContextSpaceID;references:ID;constraint:OnDelete:CASCADE"`
-	WorkspaceID    uuid.UUID    `gorm:"type:text;not null;index"`
+	WorkspaceID    uuid.UUID    `gorm:"type:uuid;not null;index"`
 	GraphVersion   int64        `gorm:"not null;default:1"`
 	CreatedAt      time.Time    `gorm:"not null"`
 	UpdatedAt      time.Time    `gorm:"not null"`

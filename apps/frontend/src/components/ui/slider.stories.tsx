@@ -6,7 +6,7 @@ const meta = {
   component: Slider,
   tags: ["ai-generated"],
   args: {
-    "aria-label": "Grid density",
+    "aria-label": "Grid size",
     defaultValue: [40],
     max: 100,
     step: 1,

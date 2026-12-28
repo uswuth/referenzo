@@ -27,7 +27,7 @@ type McpAgentRepositoryInterface interface {
 	ListActiveCredentialsByAgentIDs(ctx context.Context, agentIDs []string) (map[string]McpCredential, error)
 	FindCredentialByHash(ctx context.Context, secretHash string) (*McpCredential, *McpAgent, error)
 	RotateCredential(ctx context.Context, agentID uuid.UUID, next *McpCredential, evt *McpConnectionEvent, now time.Time) error
-	RevokeAgent(ctx context.Context, agentID uuid.UUID, evt *McpConnectionEvent, now time.Time) error
+	RevokeAgent(ctx context.Context, agentID uuid.UUID, evt *McpConnectionEvent, now time.Time) ([]McpAgentConnection, error)
 	ReplacePermissions(ctx context.Context, agentID uuid.UUID, perms []McpPermission, evt *McpConnectionEvent) error
 	ListCatalog(ctx context.Context) ([]McpAgentCatalog, error)
 	FindCatalogBySlug(ctx context.Context, slug string) (*McpAgentCatalog, error)
@@ -205,8 +205,9 @@ func (r *McpAgentRepository) RotateCredential(ctx context.Context, agentID uuid.
 	})
 }
 
-func (r *McpAgentRepository) RevokeAgent(ctx context.Context, agentID uuid.UUID, evt *McpConnectionEvent, now time.Time) error {
-	return r.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+func (r *McpAgentRepository) RevokeAgent(ctx context.Context, agentID uuid.UUID, evt *McpConnectionEvent, now time.Time) ([]McpAgentConnection, error) {
+	var closed []McpAgentConnection
+	err := r.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&McpCredential{}).Where("agent_id = ? AND revoked_at IS NULL", agentID.String()).Update("revoked_at", now).Error; err != nil {
 			return err
 		}
@@ -216,6 +217,22 @@ func (r *McpAgentRepository) RevokeAgent(ctx context.Context, agentID uuid.UUID,
 		}).Error; err != nil {
 			return err
 		}
+		if err := tx.Where("agent_id = ? AND disconnected_at IS NULL", agentID.String()).Find(&closed).Error; err != nil {
+			return err
+		}
+		if len(closed) > 0 {
+			if err := tx.Model(&McpAgentConnection{}).
+				Where("agent_id = ? AND disconnected_at IS NULL", agentID.String()).
+				Updates(map[string]any{
+					"status":            ConnectionStatusDisconnected,
+					"disconnect_reason": "agent_revoked",
+					"error_message":     "agent revoked",
+					"disconnected_at":   now,
+					"last_activity_at":  now,
+				}).Error; err != nil {
+				return err
+			}
+		}
 		if evt != nil {
 			if err := tx.Create(evt).Error; err != nil {
 				return err
@@ -223,6 +240,10 @@ func (r *McpAgentRepository) RevokeAgent(ctx context.Context, agentID uuid.UUID,
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return closed, nil
 }
 
 func (r *McpAgentRepository) ReplacePermissions(ctx context.Context, agentID uuid.UUID, perms []McpPermission, evt *McpConnectionEvent) error {

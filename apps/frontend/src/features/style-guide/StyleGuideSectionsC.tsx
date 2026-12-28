@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Command as CommandIcon, Layers, LayoutGrid, Plus, Settings, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, Command as CommandIcon, Plus, Settings, Sparkles, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -35,7 +35,7 @@ import { Flip, gsap, shouldReduceMotion, useGSAP } from "@/lib/motion";
 import { useAppearanceStore } from "@/store/useAppearanceStore";
 
 export function StyleGuideSectionsC() {
-  const { density, setDensity, reducedMotion } = useAppearanceStore();
+  const { reducedMotion } = useAppearanceStore();
   const [sliderValue, setSliderValue] = useState([68]);
   const [switchChecked, setSwitchChecked] = useState(true);
   const [checkboxChecked, setCheckboxChecked] = useState(true);
@@ -135,7 +135,7 @@ export function StyleGuideSectionsC() {
                   <SelectValue placeholder="Select profile" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="compact">Compact Profile</SelectItem>
+                  <SelectItem value="minimal">Minimal Profile</SelectItem>
                   <SelectItem value="standard">Standard Profile</SelectItem>
                   <SelectItem value="full">Full Subtree</SelectItem>
                 </SelectContent>
@@ -309,7 +309,7 @@ export function StyleGuideSectionsC() {
                 <td className="text-right font-mono">310</td>
               </tr>
               <tr className="h-[var(--rfz-row-height)]">
-                <td className="pr-4 font-mono text-[var(--rfz-fg)]">ui.density.lyra</td>
+                <td className="pr-4 font-mono text-[var(--rfz-fg)]">ui.tokens.override</td>
                 <td className="pr-4">/override depth=1</td>
                 <td className="pr-4"><Badge variant="warning">Overridden</Badge></td>
                 <td className="text-right font-mono">195</td>
@@ -377,7 +377,7 @@ export function StyleGuideSectionsC() {
               }`}
             >
               <p className="text-xs font-medium text-[var(--rfz-fg)]">
-                Contextual Node Drawer ({expandedCard ? "Expanded" : "Compact"})
+                Contextual Node Drawer ({expandedCard ? "Expanded" : "Collapsed"})
               </p>
               {expandedCard ? (
                 <p className="mt-2 text-xs leading-relaxed text-[var(--rfz-fg-muted)]">
@@ -392,67 +392,10 @@ export function StyleGuideSectionsC() {
 
       <Separator />
 
-      {/* SECTION 11 — LAYOUT DENSITY COMPARISON */}
-      <section id="sec-11" className="rfz-reveal py-16 space-y-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--rfz-fg-muted)]">
-              11 / Layout Density Comparison
-            </span>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--rfz-fg)]">
-              Comfortable vs. Compact
-            </h2>
-          </div>
-
-          <div className="inline-flex rounded-[var(--rfz-radius-md)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-secondary)] p-1">
-            <Button
-              size="sm"
-              variant={density === "mira" ? "default" : "ghost"}
-              onClick={() => setDensity("mira")}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" /> Comfortable
-            </Button>
-            <Button
-              size="sm"
-              variant={density === "lyra" ? "default" : "ghost"}
-              onClick={() => setDensity("lyra")}
-            >
-              <Layers className="h-3.5 w-3.5" /> Compact
-            </Button>
-          </div>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div data-density="mira" className="rounded-[var(--rfz-radius-lg)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-workspace)] p-4">
-            <div className="mb-3 flex items-center justify-between font-mono text-[11px] text-[var(--rfz-fg-muted)]">
-              <span>MIRA · Separated Panels</span>
-              <span>gap: 16px · radius: 12px</span>
-            </div>
-            <div className="grid grid-cols-2 gap-[var(--rfz-panel-gap)]">
-              <div className="rfz-panel text-xs">Navigation Tree</div>
-              <div className="rfz-panel text-xs">Node Inspector</div>
-            </div>
-          </div>
-
-          <div data-density="lyra" className="rounded-[var(--rfz-radius-lg)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-workspace)] p-4">
-            <div className="mb-3 flex items-center justify-between font-mono text-[11px] text-[var(--rfz-fg-muted)]">
-              <span>LYRA · Integrated Panes</span>
-              <span>gap: 0px · radius: 0px</span>
-            </div>
-            <div className="grid grid-cols-2 gap-[var(--rfz-panel-gap)]">
-              <div className="rfz-panel border-r-0 text-xs">Navigation Tree</div>
-              <div className="rfz-panel text-xs">Node Inspector</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <Separator />
-
-      {/* SECTION 12 — DESIGN PRINCIPLES & DO / DON'T GUIDELINES */}
+      {/* SECTION 11 — DESIGN PRINCIPLES & DO / DON'T GUIDELINES */}
       <section id="sec-12" className="rfz-reveal py-16 space-y-8">
         <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--rfz-fg-muted)]">
-          12 / Usage Guidelines (Do &amp; Don&apos;t)
+          11 / Usage Guidelines (Do &amp; Don&apos;t)
         </span>
 
         <div className="grid gap-6 md:grid-cols-2">
@@ -473,7 +416,7 @@ export function StyleGuideSectionsC() {
             </div>
             <ul className="space-y-2 text-xs text-[var(--rfz-fg-secondary)]">
               <li>• Never hardcode hex colors or raw Tailwind slate/zinc palette classes in features.</li>
-              <li>• Never scale the entire UI via CSS <code>zoom</code>/<code>transform</code> for Compact mode.</li>
+              <li>• Never introduce UI density modes or scale the UI via CSS <code>zoom</code>/<code>transform</code>.</li>
               <li>• Never run continuous GSAP animations when <code>reducedMotion</code> is enabled.</li>
             </ul>
           </div>

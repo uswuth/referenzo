@@ -14,6 +14,7 @@ import (
 	"referenzo/backend/internal/middleware"
 	"referenzo/backend/internal/modules/auth"
 	"referenzo/backend/internal/modules/contextspaces"
+	"referenzo/backend/internal/modules/desktopauth"
 	"referenzo/backend/internal/modules/geography"
 	"referenzo/backend/internal/modules/health"
 	"referenzo/backend/internal/modules/identity"
@@ -44,6 +45,7 @@ func AllModels() []any {
 		&sessions.RefreshToken{},
 		&sessions.SessionDevice{},
 		&sessions.AuthenticationEvent{},
+		&desktopauth.DesktopAuthTransaction{},
 		&profiles.UserProfile{},
 		&profiles.UserAddress{},
 		&geography.Country{},
@@ -70,7 +72,7 @@ func AllModels() []any {
 	return append(models, contextspaces.AllModels()...)
 }
 
-func initializeContainer(cfg config.Config) (*Application, error) {
+func initializeContainer(cfg config.Config, injectedDB *gorm.DB) (*Application, error) {
 	di.Close()
 
 	cfgCopy := cfg
@@ -85,23 +87,20 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 		NoColor: cfgCopy.LogNoColor,
 	})
 
-	db, err := database.New(database.Options{
-		Driver:          cfgCopy.DBDriver,
-		URL:             cfgCopy.DatabaseURL,
-		Path:            cfgCopy.DatabasePath,
-		MaxOpenConns:    cfgCopy.DBMaxOpenConns,
-		MaxIdleConns:    cfgCopy.DBMaxIdleConns,
-		ConnMaxLifetime: cfgCopy.DBConnMaxLife,
-		LogLevel:        cfgCopy.LogLevel,
-		Logger:          log,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("initialize database: %w", err)
-	}
-
-	if err := database.Migrate(db, AllModels()...); err != nil {
-		_ = database.Close(db)
-		return nil, fmt.Errorf("auto-migrate database schemas: %w", err)
+	db := injectedDB
+	if db == nil {
+		var err error
+		db, err = database.New(database.Options{
+			URL:             cfgCopy.DatabaseURL,
+			MaxOpenConns:    cfgCopy.DBMaxOpenConns,
+			MaxIdleConns:    cfgCopy.DBMaxIdleConns,
+			ConnMaxLifetime: cfgCopy.DBConnMaxLife,
+			LogLevel:        cfgCopy.LogLevel,
+			Logger:          log,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("initialize database: %w", err)
+		}
 	}
 
 	validator := shared.NewValidator()
@@ -145,6 +144,7 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 		sessions.RegisterBeans,
 		profiles.RegisterBeans,
 		auth.RegisterBeans,
+		desktopauth.RegisterBeans,
 		geography.RegisterBeans,
 		workspaces.RegisterBeans,
 		mcpagents.RegisterBeans,
@@ -187,6 +187,10 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 	if err != nil {
 		return nil, err
 	}
+	desktopAuthCtrl, err := shared.Resolve[*desktopauth.DesktopAuthController](shared.BeanDesktopAuthController)
+	if err != nil {
+		return nil, err
+	}
 	profileCtrl, err := shared.Resolve[*profiles.ProfileController](shared.BeanProfileController)
 	if err != nil {
 		return nil, err
@@ -207,10 +211,15 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 	if err != nil {
 		return nil, err
 	}
+	mcpSvc, err := shared.Resolve[*mcpagents.McpAgentService](shared.BeanMcpAgentService)
+	if err != nil {
+		return nil, err
+	}
 	mcpServer, err := shared.Resolve[*mcpagents.McpProtocolServer](shared.BeanMcpProtocolServer)
 	if err != nil {
 		return nil, err
 	}
+	mcpSvc.SetSessionEvictor(mcpServer.EvictSession)
 	mcpRepo, err := shared.Resolve[*mcpagents.McpAgentRepository](shared.BeanMcpAgentRepository)
 	if err != nil {
 		return nil, err
@@ -267,6 +276,7 @@ func initializeContainer(cfg config.Config) (*Application, error) {
 	api.Use(publicRateLimit)
 	health.RegisterRoutes(api, healthCtrl)
 	auth.RegisterRoutes(api, authCtrl, authMW, authRateLimit)
+	desktopauth.RegisterRoutes(api, desktopAuthCtrl, authMW, authRateLimit)
 	sessions.RegisterRoutes(api, sessionCtrl, authMW)
 	profiles.RegisterRoutes(api, profileCtrl, authMW)
 	geography.RegisterRoutes(api, geoCtrl)

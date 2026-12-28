@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
 	"referenzo/backend/assets"
 	"referenzo/backend/internal/shared"
 )
@@ -94,7 +92,7 @@ func loadCatalogEntriesFromManifest(now time.Time) ([]McpAgentCatalog, error) {
 			agentType = "coding_harness"
 		}
 		entries = append(entries, McpAgentCatalog{
-			ID:            uuid.New(),
+			ID:            shared.NewID(),
 			Slug:          slug,
 			CanonicalName: strings.TrimSpace(item.CanonicalName),
 			Vendor:        strings.TrimSpace(item.Vendor),

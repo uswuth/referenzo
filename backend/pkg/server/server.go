@@ -40,3 +40,8 @@ func (s *Server) Shutdown(ctx context.Context) error {
 func (s *Server) LogError(msg string, err error) {
 	s.app.Logger.Error(msg, "error", err)
 }
+
+func (s *Server) RunSeeds(ctx context.Context) error {
+	_, err := s.app.RunSeeds(ctx)
+	return err
+}

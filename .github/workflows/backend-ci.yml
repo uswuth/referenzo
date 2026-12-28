@@ -23,27 +23,42 @@ jobs:
     name: Format, Vet, Race Tests, Build & Static Analysis
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: referenzo
+          POSTGRES_PASSWORD: referenzo_ci_test_only
+          POSTGRES_DB: referenzo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U referenzo -d referenzo_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     env:
       STATICCHECK_VERSION: v0.6.1
       GOVULNCHECK_VERSION: v1.1.4
       GOLANGCI_LINT_VERSION: v2.16.0
+      TEST_DATABASE_URL: postgres://referenzo:referenzo_ci_test_only@127.0.0.1:5432/referenzo_test?sslmode=disable
     defaults:
       run:
         working-directory: backend
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
           cache: true
           cache-dependency-path: backend/go.sum
 
       - name: Cache pinned Go analysis tools
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/go/bin/staticcheck
@@ -62,8 +77,10 @@ jobs:
       - name: Run go vet
         run: go vet ./...
 
-      - name: Run unit & SQLite integration tests with race detector
-        run: go test -race -count=1 -timeout=5m ./...
+      - name: Run tests with race detector (PostgreSQL 17)
+        env:
+          CGO_ENABLED: "1"
+        run: go test -p 1 -race -count=1 -timeout=5m ./...
 
       - name: Build server binary
         run: go build -o /dev/null ./cmd/server
@@ -76,7 +93,7 @@ jobs:
           staticcheck ./...
 
       - name: Run golangci-lint (pinned)
-        uses: golangci/golangci-lint-action@v7
+        uses: golangci/golangci-lint-action@v10
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
           working-directory: backend

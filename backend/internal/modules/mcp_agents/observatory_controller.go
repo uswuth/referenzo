@@ -198,6 +198,13 @@ func (ctrl *McpAgentController) StreamObservatoryEvents(c fiber.Ctx) error {
 		}
 	}
 
+	// Disable fasthttp's single absolute write deadline for this long-lived SSE stream.
+	// Liveness is bounded by the periodic heartbeat writer (and shutdownCtx), which
+	// terminates the stream and runs deferred cleanup on write error.
+	if err := c.RequestCtx().SetWriteDeadline(time.Time{}); err != nil {
+		return shared.NewInternalError(fmt.Errorf("disable write deadline for sse stream: %w", err))
+	}
+
 	c.Set(fiber.HeaderContentType, "text/event-stream; charset=utf-8")
 	c.Set(fiber.HeaderCacheControl, "no-cache, no-store, must-revalidate")
 	c.Set(fiber.HeaderConnection, "keep-alive")
@@ -205,6 +212,7 @@ func (ctrl *McpAgentController) StreamObservatoryEvents(c fiber.Ctx) error {
 
 	wsIDStr := wsID.String()
 	events := ctrl.Events
+	heartbeatInterval := ctrl.getSSEHeartbeatInterval()
 
 	// Subscribe before streaming so events emitted right after replay aren't missed.
 	var ch <-chan AgentEvent
@@ -260,7 +268,7 @@ func (ctrl *McpAgentController) StreamObservatoryEvents(c fiber.Ctx) error {
 			}
 		}
 
-		ticker := time.NewTicker(sseHeartbeatInterval)
+		ticker := time.NewTicker(heartbeatInterval)
 		defer ticker.Stop()
 
 		for {

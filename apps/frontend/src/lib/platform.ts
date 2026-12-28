@@ -1,3 +1,8 @@
+import { getApiBaseUrl } from "@/app/config/env";
+import type { DesktopAuthBindings } from "@/lib/desktopAuthBridge";
+
+export { getApiBaseUrl };
+
 export type RuntimeTarget = "desktop" | "web";
 
 export interface PlatformInfo {
@@ -8,6 +13,7 @@ export interface PlatformInfo {
 
 interface WailsDesktopBridge {
   GetAppInfo?: () => Promise<{ version: string; apiBaseUrl: string; platform: string }>;
+  auth?: DesktopAuthBindings;
 }
 
 declare global {
@@ -21,14 +27,6 @@ export function detectRuntimeTarget(): RuntimeTarget {
     return "desktop";
   }
   return "web";
-}
-
-export function getApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
-  if (configured && configured.trim().length > 0) {
-    return configured.replace(/\/$/, "");
-  }
-  return "/api/v1";
 }
 
 export async function getPlatformInfo(): Promise<PlatformInfo> {

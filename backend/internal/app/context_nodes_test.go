@@ -91,8 +91,8 @@ func TestContextNodesPhase3C2EndToEnd(t *testing.T) {
 	var idxRows []struct {
 		Name string
 	}
-	if err := application.DB.Raw("PRAGMA index_list('context_nodes')").Scan(&idxRows).Error; err != nil {
-		t.Fatalf("pragma index_list failed: %v", err)
+	if err := application.DB.Raw("SELECT indexname AS name FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'context_nodes'").Scan(&idxRows).Error; err != nil {
+		t.Fatalf("pg_indexes query failed: %v", err)
 	}
 	idxNames := map[string]bool{}
 	for _, r := range idxRows {

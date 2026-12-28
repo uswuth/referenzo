@@ -12,23 +12,10 @@ import (
 )
 
 func ResolveAdapter(opts Options) (Adapter, error) {
-	driver := strings.ToLower(strings.TrimSpace(opts.Driver))
-	if driver == "" {
-		if strings.TrimSpace(opts.URL) != "" {
-			driver = "postgres"
-		} else {
-			driver = "sqlite"
-		}
+	if strings.TrimSpace(opts.URL) == "" {
+		return nil, fmt.Errorf("DATABASE_URL is required (PostgreSQL is the only supported database)")
 	}
-
-	switch driver {
-	case "sqlite":
-		return SQLiteAdapter{}, nil
-	case "postgres", "postgresql":
-		return PostgresAdapter{}, nil
-	default:
-		return nil, fmt.Errorf("unsupported database driver %q", driver)
-	}
+	return PostgresAdapter{}, nil
 }
 
 func New(opts Options) (*gorm.DB, error) {
@@ -93,6 +80,8 @@ func Close(db *gorm.DB) error {
 	return sqlDB.Close()
 }
 
+// Migrate runs GORM AutoMigrate against PostgreSQL.
+// It must only be invoked explicitly from cmd/migrate, never on server startup.
 func Migrate(db *gorm.DB, models ...any) error {
 	return db.AutoMigrate(models...)
 }

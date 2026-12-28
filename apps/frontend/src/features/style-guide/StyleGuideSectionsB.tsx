@@ -8,9 +8,9 @@ import { useAppearanceStore } from "@/store/useAppearanceStore";
 const SPACING_TOKENS = [
   { name: "--rfz-space-1", px: "4px", rem: "0.25rem", width: "16px", usage: "Micro icon/badge gap" },
   { name: "--rfz-space-2", px: "8px", rem: "0.5rem", width: "32px", usage: "Inline control gap" },
-  { name: "--rfz-space-3", px: "12px", rem: "0.75rem", width: "48px", usage: "Compact panel padding" },
-  { name: "--rfz-space-4", px: "16px", rem: "1rem", width: "64px", usage: "Comfortable panel gap" },
-  { name: "--rfz-space-5", px: "20px", rem: "1.25rem", width: "80px", usage: "Comfortable panel padding" },
+  { name: "--rfz-space-3", px: "12px", rem: "0.75rem", width: "48px", usage: "Tight panel padding" },
+  { name: "--rfz-space-4", px: "16px", rem: "1rem", width: "64px", usage: "Standard panel gap" },
+  { name: "--rfz-space-5", px: "20px", rem: "1.25rem", width: "80px", usage: "Standard panel padding" },
   { name: "--rfz-space-6", px: "24px", rem: "1.5rem", width: "96px", usage: "Inspector section rhythm" },
   { name: "--rfz-space-8", px: "32px", rem: "2rem", width: "128px", usage: "Section separation" },
   { name: "--rfz-space-12", px: "48px", rem: "3rem", width: "192px", usage: "Editorial block breathing room" },
@@ -20,7 +20,7 @@ const RADIUS_TOKENS = [
   { name: "Small", token: "--rfz-radius-sm", value: "4px", usage: "Tags, menu items, checkboxes" },
   { name: "Medium", token: "--rfz-radius-md", value: "8px", usage: "Buttons, inputs, tabs" },
   { name: "Popover", token: "--rfz-radius-popover", value: "10px", usage: "Dropdowns, popovers, command" },
-  { name: "Panel", token: "--rfz-radius-panel", value: "12px / 0px", usage: "Adapts to Comfortable / Compact" },
+  { name: "Panel", token: "--rfz-radius-panel", value: "8px", usage: "Standard panel geometry" },
   { name: "Dialog", token: "--rfz-radius-dialog", value: "14px", usage: "Modal overlays" },
   { name: "Full", token: "--rfz-radius-full", value: "9999px", usage: "Status badges, avatars" },
 ];
@@ -35,7 +35,7 @@ const ELEVATION_TIERS = [
 ];
 
 export function StyleGuideSectionsB() {
-  const { theme, density, transparency, setTheme, setTransparency } = useAppearanceStore();
+  const { theme, transparency, setTheme, setTransparency } = useAppearanceStore();
 
   return (
     <>
@@ -117,7 +117,7 @@ export function StyleGuideSectionsB() {
             06 / Spacing &amp; Layout System
           </span>
           <span className="font-mono text-xs text-[var(--rfz-fg-subtle)]">
-            Active density: <strong className="text-[var(--rfz-fg)]">{density}</strong>
+            Custom <strong className="text-[var(--rfz-fg)]">--rfz-*</strong> tokens
           </span>
         </div>
 

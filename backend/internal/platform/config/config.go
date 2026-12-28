@@ -24,9 +24,7 @@ type Config struct {
 	LogFormat       string
 	LogVerbose      bool
 	LogNoColor      bool
-	DBDriver        string
 	DatabaseURL     string
-	DatabasePath    string
 	CORSOrigins     []string
 	TrustProxy      bool
 	TrustedProxies  []string
@@ -36,12 +34,15 @@ type Config struct {
 	DBMaxIdleConns int
 	DBConnMaxLife  time.Duration
 
-	JWTSecret       string
-	JWTIssuer       string
-	JWTAudience     string
-	AccessTokenTTL  time.Duration
-	SessionTTL      time.Duration
-	RefreshTokenTTL time.Duration
+	JWTSecret                 string
+	JWTIssuer                 string
+	JWTAudience               string
+	AccessTokenTTL            time.Duration
+	SessionTTL                time.Duration
+	AbsoluteSessionTTL        time.Duration
+	AbsoluteSessionTTLEnforce bool
+	RefreshTokenTTL           time.Duration
+	absoluteSessionTTLErr     error
 
 	CookieDomain   string
 	CookieSecure   bool
@@ -71,6 +72,15 @@ func (c Config) Validate() error {
 	if len(c.JWTSecret) < 32 {
 		return errors.New("JWT_SECRET must be at least 32 characters")
 	}
+	if c.absoluteSessionTTLErr != nil {
+		return c.absoluteSessionTTLErr
+	}
+	if c.AbsoluteSessionTTL <= 0 {
+		return errors.New("ABSOLUTE_SESSION_TTL_HOURS must be greater than zero")
+	}
+	if c.SessionTTL > 0 && c.AbsoluteSessionTTL < c.SessionTTL {
+		return errors.New("ABSOLUTE_SESSION_TTL_HOURS must be greater than or equal to SESSION_TTL_HOURS")
+	}
 	if !c.IsDevOrTest() {
 		lowerSecret := strings.ToLower(c.JWTSecret)
 		if strings.Contains(lowerSecret, "change-me") || strings.Contains(lowerSecret, "dev-secret") {
@@ -87,8 +97,8 @@ func (c Config) Validate() error {
 				return errors.New("CORS_ORIGINS must not contain wildcard '*' outside development/test")
 			}
 		}
-		if c.DBDriver == "postgres" && strings.TrimSpace(c.DatabaseURL) == "" {
-			return errors.New("DATABASE_URL is required when DB_DRIVER=postgres")
+		if strings.TrimSpace(c.DatabaseURL) == "" {
+			return errors.New("DATABASE_URL is required")
 		}
 		if strings.TrimSpace(c.SMTPHost) == "" || strings.TrimSpace(c.SMTPFrom) == "" {
 			return errors.New("SMTP_HOST and SMTP_FROM must be configured outside development/test")
@@ -121,21 +131,9 @@ func Load() Config {
 
 	env := getEnv("APP_ENV", "development")
 	dbURL := getEnv("DATABASE_URL", "")
-	dbDriver := strings.ToLower(getEnv("DB_DRIVER", ""))
-	if dbDriver == "" {
-		if dbURL != "" {
-			dbDriver = "postgres"
-		} else {
-			dbDriver = "sqlite"
-		}
-	}
 
 	defaultOpen := 25
 	defaultIdle := 5
-	if dbDriver == "sqlite" {
-		defaultOpen = 1
-		defaultIdle = 1
-	}
 
 	jwtSecret := getEnv("JWT_SECRET", "")
 	if jwtSecret == "" && (strings.EqualFold(env, "development") || strings.EqualFold(env, "test")) {
@@ -147,6 +145,8 @@ func Load() Config {
 		}
 	}
 
+	absSessionTTLHours, absSessionTTLErr := parsePositiveEnvInt("ABSOLUTE_SESSION_TTL_HOURS", 2160)
+
 	return Config{
 		AppName:         getEnv("APP_NAME", "referenzo"),
 		AppVersion:      getEnv("APP_VERSION", "0.1.0"),
@@ -157,9 +157,7 @@ func Load() Config {
 		LogFormat:       strings.ToLower(getEnv("LOG_FORMAT", "")),
 		LogVerbose:      getEnvBool("LOG_VERBOSE", false),
 		LogNoColor:      getEnvBool("LOG_NO_COLOR", false),
-		DBDriver:        dbDriver,
 		DatabaseURL:     dbURL,
-		DatabasePath:    getEnv("DATABASE_PATH", "./data/referenzo.db"),
 		CORSOrigins:     splitCSV(getEnv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
 		TrustProxy:      getEnvBool("TRUST_PROXY", false),
 		TrustedProxies:  splitCSV(getEnv("TRUSTED_PROXIES", "")),
@@ -169,12 +167,15 @@ func Load() Config {
 		DBMaxIdleConns: getEnvInt("DB_MAX_IDLE_CONNS", defaultIdle),
 		DBConnMaxLife:  time.Duration(getEnvInt("DB_CONN_MAX_LIFE_MINUTES", 30)) * time.Minute,
 
-		JWTSecret:       jwtSecret,
-		JWTIssuer:       getEnv("JWT_ISSUER", "referenzo"),
-		JWTAudience:     getEnv("JWT_AUDIENCE", "referenzo-api"),
-		AccessTokenTTL:  time.Duration(getEnvInt("ACCESS_TOKEN_TTL_MINUTES", 15)) * time.Minute,
-		SessionTTL:      time.Duration(getEnvInt("SESSION_TTL_HOURS", 168)) * time.Hour,
-		RefreshTokenTTL: time.Duration(getEnvInt("REFRESH_TOKEN_TTL_HOURS", 720)) * time.Hour,
+		JWTSecret:                 jwtSecret,
+		JWTIssuer:                 getEnv("JWT_ISSUER", "referenzo"),
+		JWTAudience:               getEnv("JWT_AUDIENCE", "referenzo-api"),
+		AccessTokenTTL:            time.Duration(getEnvInt("ACCESS_TOKEN_TTL_MINUTES", 15)) * time.Minute,
+		SessionTTL:                time.Duration(getEnvInt("SESSION_TTL_HOURS", 168)) * time.Hour,
+		AbsoluteSessionTTL:        time.Duration(absSessionTTLHours) * time.Hour,
+		AbsoluteSessionTTLEnforce: getEnvBool("ABSOLUTE_SESSION_TTL_ENFORCE", false),
+		RefreshTokenTTL:           time.Duration(getEnvInt("REFRESH_TOKEN_TTL_HOURS", 720)) * time.Hour,
+		absoluteSessionTTLErr:     absSessionTTLErr,
 
 		CookieDomain:   getEnv("COOKIE_DOMAIN", ""),
 		CookieSecure:   getEnvBool("COOKIE_SECURE", !strings.EqualFold(env, "development") && !strings.EqualFold(env, "test")),
@@ -206,6 +207,22 @@ func getEnv(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func parsePositiveEnvInt(key string, fallback int) (int, error) {
+	raw, ok := os.LookupEnv(key)
+	if !ok {
+		return fallback, nil
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return fallback, nil
+	}
+	value, err := strconv.Atoi(trimmed)
+	if err != nil || value <= 0 {
+		return 0, fmt.Errorf("%s must be a positive integer, got %q", key, trimmed)
+	}
+	return value, nil
 }
 
 func getEnvInt(key string, fallback int) int {

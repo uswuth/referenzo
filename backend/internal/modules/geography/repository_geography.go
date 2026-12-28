@@ -36,8 +36,7 @@ func (r *GeographyRepository) SearchCountries(ctx context.Context, query string,
 	tx := r.DB.WithContext(ctx).Model(&Country{})
 	if q := strings.TrimSpace(query); q != "" {
 		like := "%" + escapeLike(q) + "%"
-		upperLike := "%" + escapeLike(strings.ToUpper(q)) + "%"
-		tx = tx.Where("name LIKE ? ESCAPE '\\' OR iso2 LIKE ? ESCAPE '\\' OR iso3 LIKE ? ESCAPE '\\'", like, upperLike, upperLike)
+		tx = tx.Where("name ILIKE ? ESCAPE '\\' OR iso2 ILIKE ? ESCAPE '\\' OR iso3 ILIKE ? ESCAPE '\\'", like, like, like)
 	}
 	err := tx.Order("name ASC").Limit(limit).Find(&items).Error
 	return items, err
@@ -55,7 +54,7 @@ func (r *GeographyRepository) ListStatesByCountry(ctx context.Context, countryID
 	items := make([]State, 0)
 	tx := r.DB.WithContext(ctx).Where("country_id = ?", countryID)
 	if q := strings.TrimSpace(query); q != "" {
-		tx = tx.Where("name LIKE ? ESCAPE '\\'", "%"+escapeLike(q)+"%")
+		tx = tx.Where("name ILIKE ? ESCAPE '\\'", "%"+escapeLike(q)+"%")
 	}
 	err := tx.Order("name ASC").Limit(limit).Find(&items).Error
 	return items, err
@@ -65,7 +64,7 @@ func (r *GeographyRepository) ListCitiesByState(ctx context.Context, stateID uin
 	items := make([]City, 0)
 	tx := r.DB.WithContext(ctx).Where("state_id = ?", stateID)
 	if q := strings.TrimSpace(query); q != "" {
-		tx = tx.Where("name LIKE ? ESCAPE '\\'", "%"+escapeLike(q)+"%")
+		tx = tx.Where("name ILIKE ? ESCAPE '\\'", "%"+escapeLike(q)+"%")
 	}
 	err := tx.Order("name ASC").Limit(limit).Find(&items).Error
 	return items, err
@@ -78,7 +77,7 @@ func (r *GeographyRepository) SearchPostalCodes(ctx context.Context, countryID u
 		tx = tx.Where("city_id = ?", *cityID)
 	}
 	if q := strings.TrimSpace(query); q != "" {
-		tx = tx.Where("postal_code LIKE ? ESCAPE '\\'", escapeLike(q)+"%")
+		tx = tx.Where("postal_code ILIKE ? ESCAPE '\\'", escapeLike(q)+"%")
 	}
 	err := tx.Order("postal_code ASC").Limit(limit).Find(&items).Error
 	return items, err

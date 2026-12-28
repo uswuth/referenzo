@@ -15,8 +15,10 @@ import (
 )
 
 type SessionServiceInterface interface {
+	PrepareSession(ctx context.Context, userID uuid.UUID, clientType, clientID, ip, userAgent string) (*PreparedSession, error)
 	Issue(ctx context.Context, userID uuid.UUID, ip, userAgent string) (*IssuedSession, error)
 	Rotate(ctx context.Context, rawRefreshToken, ip, userAgent string) (*IssuedSession, error)
+	RotateForClient(ctx context.Context, rawRefreshToken, expectedClientType, ip, userAgent string) (*IssuedSession, error)
 	ValidateSessionByToken(ctx context.Context, rawToken string) (uuid.UUID, uuid.UUID, string, error)
 	ValidateSessionByID(ctx context.Context, sessionID uuid.UUID) (uuid.UUID, error)
 	ListActive(ctx context.Context, userID, currentSessionID uuid.UUID) ([]SessionDTO, error)
@@ -33,7 +35,7 @@ type SessionService struct {
 	Logger     *slog.Logger                         `di.inject:"platform.logger"`
 }
 
-func (s *SessionService) Issue(ctx context.Context, userID uuid.UUID, ip, userAgent string) (*IssuedSession, error) {
+func (s *SessionService) PrepareSession(ctx context.Context, userID uuid.UUID, clientType, clientID, ip, userAgent string) (*PreparedSession, error) {
 	user, err := s.Identity.FindUserByID(ctx, userID)
 	if err != nil {
 		return nil, shared.NewInternalError(err)
@@ -56,21 +58,40 @@ func (s *SessionService) Issue(ctx context.Context, userID uuid.UUID, ip, userAg
 	}
 
 	now := time.Now().UTC()
-	sessionID := uuid.New()
+	sessionID := shared.NewID()
 	familyID := uuid.New()
+
+	absTTL := s.Config.AbsoluteSessionTTL
+	if absTTL <= 0 {
+		absTTL = 90 * 24 * time.Hour
+	}
+	absExpiresAt := now.Add(absTTL)
+	expiresAt := now.Add(s.Config.SessionTTL)
+	if expiresAt.After(absExpiresAt) {
+		expiresAt = absExpiresAt
+	}
+
+	// Pre-sign the access JWT before persisting so signing failures leave zero DB rows.
+	jwtStr, exp, err := s.JWT.SignAccessToken(userID.String(), sessionID.String())
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
 
 	sess := &Session{
 		ID:                 sessionID,
 		UserID:             userID,
 		TokenHash:          shared.HashToken(rawSess),
 		CSRFToken:          csrf,
+		ClientType:         clientType,
+		ClientID:           clientID,
 		CredentialsVersion: user.CredentialsVersion,
-		ExpiresAt:          now.Add(s.Config.SessionTTL),
+		ExpiresAt:          expiresAt,
+		AbsoluteExpiresAt:  &absExpiresAt,
 		LastSeenAt:         now,
 		CreatedAt:          now,
 	}
 	refresh := &RefreshToken{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		SessionID: sessionID,
 		UserID:    userID,
 		FamilyID:  familyID,
@@ -79,7 +100,7 @@ func (s *SessionService) Issue(ctx context.Context, userID uuid.UUID, ip, userAg
 		CreatedAt: now,
 	}
 	device := &SessionDevice{
-		ID:          uuid.New(),
+		ID:          shared.NewID(),
 		SessionID:   sessionID,
 		UserID:      userID,
 		UserAgent:   truncate(userAgent, 255),
@@ -88,44 +109,67 @@ func (s *SessionService) Issue(ctx context.Context, userID uuid.UUID, ip, userAg
 		CreatedAt:   now,
 	}
 
-	if err := s.Repository.CreateSession(ctx, sess, refresh, device); err != nil {
-		return nil, shared.NewInternalError(err)
-	}
-
-	jwtStr, exp, err := s.JWT.SignAccessToken(userID.String(), sessionID.String())
-	if err != nil {
-		return nil, shared.NewInternalError(err)
-	}
-
-	return &IssuedSession{
-		Session:      sess,
-		RawSession:   rawSess,
-		RawRefresh:   rawRefresh,
-		AccessToken:  jwtStr,
-		AccessExpiry: exp,
+	return &PreparedSession{
+		Session: sess,
+		Refresh: refresh,
+		Device:  device,
+		Issued: &IssuedSession{
+			Session:       sess,
+			RawSession:    rawSess,
+			RawRefresh:    rawRefresh,
+			AccessToken:   jwtStr,
+			AccessExpiry:  exp,
+			RefreshExpiry: refresh.ExpiresAt,
+		},
 	}, nil
 }
 
+func (s *SessionService) Issue(ctx context.Context, userID uuid.UUID, ip, userAgent string) (*IssuedSession, error) {
+	prepared, err := s.PrepareSession(ctx, userID, ClientTypeWeb, ClientIDWeb, ip, userAgent)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Repository.CreateSession(ctx, prepared.Session, prepared.Refresh, prepared.Device); err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	return prepared.Issued, nil
+}
+
 func (s *SessionService) Rotate(ctx context.Context, rawRefreshToken, ip, userAgent string) (*IssuedSession, error) {
+	return s.RotateForClient(ctx, rawRefreshToken, ClientTypeWeb, ip, userAgent)
+}
+
+func (s *SessionService) RotateForClient(ctx context.Context, rawRefreshToken, expectedClientType, ip, userAgent string) (*IssuedSession, error) {
 	tok, err := s.Repository.FindRefreshTokenByHash(ctx, shared.HashToken(rawRefreshToken))
 	if err != nil {
-		return nil, shared.NewUnauthorizedError("Invalid refresh token")
+		if errors.Is(err, ErrRefreshTokenNotFound) {
+			return nil, shared.NewUnauthorizedError("Invalid refresh token")
+		}
+		return nil, shared.NewInternalError(err)
 	}
 
 	now := time.Now().UTC()
-	if tok.UsedAt != nil || tok.RevokedAt != nil {
-		// Reuse detection: revoke the entire token family and session immediately.
-		_ = s.Repository.RevokeFamily(ctx, tok.FamilyID, tok.SessionID, now)
-		s.Audit(ctx, tok.UserID.String(), tok.SessionID.String(), "token_reuse_detected", "failure", ip, userAgent, "Refresh token reuse detected; session family revoked")
-		return nil, shared.NewUnauthorizedError("Refresh token reuse detected; session revoked")
+	if tok.UsedAt != nil {
+		return nil, s.revokeFamilyOnReuse(ctx, tok, ip, userAgent, now)
 	}
-	if now.After(tok.ExpiresAt) {
+	if tok.RevokedAt != nil {
+		return nil, shared.NewUnauthorizedError("Refresh token revoked")
+	}
+	if !tok.ExpiresAt.After(now) {
 		return nil, shared.NewUnauthorizedError("Refresh token expired")
 	}
 
 	sess, err := s.Repository.FindSessionByID(ctx, tok.SessionID)
-	if err != nil || sess.RevokedAt != nil || now.After(sess.ExpiresAt) {
+	if err != nil || sess.RevokedAt != nil || !sess.ExpiresAt.After(now) {
 		return nil, shared.NewUnauthorizedError("Session is no longer active")
+	}
+	if err := s.checkAbsoluteExpiry(sess, now); err != nil {
+		return nil, err
+	}
+	// Enforce strict web/desktop refresh-token isolation before consuming the token
+	// or modifying any session/refresh-token state.
+	if expectedClientType != "" && sess.ClientType != expectedClientType {
+		return nil, shared.NewUnauthorizedError("Refresh token is not valid for this client")
 	}
 
 	user, err := s.Identity.FindUserByID(ctx, tok.UserID)
@@ -145,9 +189,13 @@ func (s *SessionService) Rotate(ctx context.Context, rawRefreshToken, ip, userAg
 		return nil, shared.NewInternalError(err)
 	}
 
-	sess.ExpiresAt = now.Add(s.Config.SessionTTL)
+	nextExpires := now.Add(s.Config.SessionTTL)
+	if sess.AbsoluteExpiresAt != nil && nextExpires.After(*sess.AbsoluteExpiresAt) {
+		nextExpires = *sess.AbsoluteExpiresAt
+	}
+	sess.ExpiresAt = nextExpires
 	nextRefresh := &RefreshToken{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		SessionID: sess.ID,
 		UserID:    sess.UserID,
 		FamilyID:  tok.FamilyID,
@@ -156,8 +204,21 @@ func (s *SessionService) Rotate(ctx context.Context, rawRefreshToken, ip, userAg
 		CreatedAt: now,
 	}
 
-	if err := s.Repository.RotateRefreshToken(ctx, tok.ID, nextRefresh, sess, shared.HashToken(newRawSess), now); err != nil {
-		return nil, shared.NewInternalError(err)
+	if err := s.Repository.RotateRefreshToken(ctx, tok.ID, nextRefresh, sess, shared.HashToken(newRawSess), now, s.enforceAbsoluteExpiry()); err != nil {
+		switch {
+		case errors.Is(err, ErrRefreshTokenAlreadyUsed):
+			return nil, s.revokeFamilyOnReuse(ctx, tok, ip, userAgent, now)
+		case errors.Is(err, ErrRefreshTokenRevoked):
+			return nil, shared.NewUnauthorizedError("Refresh token revoked")
+		case errors.Is(err, ErrRefreshTokenExpired):
+			return nil, shared.NewUnauthorizedError("Refresh token expired")
+		case errors.Is(err, ErrRefreshTokenNotFound):
+			return nil, shared.NewUnauthorizedError("Invalid refresh token")
+		case errors.Is(err, ErrSessionNotFound):
+			return nil, shared.NewUnauthorizedError("Session is no longer active")
+		default:
+			return nil, shared.NewInternalError(err)
+		}
 	}
 
 	jwtStr, exp, err := s.JWT.SignAccessToken(sess.UserID.String(), sess.ID.String())
@@ -168,12 +229,30 @@ func (s *SessionService) Rotate(ctx context.Context, rawRefreshToken, ip, userAg
 	s.Audit(ctx, sess.UserID.String(), sess.ID.String(), "token_refresh", "success", ip, userAgent, "")
 
 	return &IssuedSession{
-		Session:      sess,
-		RawSession:   newRawSess,
-		RawRefresh:   newRawRefresh,
-		AccessToken:  jwtStr,
-		AccessExpiry: exp,
+		Session:       sess,
+		RawSession:    newRawSess,
+		RawRefresh:    newRawRefresh,
+		AccessToken:   jwtStr,
+		AccessExpiry:  exp,
+		RefreshExpiry: nextRefresh.ExpiresAt,
 	}, nil
+}
+
+func (s *SessionService) revokeFamilyOnReuse(ctx context.Context, tok *RefreshToken, ip, userAgent string, now time.Time) error {
+	if err := s.Repository.RevokeFamily(ctx, tok.FamilyID, tok.SessionID, now); err != nil {
+		if s.Logger != nil {
+			s.Logger.Error("failed to revoke refresh token family after reuse detection",
+				"family_id", tok.FamilyID.String(),
+				"session_id", tok.SessionID.String(),
+				"user_id", tok.UserID.String(),
+				"error", err,
+			)
+		}
+		s.Audit(ctx, tok.UserID.String(), tok.SessionID.String(), "token_reuse_revocation_failed", "failure", ip, userAgent, "Failed to revoke refresh token family after reuse detection")
+		return shared.NewInternalError(err)
+	}
+	s.Audit(ctx, tok.UserID.String(), tok.SessionID.String(), "token_reuse_detected", "failure", ip, userAgent, "Refresh token reuse detected; session family revoked")
+	return shared.NewUnauthorizedError("Refresh token reuse detected; session revoked")
 }
 
 func (s *SessionService) ValidateSessionByToken(ctx context.Context, rawToken string) (uuid.UUID, uuid.UUID, string, error) {
@@ -195,8 +274,11 @@ func (s *SessionService) ValidateSessionByID(ctx context.Context, sessionID uuid
 
 func (s *SessionService) verifyActiveSession(ctx context.Context, sess *Session) (uuid.UUID, uuid.UUID, string, error) {
 	now := time.Now().UTC()
-	if sess.RevokedAt != nil || now.After(sess.ExpiresAt) {
+	if sess.RevokedAt != nil || !sess.ExpiresAt.After(now) {
 		return uuid.Nil, uuid.Nil, "", shared.NewUnauthorizedError("Session expired or revoked")
+	}
+	if err := s.checkAbsoluteExpiry(sess, now); err != nil {
+		return uuid.Nil, uuid.Nil, "", err
 	}
 
 	user, err := s.Identity.FindUserByID(ctx, sess.UserID)
@@ -216,7 +298,7 @@ func (s *SessionService) verifyActiveSession(ctx context.Context, sess *Session)
 }
 
 func (s *SessionService) ListActive(ctx context.Context, userID, currentSessionID uuid.UUID) ([]SessionDTO, error) {
-	list, err := s.Repository.ListActiveSessions(ctx, userID, time.Now().UTC())
+	list, err := s.Repository.ListActiveSessions(ctx, userID, time.Now().UTC(), s.enforceAbsoluteExpiry())
 	if err != nil {
 		return nil, shared.NewInternalError(err)
 	}
@@ -225,6 +307,23 @@ func (s *SessionService) ListActive(ctx context.Context, userID, currentSessionI
 		list[i].Current = list[i].ID == cur
 	}
 	return list, nil
+}
+
+func (s *SessionService) enforceAbsoluteExpiry() bool {
+	return s.Config != nil && s.Config.AbsoluteSessionTTLEnforce
+}
+
+func (s *SessionService) checkAbsoluteExpiry(sess *Session, now time.Time) error {
+	if sess.AbsoluteExpiresAt == nil {
+		if s.enforceAbsoluteExpiry() {
+			return shared.NewUnauthorizedError("Session reached maximum lifetime")
+		}
+		return nil
+	}
+	if !sess.AbsoluteExpiresAt.After(now) {
+		return shared.NewUnauthorizedError("Session reached maximum lifetime")
+	}
+	return nil
 }
 
 func (s *SessionService) Revoke(ctx context.Context, sessionID, userID uuid.UUID) error {
@@ -246,7 +345,7 @@ func (s *SessionService) RevokeAll(ctx context.Context, userID uuid.UUID) error 
 
 func (s *SessionService) Audit(ctx context.Context, userID, sessionID, eventType, outcome, ip, userAgent, detail string) {
 	if err := s.Repository.RecordAuthEvent(ctx, &AuthenticationEvent{
-		ID:        uuid.New(),
+		ID:        shared.NewID(),
 		UserID:    userID,
 		SessionID: sessionID,
 		EventType: eventType,
