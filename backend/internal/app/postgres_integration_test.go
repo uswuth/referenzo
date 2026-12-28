@@ -19,6 +19,7 @@ import (
 	"referenzo/backend/internal/modules/contextspaces/spaces"
 	"referenzo/backend/internal/modules/workspaces"
 	"referenzo/backend/internal/platform/config"
+	"referenzo/backend/internal/platform/database"
 	"referenzo/backend/internal/platform/testdb"
 	"referenzo/backend/internal/shared"
 )
@@ -80,6 +81,10 @@ func newPostgresTestApp(t *testing.T) *Application {
 	if err := testdb.VerifyConnectedTarget(application.DB); err != nil {
 		_ = application.Shutdown(context.Background())
 		t.Fatalf("test PostgreSQL target verification failed: %v", err)
+	}
+	if err := database.Migrate(application.DB, AllModels()...); err != nil {
+		_ = application.Shutdown(context.Background())
+		t.Fatalf("failed to migrate PostgreSQL test schema: %v", err)
 	}
 
 	t.Cleanup(func() {
