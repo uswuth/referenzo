@@ -46,6 +46,7 @@ func (r *Router) RegisterRoutes(api fiber.Router, authMiddleware fiber.Handler) 
 		nodesGroup.Get("/:nodeId/verification", r.VerificationController.History)
 		nodesGroup.Post("/:nodeId/verification/propose", r.VerificationController.Propose)
 		nodesGroup.Post("/:nodeId/verification/decide", r.VerificationController.Decide)
+		group.Get("/:spaceId/verification/queue", r.VerificationController.Queue)
 	}
 
 	if r.DirectivesRouter != nil {

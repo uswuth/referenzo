@@ -1,6 +1,8 @@
 package verification
 
 import (
+	"strings"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 
@@ -85,4 +87,40 @@ func (ctrl *Controller) Decide(c fiber.Ctx) error {
 		return err
 	}
 	return shared.Created(c, dto)
+}
+
+func (ctrl *Controller) Queue(c fiber.Ctx) error {
+	wsID, err := shared.ParseUUIDParam(c.Params("workspaceId"), "workspace ID")
+	if err != nil {
+		return err
+	}
+	spaceID, err := shared.ParseUUIDParam(c.Params("spaceId"), "context space ID")
+	if err != nil {
+		return err
+	}
+	actor, err := spaces.ResolveActor(c, ctrl.Spaces, wsID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(c.Query("verification_state")) != "" {
+		return shared.NewValidationError("verification_state filter is not supported on the review queue (queue is locked to needs_review)", nil)
+	}
+	limit, offset := shared.ParsePaginationParams(c, DefaultQueueLimit, MaxQueueLimit)
+	filter := QueueFilter{
+		NodeType: strings.TrimSpace(c.Query("node_type")),
+		Limit:    limit,
+		Offset:   offset,
+	}
+	if rawDir := strings.TrimSpace(c.Query("directive_id")); rawDir != "" {
+		parsed, pErr := uuid.Parse(rawDir)
+		if pErr != nil {
+			return shared.NewValidationError("Invalid directive_id filter", nil)
+		}
+		filter.DirectiveID = &parsed
+	}
+	page, err := ctrl.Service.Queue(c.Context(), wsID, spaceID, actor, filter)
+	if err != nil {
+		return err
+	}
+	return shared.OK(c, page)
 }

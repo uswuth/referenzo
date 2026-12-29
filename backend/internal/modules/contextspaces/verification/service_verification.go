@@ -50,7 +50,7 @@ func (s *Service) Propose(ctx context.Context, workspaceID, spaceID, graphID, no
 		switch {
 		case errors.Is(err, nodes.ErrNotFound):
 			return nil, shared.NewNotFoundError("Context node not found")
-		case errors.Is(err, spaces.ErrArchived), errors.Is(err, nodes.ErrNodeArchived):
+		case errors.Is(err, spaces.ErrArchived), errors.Is(err, nodes.ErrNodeArchived), errors.Is(err, ErrDirectiveArchived):
 			return nil, shared.NewConflictError(err.Error())
 		default:
 			return nil, shared.NewInternalError(err)
@@ -76,7 +76,7 @@ func (s *Service) Decide(ctx context.Context, workspaceID, spaceID, graphID, nod
 		switch {
 		case errors.Is(err, nodes.ErrNotFound):
 			return nil, shared.NewNotFoundError("Context node not found")
-		case errors.Is(err, spaces.ErrArchived), errors.Is(err, nodes.ErrNodeArchived):
+		case errors.Is(err, spaces.ErrArchived), errors.Is(err, nodes.ErrNodeArchived), errors.Is(err, ErrDirectiveArchived):
 			return nil, shared.NewConflictError(err.Error())
 		default:
 			return nil, shared.NewInternalError(err)
@@ -84,4 +84,26 @@ func (s *Service) Decide(ctx context.Context, workspaceID, spaceID, graphID, nod
 	}
 	dto := toDTO(rec)
 	return &dto, nil
+}
+
+// Queue returns the read-only needs_review verification queue for a Context Space.
+func (s *Service) Queue(ctx context.Context, workspaceID, spaceID uuid.UUID, actor secid.Actor, filter QueueFilter) (*QueuePageDTO, error) {
+	if err := s.Authz.Authorize(actor, secauthz.ResourceScope{WorkspaceID: workspaceID, SpaceID: &spaceID}, CapVerificationRead); err != nil {
+		return nil, err
+	}
+	if filter.NodeType != "" && !nodes.IsValidNodeType(nodes.NodeType(filter.NodeType)) {
+		return nil, shared.NewValidationError("Invalid node_type filter", nil)
+	}
+	page, err := s.Repository.ListReviewQueue(ctx, workspaceID, spaceID, actor, filter)
+	if err != nil {
+		switch {
+		case errors.Is(err, spaces.ErrNotFound):
+			return nil, shared.NewNotFoundError("Context space not found")
+		case errors.Is(err, spaces.ErrArchived):
+			return nil, shared.NewConflictError(err.Error())
+		default:
+			return nil, shared.NewInternalError(err)
+		}
+	}
+	return page, nil
 }

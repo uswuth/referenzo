@@ -13,6 +13,8 @@ const (
 	CapVerificationRead    secauthz.Capability = "verification.read"
 	CapVerificationPropose secauthz.Capability = "verification.propose"
 	CapVerificationDecide  secauthz.Capability = "verification.decide"
+	DefaultQueueLimit                          = 50
+	MaxQueueLimit                              = 100
 )
 
 type ContextVerificationRecord struct {
@@ -71,4 +73,57 @@ func toDTO(v *ContextVerificationRecord) DTO {
 		ActorType:      v.ActorType,
 		CreatedAt:      v.CreatedAt,
 	}
+}
+
+// QueueFilter narrows the read-only needs_review verification queue.
+// VerificationState is intentionally not configurable (locked to needs_review).
+type QueueFilter struct {
+	DirectiveID *uuid.UUID
+	NodeType    string
+	Limit       int
+	Offset      int
+}
+
+// QueueProvenanceDTO summarizes the latest provenance record for the node's current revision.
+type QueueProvenanceDTO struct {
+	ID                string          `json:"id"`
+	OriginType        string          `json:"origin_type"`
+	SourceNodeID      *string         `json:"source_node_id,omitempty"`
+	SourceNodeVersion *int64          `json:"source_node_version,omitempty"`
+	SourceURI         string          `json:"source_uri"`
+	SourceRef         string          `json:"source_ref"`
+	SourceHash        string          `json:"source_hash"`
+	Note              string          `json:"note"`
+	ActorID           string          `json:"actor_id"`
+	ActorType         secid.ActorType `json:"actor_type"`
+	CreatedAt         time.Time       `json:"created_at"`
+}
+
+// QueueItemDTO represents one eligible active needs_review Context Node in the queue.
+type QueueItemDTO struct {
+	NodeID             string              `json:"node_id"`
+	GraphID            string              `json:"graph_id"`
+	ContextSpaceID     string              `json:"context_space_id"`
+	DirectiveID        *string             `json:"directive_id"`
+	DirectiveName      *string             `json:"directive_name"`
+	IsMasterNode       bool                `json:"is_master_node"`
+	NodeType           string              `json:"node_type"`
+	Name               string              `json:"name"`
+	Slug               string              `json:"slug"`
+	Summary            string              `json:"summary"`
+	NodeVersion        int64               `json:"node_version"`
+	VerifiedVersion    *int64              `json:"verified_version"`
+	ContentHash        string              `json:"content_hash"`
+	VerificationState  string              `json:"verification_state"`
+	PendingSince       time.Time           `json:"pending_since"`
+	LatestVerification *DTO                `json:"latest_verification"`
+	LatestProvenance   *QueueProvenanceDTO `json:"latest_provenance"`
+}
+
+// QueuePageDTO is the offset-paginated response for the verification review queue.
+type QueuePageDTO struct {
+	Items  []QueueItemDTO `json:"items"`
+	Total  int64          `json:"total"`
+	Limit  int            `json:"limit"`
+	Offset int            `json:"offset"`
 }
