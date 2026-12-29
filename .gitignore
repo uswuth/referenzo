@@ -19,6 +19,24 @@ skills-lock.json
 *.sqlite3
 backend/data/
 
+# Node modules & package manager artifacts
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# JavaScript/TypeScript build caches (Vite, TS, bundlers)
+.vite/
+*.tsbuildinfo
+.turbo/
+.cache/
+.next/
+.nuxt/
+
 # Build outputs & binaries
 bin/
 apps/desktop/bin/
