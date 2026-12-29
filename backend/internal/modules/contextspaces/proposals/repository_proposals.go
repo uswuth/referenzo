@@ -29,6 +29,7 @@ var (
 	ErrIdempotencyConflict = errors.New("idempotency_key was already used with a different payload")
 	ErrForbiddenTarget     = errors.New("approver is not authorized for proposal target")
 	ErrInvalidPayload      = errors.New("invalid proposal payload")
+	ErrMissingPayloadHash  = errors.New("proposal payload_hash is required")
 )
 
 type Repository struct {
@@ -46,6 +47,9 @@ func samePayloadHash(existing *ContextChangeProposal, candidateHash *string) boo
 }
 
 func (r *Repository) CreateIdempotent(ctx context.Context, p *ContextChangeProposal) (*ContextChangeProposal, error) {
+	if p == nil || p.PayloadHash == nil || strings.TrimSpace(*p.PayloadHash) == "" {
+		return nil, ErrMissingPayloadHash
+	}
 	var existing ContextChangeProposal
 	err := r.DB.WithContext(ctx).
 		Where("workspace_id = ? AND proposed_by = ? AND idempotency_key = ?", p.WorkspaceID.String(), p.ProposedBy.String(), p.IdempotencyKey).
@@ -242,19 +246,93 @@ func reevaluateApproverScopeTx(tx *gorm.DB, p *ContextChangeProposal, approver s
 	baseAllow := approver.HasCapability(string(secauthz.CapVerifDecide))
 	targetNode := uuid.Nil
 	var dirID *uuid.UUID
-	if p.TargetNodeID != nil {
+	switch {
+	case p.TargetNodeID != nil:
 		targetNode = *p.TargetNodeID
 		var n nodes.ContextNode
 		if err := tx.Select("id, directive_id").Where("id = ? AND graph_id = ?", targetNode.String(), p.GraphID.String()).First(&n).Error; err == nil {
 			dirID = n.DirectiveID
 		}
-	} else if p.TargetDirectiveID != nil {
+	case p.TargetDirectiveID != nil:
 		dirID = p.TargetDirectiveID
+	case p.TargetKind == "node" && p.Operation == "create":
+		var payload map[string]any
+		_ = json.Unmarshal([]byte(p.Payload), &payload)
+		if pStr, ok := payload["parent_id"].(string); ok && strings.TrimSpace(pStr) != "" {
+			pid, pErr := uuid.Parse(strings.TrimSpace(pStr))
+			if pErr != nil {
+				return ErrInvalidPayload
+			}
+			var parent nodes.ContextNode
+			if err := tx.Select("id, directive_id").Where("id = ? AND graph_id = ?", pid.String(), p.GraphID.String()).First(&parent).Error; err != nil {
+				return err
+			}
+			if err := nodes.CheckDirectiveActiveTx(tx, parent.DirectiveID); err != nil {
+				return err
+			}
+			targetNode = parent.ID
+			dirID = parent.DirectiveID
+		} else if dStr, ok := payload["directive_id"].(string); ok && strings.TrimSpace(dStr) != "" {
+			did, dErr := uuid.Parse(strings.TrimSpace(dStr))
+			if dErr != nil {
+				return ErrInvalidPayload
+			}
+			if err := nodes.CheckDirectiveActiveTx(tx, &did); err != nil {
+				return err
+			}
+			dirID = &did
+		}
 	}
 	if !access.ResolveEffect(baseAllow, grants, p.ContextSpaceID, dirID, targetNode) {
 		return ErrForbiddenTarget
 	}
 	return nil
+}
+
+// recordMutationProvenanceTx writes a structured provenance entry referencing
+// the latest existing revision for (spaceID, nodeID) inside the caller's tx.
+func recordMutationProvenanceTx(
+	tx *gorm.DB,
+	spaceID, nodeID uuid.UUID,
+	nodeVersion int64,
+	originType string,
+	proposalID uuid.UUID,
+	audit map[string]any,
+	actorID uuid.UUID,
+	actorType secid.ActorType,
+	now time.Time,
+) error {
+	// Ensure we reference an existing revision row (fk_prov_revision).
+	var revVersion int64
+	if err := tx.Raw(`
+		SELECT COALESCE(MAX(node_version), 0)
+		FROM context_node_revisions
+		WHERE context_space_id = ? AND node_id = ? AND node_version <= ?
+	`, spaceID.String(), nodeID.String(), nodeVersion).Scan(&revVersion).Error; err != nil {
+		return err
+	}
+	if revVersion < 1 {
+		// Node predates revision tracking; skip FK-bound provenance insert rather than failing.
+		return nil
+	}
+	noteBytes, _ := json.Marshal(audit)
+	return tx.Exec(`
+		INSERT INTO context_provenance_records (
+			id, context_space_id, node_id, node_version, origin_type,
+			source_ref, note, actor_id, actor_type, created_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`,
+		shared.NewID().String(),
+		spaceID.String(),
+		nodeID.String(),
+		revVersion,
+		originType,
+		"proposal:"+proposalID.String(),
+		string(noteBytes),
+		actorID.String(),
+		string(actorType),
+		now,
+	).Error
 }
 
 // parseProposalContentDoc parses and validates a structured content_doc when
@@ -434,7 +512,22 @@ func applyProposalTx(tx *gorm.DB, p *ContextChangeProposal, approver secid.Actor
 		if err := nodes.RecordRevisionTx(tx, n, nodes.ChangeSemantic, "Approved proposal "+p.ID.String(), approver.ID, approver.Type, now); err != nil {
 			return uuid.Nil, 0, err
 		}
-		if err := nodes.RecordInitialProvenanceTx(tx, n, "agent", "Applied from approved proposal "+p.ID.String(), p.ProposedBy, p.ProposedByType, now); err != nil {
+		if err := recordMutationProvenanceTx(tx, p.ContextSpaceID, n.ID, n.NodeVersion, "agent", p.ID, map[string]any{
+			"operation":   "node.create",
+			"proposal_id": p.ID.String(),
+			"proposed_by": p.ProposedBy.String(),
+			"approved_by": approver.ID.String(),
+			"target_id":   n.ID.String(),
+			"timestamp":   now.Format(time.RFC3339Nano),
+			"before":      nil,
+			"after": map[string]any{
+				"node_version":       n.NodeVersion,
+				"content_hash":       n.ContentHash,
+				"verification_state": n.VerificationState,
+				"parent_id":          optUUIDStr(n.ParentID),
+				"directive_id":       optUUIDStr(n.DirectiveID),
+			},
+		}, p.ProposedBy, p.ProposedByType, now); err != nil {
 			return uuid.Nil, 0, err
 		}
 		return nodeID, 1, nil
@@ -503,6 +596,28 @@ func applyProposalTx(tx *gorm.DB, p *ContextChangeProposal, approver secid.Actor
 			return uuid.Nil, 0, err
 		}
 		if err := nodes.RecordRevisionTx(tx, &updated, nodes.ChangeSemantic, "Approved proposal "+p.ID.String(), approver.ID, approver.Type, now); err != nil {
+			return uuid.Nil, 0, err
+		}
+		if err := recordMutationProvenanceTx(tx, p.ContextSpaceID, updated.ID, updated.NodeVersion, "agent", p.ID, map[string]any{
+			"operation":   "node.update",
+			"proposal_id": p.ID.String(),
+			"proposed_by": p.ProposedBy.String(),
+			"approved_by": approver.ID.String(),
+			"target_id":   updated.ID.String(),
+			"timestamp":   now.Format(time.RFC3339Nano),
+			"before": map[string]any{
+				"name":               current.Name,
+				"node_version":       current.NodeVersion,
+				"content_hash":       current.ContentHash,
+				"verification_state": current.VerificationState,
+			},
+			"after": map[string]any{
+				"name":               updated.Name,
+				"node_version":       updated.NodeVersion,
+				"content_hash":       updated.ContentHash,
+				"verification_state": updated.VerificationState,
+			},
+		}, p.ProposedBy, p.ProposedByType, now); err != nil {
 			return uuid.Nil, 0, err
 		}
 		return updated.ID, updated.NodeVersion, nil
@@ -594,6 +709,28 @@ func applyProposalTx(tx *gorm.DB, p *ContextChangeProposal, approver secid.Actor
 		if err := nodes.RecordRevisionTx(tx, &updated, nodes.ChangeStructural, "Approved move proposal "+p.ID.String(), approver.ID, approver.Type, now); err != nil {
 			return uuid.Nil, 0, err
 		}
+		if err := recordMutationProvenanceTx(tx, p.ContextSpaceID, updated.ID, updated.NodeVersion, "agent", p.ID, map[string]any{
+			"operation":   "node.move",
+			"proposal_id": p.ID.String(),
+			"proposed_by": p.ProposedBy.String(),
+			"approved_by": approver.ID.String(),
+			"target_id":   updated.ID.String(),
+			"timestamp":   now.Format(time.RFC3339Nano),
+			"before": map[string]any{
+				"parent_id":    optUUIDStr(current.ParentID),
+				"path":         current.Path,
+				"depth":        current.Depth,
+				"node_version": current.NodeVersion,
+			},
+			"after": map[string]any{
+				"parent_id":    optUUIDStr(updated.ParentID),
+				"path":         updated.Path,
+				"depth":        updated.Depth,
+				"node_version": updated.NodeVersion,
+			},
+		}, p.ProposedBy, p.ProposedByType, now); err != nil {
+			return uuid.Nil, 0, err
+		}
 		return updated.ID, updated.NodeVersion, nil
 
 	case p.TargetKind == "node" && p.Operation == "archive":
@@ -621,11 +758,35 @@ func applyProposalTx(tx *gorm.DB, p *ContextChangeProposal, approver secid.Actor
 		}).Error; err != nil {
 			return uuid.Nil, 0, err
 		}
-		current.NodeVersion++
+		var archived nodes.ContextNode
+		if err := tx.Where("id = ?", current.ID.String()).First(&archived).Error; err != nil {
+			return uuid.Nil, 0, err
+		}
 		if err := spaces.BumpGraphVersionTx(tx, p.GraphID, now); err != nil {
 			return uuid.Nil, 0, err
 		}
-		return current.ID, current.NodeVersion, nil
+		if err := nodes.RecordRevisionTx(tx, &archived, nodes.ChangeLifecycle, "Approved archive proposal "+p.ID.String(), approver.ID, approver.Type, now); err != nil {
+			return uuid.Nil, 0, err
+		}
+		if err := recordMutationProvenanceTx(tx, p.ContextSpaceID, archived.ID, archived.NodeVersion, "agent", p.ID, map[string]any{
+			"operation":   "node.archive",
+			"proposal_id": p.ID.String(),
+			"proposed_by": p.ProposedBy.String(),
+			"approved_by": approver.ID.String(),
+			"target_id":   archived.ID.String(),
+			"timestamp":   now.Format(time.RFC3339Nano),
+			"before": map[string]any{
+				"status":       current.Status,
+				"node_version": current.NodeVersion,
+			},
+			"after": map[string]any{
+				"status":       archived.Status,
+				"node_version": archived.NodeVersion,
+			},
+		}, p.ProposedBy, p.ProposedByType, now); err != nil {
+			return uuid.Nil, 0, err
+		}
+		return archived.ID, archived.NodeVersion, nil
 
 	case p.TargetKind == "verification" && p.Operation == "verify":
 		var current nodes.ContextNode
@@ -656,6 +817,24 @@ func applyProposalTx(tx *gorm.DB, p *ContextChangeProposal, approver secid.Actor
 			) VALUES (?, ?, ?, ?, ?, ?, 'verified', 'decide', ?, ?, ?, ?)
 		`, shared.NewID().String(), p.ContextSpaceID.String(), current.ID.String(), current.NodeVersion, current.ContentHash,
 			fromState, "Approved verification proposal "+p.ID.String(), approver.ID.String(), string(approver.Type), now).Error; err != nil {
+			return uuid.Nil, 0, err
+		}
+		if err := recordMutationProvenanceTx(tx, p.ContextSpaceID, current.ID, current.NodeVersion, "manual_verification", p.ID, map[string]any{
+			"operation":   "verification.verify",
+			"proposal_id": p.ID.String(),
+			"proposed_by": p.ProposedBy.String(),
+			"approved_by": approver.ID.String(),
+			"target_id":   current.ID.String(),
+			"timestamp":   now.Format(time.RFC3339Nano),
+			"before": map[string]any{
+				"verification_state": fromState,
+				"node_version":       current.NodeVersion,
+			},
+			"after": map[string]any{
+				"verification_state": "verified",
+				"node_version":       current.NodeVersion,
+			},
+		}, approver.ID, approver.Type, now); err != nil {
 			return uuid.Nil, 0, err
 		}
 		return current.ID, current.NodeVersion, nil
@@ -722,6 +901,28 @@ func applyProposalTx(tx *gorm.DB, p *ContextChangeProposal, approver secid.Actor
 		if err := spaces.BumpGraphVersionTx(tx, p.GraphID, now); err != nil {
 			return uuid.Nil, 0, err
 		}
+		var srcNode nodes.ContextNode
+		if err := tx.Select("id, node_version").Where("id = ? AND graph_id = ?", srcID.String(), p.GraphID.String()).First(&srcNode).Error; err == nil {
+			if err := recordMutationProvenanceTx(tx, p.ContextSpaceID, srcNode.ID, srcNode.NodeVersion, "agent", p.ID, map[string]any{
+				"operation":   "relationship.create",
+				"proposal_id": p.ID.String(),
+				"proposed_by": p.ProposedBy.String(),
+				"approved_by": approver.ID.String(),
+				"target_id":   rel.ID.String(),
+				"timestamp":   now.Format(time.RFC3339Nano),
+				"before":      nil,
+				"after": map[string]any{
+					"relationship_id":      rel.ID.String(),
+					"source_node_id":       rel.SourceNodeID.String(),
+					"target_node_id":       rel.TargetNodeID.String(),
+					"relationship_type":    string(rel.RelationshipType),
+					"label":                rel.Label,
+					"relationship_version": rel.RelationshipVersion,
+				},
+			}, p.ProposedBy, p.ProposedByType, now); err != nil {
+				return uuid.Nil, 0, err
+			}
+		}
 		return rel.ID, 1, nil
 
 	case p.TargetKind == "relationship" && p.Operation == "delete":
@@ -735,10 +936,64 @@ func applyProposalTx(tx *gorm.DB, p *ContextChangeProposal, approver secid.Actor
 		if p.BaseVersion != nil && rel.RelationshipVersion != *p.BaseVersion {
 			return uuid.Nil, 0, ErrVersionConflict
 		}
-		// Mark approved before deleting the relationship so fk_prop_target_rel's
-		// ON DELETE SET NULL satisfies ck_prop_kind_op_target atomically within this tx.
-		if err := tx.Model(&ContextChangeProposal{}).Where("id = ?", p.ID.String()).Update("status", "approved").Error; err != nil {
+		var relMeta map[string]any
+		_ = json.Unmarshal([]byte(rel.Metadata), &relMeta)
+		if relMeta == nil {
+			relMeta = map[string]any{}
+		}
+		beforeSnap := map[string]any{
+			"relationship_id":      rel.ID.String(),
+			"source_node_id":       rel.SourceNodeID.String(),
+			"target_node_id":       rel.TargetNodeID.String(),
+			"relationship_type":    string(rel.RelationshipType),
+			"label":                rel.Label,
+			"metadata":             relMeta,
+			"relationship_version": rel.RelationshipVersion,
+		}
+		// Persist deleted relationship metadata on the proposal row itself so it
+		// remains recoverable even after the relationship (or endpoint node) is removed.
+		var enrichedPayload map[string]any
+		_ = json.Unmarshal([]byte(p.Payload), &enrichedPayload)
+		if enrichedPayload == nil {
+			enrichedPayload = map[string]any{}
+		}
+		enrichedPayload["_deleted_snapshot"] = beforeSnap
+		enrichedBytes, _ := json.Marshal(enrichedPayload)
+		// Mark approved and persist snapshot before deleting the relationship so
+		// fk_prop_target_rel's ON DELETE SET NULL satisfies ck_prop_kind_op_target atomically.
+		// Also cancel any competing pending proposals referencing the same relationship so
+		// ON DELETE SET NULL does not leave them violating ck_prop_kind_op_target.
+		if err := tx.Model(&ContextChangeProposal{}).Where("id = ?", p.ID.String()).Updates(map[string]any{
+			"status":  "approved",
+			"payload": string(enrichedBytes),
+		}).Error; err != nil {
 			return uuid.Nil, 0, err
+		}
+		if err := tx.Model(&ContextChangeProposal{}).
+			Where("graph_id = ? AND target_relationship_id = ? AND status = 'pending' AND id <> ?", p.GraphID.String(), rel.ID.String(), p.ID.String()).
+			Updates(map[string]any{
+				"status":         "cancelled",
+				"decided_by":     approver.ID.String(),
+				"decided_reason": "Target relationship deleted by approved proposal " + p.ID.String(),
+				"decided_at":     now,
+			}).Error; err != nil {
+			return uuid.Nil, 0, err
+		}
+		p.Payload = string(enrichedBytes)
+		var srcNode nodes.ContextNode
+		if err := tx.Select("id, node_version").Where("id = ? AND graph_id = ?", rel.SourceNodeID.String(), p.GraphID.String()).First(&srcNode).Error; err == nil {
+			if err := recordMutationProvenanceTx(tx, p.ContextSpaceID, srcNode.ID, srcNode.NodeVersion, "agent", p.ID, map[string]any{
+				"operation":   "relationship.delete",
+				"proposal_id": p.ID.String(),
+				"proposed_by": p.ProposedBy.String(),
+				"approved_by": approver.ID.String(),
+				"target_id":   rel.ID.String(),
+				"timestamp":   now.Format(time.RFC3339Nano),
+				"before":      beforeSnap,
+				"after":       nil,
+			}, p.ProposedBy, p.ProposedByType, now); err != nil {
+				return uuid.Nil, 0, err
+			}
 		}
 		if err := tx.Where("id = ? AND graph_id = ?", rel.ID.String(), p.GraphID.String()).Delete(&relationships.ContextRelationship{}).Error; err != nil {
 			return uuid.Nil, 0, err

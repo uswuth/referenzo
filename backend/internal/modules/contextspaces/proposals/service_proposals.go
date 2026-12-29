@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"referenzo/backend/internal/modules/contextspaces/nodes"
+	"referenzo/backend/internal/modules/contextspaces/relationships"
 	"referenzo/backend/internal/modules/contextspaces/spaces"
 	secauthz "referenzo/backend/internal/security/authorization"
 	secid "referenzo/backend/internal/security/identity"
@@ -102,6 +103,32 @@ func (s *Service) Create(ctx context.Context, workspaceID, spaceID uuid.UUID, ac
 			return nil, shared.NewConflictError("Owning directive is archived")
 		}
 	}
+	if targetRel != nil {
+		var rel relationships.ContextRelationship
+		if err := s.Repository.DB.WithContext(ctx).
+			Where("id = ? AND graph_id = ? AND context_space_id = ?", targetRel.String(), graph.ID.String(), spaceID.String()).
+			First(&rel).Error; err != nil {
+			return nil, shared.NewNotFoundError("Target relationship not found")
+		}
+		var endpoints []nodes.ContextNode
+		if err := s.Repository.DB.WithContext(ctx).
+			Select("id, status, directive_id").
+			Where("graph_id = ? AND id IN (?, ?)", graph.ID.String(), rel.SourceNodeID.String(), rel.TargetNodeID.String()).
+			Find(&endpoints).Error; err != nil {
+			return nil, shared.NewInternalError(err)
+		}
+		if len(endpoints) != 2 {
+			return nil, shared.NewConflictError("Target relationship endpoint is missing")
+		}
+		for _, ep := range endpoints {
+			if ep.Status == spaces.StatusArchived {
+				return nil, shared.NewConflictError("Target relationship references an archived node")
+			}
+			if err := nodes.CheckDirectiveActiveTx(s.Repository.DB.WithContext(ctx), ep.DirectiveID); err != nil {
+				return nil, shared.NewConflictError("Target relationship references an archived directive")
+			}
+		}
+	}
 
 	hash := computePayloadHash(req.TargetKind, targetNode, targetRel, targetDir, req.Operation, req.BaseVersion, req.Payload)
 	payloadBytes, _ := json.Marshal(req.Payload)
@@ -131,6 +158,9 @@ func (s *Service) Create(ctx context.Context, workspaceID, spaceID uuid.UUID, ac
 	if err != nil {
 		if errors.Is(err, ErrIdempotencyConflict) {
 			return nil, shared.NewConflictError(err.Error())
+		}
+		if errors.Is(err, ErrMissingPayloadHash) {
+			return nil, shared.NewValidationError(err.Error(), nil)
 		}
 		return nil, shared.NewBadRequestError("Invalid proposal target or operation combination")
 	}

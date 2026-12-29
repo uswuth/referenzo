@@ -204,14 +204,18 @@ func (r *Registrar) registerReadTools(server *mcp.Server, sa mcpagents.SessionAc
 		}
 		out := getNodeOut{Node: n}
 		if args.IncludeAncestors {
-			if anc, aErr := r.Nodes.GetAncestors(ctx, sa.WorkspaceID, spaceID, graphID, nodeID, actor); aErr == nil {
-				out.Ancestors = anc
+			anc, aErr := r.Nodes.GetAncestors(ctx, sa.WorkspaceID, spaceID, graphID, nodeID, actor)
+			if aErr != nil {
+				return nil, getNodeOut{}, mapMCPToolError(aErr)
 			}
+			out.Ancestors = anc
 		}
 		if args.IncludeRevisions {
-			if revs, rErr := r.Nodes.ListRevisions(ctx, sa.WorkspaceID, spaceID, graphID, nodeID, actor); rErr == nil {
-				out.Revisions = revs
+			revs, rErr := r.Nodes.ListRevisions(ctx, sa.WorkspaceID, spaceID, graphID, nodeID, actor)
+			if rErr != nil {
+				return nil, getNodeOut{}, mapMCPToolError(rErr)
 			}
+			out.Revisions = revs
 		}
 		if err := markVerifiedSpace(ctx, spaceID); err != nil {
 			return nil, getNodeOut{}, err

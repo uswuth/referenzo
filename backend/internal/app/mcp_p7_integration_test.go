@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"referenzo/backend/internal/modules/contextspaces/access"
+	"referenzo/backend/internal/modules/contextspaces/mcptools"
 	"referenzo/backend/internal/modules/contextspaces/nodes"
 	"referenzo/backend/internal/modules/contextspaces/proposals"
 	"referenzo/backend/internal/modules/contextspaces/relationships"
@@ -386,5 +388,278 @@ func TestMcpP7EndToEndIntegration(t *testing.T) {
 	movedNode, _ := nodeSvc.Get(ctx, wsID, spaceAID, graphAID, createdNodeID, adminActor)
 	if movedNode.ParentID == nil || *movedNode.ParentID != rootNode.ID {
 		t.Fatalf("expected moved node parent=%s, got %v", rootNode.ID, movedNode.ParentID)
+	}
+
+	// 10. MCP lifecycle: referenzo_propose_update_node -> approve -> verify update applied.
+	res, updPropOut := callToolJSON(t, sessA, "referenzo_propose_update_node", map[string]any{
+		"space_id":        spaceA.ID,
+		"node_id":         movedNode.ID,
+		"base_version":    movedNode.NodeVersion,
+		"idempotency_key": "idem-upd-mcp-1",
+		"payload":         map[string]any{"name": "Updated Via MCP"},
+		"rationale":       "Rename typography spec",
+	})
+	if res == nil || res.IsError {
+		t.Fatalf("propose_update_node failed: %v", updPropOut)
+	}
+	updPropID, _ := uuid.Parse(updPropOut["id"].(string))
+	if _, err := propSvc.Approve(ctx, wsID, spaceAID, updPropID, adminActor, "approve update"); err != nil {
+		t.Fatalf("approve update_node proposal: %v", err)
+	}
+	updatedNode, err := nodeSvc.Get(ctx, wsID, spaceAID, graphAID, createdNodeID, adminActor)
+	if err != nil || updatedNode.Name != "Updated Via MCP" || updatedNode.VerificationState != "needs_review" {
+		t.Fatalf("unexpected node after MCP update approval: %+v (err=%v)", updatedNode, err)
+	}
+
+	// 11. MCP lifecycle: referenzo_propose_create_relationship -> approve -> verify edge exists.
+	res, createRelOut := callToolJSON(t, sessA, "referenzo_propose_create_relationship", map[string]any{
+		"space_id":        spaceA.ID,
+		"idempotency_key": "idem-create-rel-mcp-1",
+		"payload": map[string]any{
+			"source_node_id":    rootNode.ID,
+			"target_node_id":    updatedNode.ID,
+			"relationship_type": string(relationships.TypeReferences),
+			"label":             "mcp-created-edge",
+		},
+		"rationale": "Link root to updated typography spec",
+	})
+	if res == nil || res.IsError {
+		t.Fatalf("propose_create_relationship failed: %v", createRelOut)
+	}
+	createRelPropID, _ := uuid.Parse(createRelOut["id"].(string))
+	approvedCreateRel, err := propSvc.Approve(ctx, wsID, spaceAID, createRelPropID, adminActor, "approve rel")
+	if err != nil || approvedCreateRel.AppliedEntityID == nil {
+		t.Fatalf("approve create_relationship proposal failed: %+v (err=%v)", approvedCreateRel, err)
+	}
+	if _, err := relSvc.Get(ctx, wsID, spaceAID, graphAID, uuid.MustParse(*approvedCreateRel.AppliedEntityID), adminActor); err != nil {
+		t.Fatalf("expected MCP-proposed relationship to exist after approval: %v", err)
+	}
+
+	// 12. MCP lifecycle: referenzo_propose_verification -> approve -> verify verified state.
+	res, verPropOut := callToolJSON(t, sessA, "referenzo_propose_verification", map[string]any{
+		"space_id":        spaceA.ID,
+		"node_id":         updatedNode.ID,
+		"base_version":    updatedNode.NodeVersion,
+		"idempotency_key": "idem-ver-mcp-1",
+		"rationale":       "Ready for human verification",
+	})
+	if res == nil || res.IsError {
+		t.Fatalf("propose_verification failed: %v", verPropOut)
+	}
+	verPropID, _ := uuid.Parse(verPropOut["id"].(string))
+	if _, err := propSvc.Approve(ctx, wsID, spaceAID, verPropID, adminActor, "verified via review"); err != nil {
+		t.Fatalf("approve verification proposal: %v", err)
+	}
+	verifiedNode, err := nodeSvc.Get(ctx, wsID, spaceAID, graphAID, createdNodeID, adminActor)
+	if err != nil || verifiedNode.VerificationState != "verified" {
+		t.Fatalf("expected verified state after MCP verification proposal approval, got %+v (err=%v)", verifiedNode, err)
+	}
+
+	// 13. MCP lifecycle: referenzo_cancel_proposal (creator succeeds, other agent rejected).
+	res, cancelTargetOut := callToolJSON(t, sessA, "referenzo_propose_update_node", map[string]any{
+		"space_id":        spaceA.ID,
+		"node_id":         verifiedNode.ID,
+		"base_version":    verifiedNode.NodeVersion,
+		"idempotency_key": "idem-cancel-mcp-1",
+		"payload":         map[string]any{"name": "Will Be Cancelled"},
+		"rationale":       "Draft to cancel",
+	})
+	if res == nil || res.IsError {
+		t.Fatalf("propose_update_node for cancel failed: %v", cancelTargetOut)
+	}
+	cancelTargetID, _ := cancelTargetOut["id"].(string)
+
+	// Other agent cannot cancel Agent A's proposal.
+	res, cancelByB := callToolJSON(t, sessB, "referenzo_cancel_proposal", map[string]any{
+		"space_id":    spaceA.ID,
+		"proposal_id": cancelTargetID,
+		"reason":      "unauthorized cancel",
+	})
+	if res != nil && !res.IsError {
+		t.Fatalf("expected agentB cancel_proposal on agentA's proposal to fail, got %v", cancelByB)
+	}
+
+	// Creator cancels its own proposal.
+	res, cancelByA := callToolJSON(t, sessA, "referenzo_cancel_proposal", map[string]any{
+		"space_id":    spaceA.ID,
+		"proposal_id": cancelTargetID,
+		"reason":      "superseded locally",
+	})
+	if res == nil || res.IsError {
+		t.Fatalf("agentA cancel_proposal failed: %v", cancelByA)
+	}
+	if cancelByA["status"] != "cancelled" || cancelByA["decided_reason"] != "superseded locally" || cancelByA["decided_by"] != agentA.Agent.ID {
+		t.Fatalf("unexpected cancelled proposal payload: %v", cancelByA)
+	}
+
+	// 14. MCP lifecycle: referenzo_propose_archive_node -> approve -> verify archived status.
+	res, archPropOut := callToolJSON(t, sessA, "referenzo_propose_archive_node", map[string]any{
+		"space_id":        spaceA.ID,
+		"node_id":         verifiedNode.ID,
+		"base_version":    verifiedNode.NodeVersion,
+		"idempotency_key": "idem-arch-mcp-1",
+		"rationale":       "Retire obsolete node",
+	})
+	if res == nil || res.IsError {
+		t.Fatalf("propose_archive_node failed: %v", archPropOut)
+	}
+	archPropID, _ := uuid.Parse(archPropOut["id"].(string))
+	if _, err := propSvc.Approve(ctx, wsID, spaceAID, archPropID, adminActor, "archive approved"); err != nil {
+		t.Fatalf("approve archive_node proposal: %v", err)
+	}
+	archivedNode, err := nodeSvc.Get(ctx, wsID, spaceAID, graphAID, createdNodeID, adminActor)
+	if err != nil || archivedNode.Status != spaces.StatusArchived {
+		t.Fatalf("expected archived status after MCP archive approval, got %+v (err=%v)", archivedNode, err)
+	}
+}
+
+type failingReadNodeService struct {
+	nodes.ServiceInterface
+	ancestorsErr error
+	revisionsErr error
+}
+
+func (f *failingReadNodeService) GetAncestors(ctx context.Context, workspaceID, spaceID, graphID, nodeID uuid.UUID, actor secid.Actor) ([]nodes.DTO, error) {
+	if f.ancestorsErr != nil {
+		return nil, f.ancestorsErr
+	}
+	return f.ServiceInterface.GetAncestors(ctx, workspaceID, spaceID, graphID, nodeID, actor)
+}
+
+func (f *failingReadNodeService) ListRevisions(ctx context.Context, workspaceID, spaceID, graphID, nodeID uuid.UUID, actor secid.Actor) ([]nodes.RevisionDTO, error) {
+	if f.revisionsErr != nil {
+		return nil, f.revisionsErr
+	}
+	return f.ServiceInterface.ListRevisions(ctx, workspaceID, spaceID, graphID, nodeID, actor)
+}
+
+func TestMcpGetNodeErrorPropagationDoesNotMarkVerifiedSpace(t *testing.T) {
+	application := newPostgresTestApp(t)
+	defer CleanupTestData(t, application.DB)
+
+	ctx := context.Background()
+	wsSvc, _ := shared.Resolve[*workspaces.WorkspaceService](shared.BeanWorkspaceService)
+	spaceSvc, _ := shared.Resolve[spaces.ServiceInterface](shared.BeanContextSpaceService)
+	nodeSvc, _ := shared.Resolve[nodes.ServiceInterface](shared.BeanContextNodeService)
+	agentSvc, _ := shared.Resolve[mcpagents.McpAgentServiceInterface](shared.BeanMcpAgentService)
+	baseMCPServer, _ := shared.Resolve[*mcpagents.McpProtocolServer](shared.BeanMcpProtocolServer)
+
+	ownerID, _ := registerAndLoginTestUser(t, application, "p7-errprop-"+uuid.NewString()[:8]+"@example.com", "StrongPass!123")
+	ws, err := wsSvc.Create(ctx, ownerID, workspaces.CreateWorkspaceRequest{Name: "P7 ErrProp WS"})
+	if err != nil {
+		t.Fatalf("create workspace: %v", err)
+	}
+	wsID, _ := uuid.Parse(ws.ID)
+	adminActor := secid.Actor{ID: ownerID, Type: secid.ActorAdmin, WorkspaceID: wsID, CredentialOK: true}
+
+	space, err := spaceSvc.Create(ctx, wsID, adminActor, spaces.CreateRequest{Name: "ErrProp Space"})
+	if err != nil {
+		t.Fatalf("create space: %v", err)
+	}
+	spaceID, _ := uuid.Parse(space.ID)
+	graphID, _ := uuid.Parse(space.Graph.ID)
+	node, err := nodeSvc.CreateRoot(ctx, wsID, spaceID, graphID, adminActor, nodes.CreateRequest{
+		Name:     "Target Node",
+		NodeType: nodes.NodeTypeDocumentation,
+	})
+	if err != nil {
+		t.Fatalf("create node: %v", err)
+	}
+
+	agent, err := agentSvc.Register(ctx, wsID, ownerID, mcpagents.CreateAgentRequest{
+		Name:      "ErrProp Agent",
+		Transport: mcpagents.TransportHTTPLoopback,
+		Scopes:    []string{"context:read"},
+	})
+	if err != nil {
+		t.Fatalf("register agent: %v", err)
+	}
+
+	cases := []struct {
+		name      string
+		failing   *failingReadNodeService
+		args      map[string]any
+		expectMsg string
+	}{
+		{
+			name: "ancestors_failure",
+			failing: &failingReadNodeService{
+				ServiceInterface: nodeSvc,
+				ancestorsErr:     shared.NewInternalError(errors.New("ancestor query boom")),
+			},
+			args: map[string]any{
+				"space_id":          space.ID,
+				"node_id":           node.ID,
+				"include_ancestors": true,
+			},
+			expectMsg: "INTERNAL_ERROR",
+		},
+		{
+			name: "revisions_failure",
+			failing: &failingReadNodeService{
+				ServiceInterface: nodeSvc,
+				revisionsErr:     shared.NewForbiddenError("revisions denied"),
+			},
+			args: map[string]any{
+				"space_id":          space.ID,
+				"node_id":           node.ID,
+				"include_revisions": true,
+			},
+			expectMsg: "PERMISSION_DENIED",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			isolatedSrv := &mcpagents.McpProtocolServer{
+				Service:    baseMCPServer.Service,
+				Repository: baseMCPServer.Repository,
+				Events:     baseMCPServer.Events,
+				Logger:     baseMCPServer.Logger,
+			}
+			reg := &mcptools.Registrar{
+				Spaces: spaceSvc,
+				Nodes:  tc.failing,
+			}
+			reg.Attach(isolatedSrv)
+
+			httpSrv := httptest.NewServer(isolatedSrv.HTTPHandler())
+			defer httpSrv.Close()
+
+			sess, closeSess := connectMCPClient(t, httpSrv.URL, agent.Secret, "errprop-"+tc.name)
+			defer closeSess()
+
+			res, body := callToolJSON(t, sess, "referenzo_get_node", tc.args)
+			if res == nil || !res.IsError {
+				t.Fatalf("expected referenzo_get_node error for %s, got res=%v body=%v", tc.name, res, body)
+			}
+			if txt, _ := body["_text"].(string); !strings.Contains(txt, tc.expectMsg) {
+				t.Fatalf("expected error containing %q for %s, got: %v", tc.expectMsg, tc.name, body)
+			}
+		})
+	}
+
+	// Verify both failed referenzo_get_node calls were recorded with context_space_id = NULL.
+	// Note: go-sdk converts tool-handler errors into CallToolResult{IsError: true} with nil
+	// JSON-RPC error, so outcome at the transport middleware layer is 'succeeded' while
+	// markVerifiedSpace was never invoked and context_space_id remains strictly NULL.
+	var totalEvents, attributedEvents int64
+	if err := application.DB.Raw(
+		"SELECT COUNT(*) FROM mcp_request_events WHERE agent_id = ? AND tool_name = 'referenzo_get_node'",
+		agent.Agent.ID,
+	).Scan(&totalEvents).Error; err != nil {
+		t.Fatalf("query total referenzo_get_node events: %v", err)
+	}
+	if totalEvents != 2 {
+		t.Fatalf("expected 2 referenzo_get_node events, got %d", totalEvents)
+	}
+	if err := application.DB.Raw(
+		"SELECT COUNT(*) FROM mcp_request_events WHERE agent_id = ? AND tool_name = 'referenzo_get_node' AND context_space_id IS NOT NULL",
+		agent.Agent.ID,
+	).Scan(&attributedEvents).Error; err != nil {
+		t.Fatalf("query attributed referenzo_get_node events: %v", err)
+	}
+	if attributedEvents != 0 {
+		t.Fatalf("expected 0 attributed events for failed referenzo_get_node calls, got %d", attributedEvents)
 	}
 }
