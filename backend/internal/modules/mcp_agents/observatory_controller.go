@@ -37,15 +37,16 @@ func queryParamsFromCtx(c fiber.Ctx) ObservatoryQueryParams {
 		outcome = strings.TrimSpace(c.Query("status"))
 	}
 	return ObservatoryQueryParams{
-		AgentID:      strings.TrimSpace(c.Query("agent_id")),
-		ConnectionID: strings.TrimSpace(c.Query("connection_id")),
-		EventType:    strings.TrimSpace(c.Query("event_type")),
-		ToolName:     strings.TrimSpace(c.Query("tool_name")),
-		Outcome:      outcome,
-		From:         strings.TrimSpace(c.Query("from")),
-		To:           strings.TrimSpace(c.Query("to")),
-		Cursor:       strings.TrimSpace(c.Query("cursor")),
-		Limit:        parseQueryLimit(c.Query("limit"), DefaultActivityPageSize),
+		AgentID:        strings.TrimSpace(c.Query("agent_id")),
+		ConnectionID:   strings.TrimSpace(c.Query("connection_id")),
+		ContextSpaceID: strings.TrimSpace(c.Query("context_space_id")),
+		EventType:      strings.TrimSpace(c.Query("event_type")),
+		ToolName:       strings.TrimSpace(c.Query("tool_name")),
+		Outcome:        outcome,
+		From:           strings.TrimSpace(c.Query("from")),
+		To:             strings.TrimSpace(c.Query("to")),
+		Cursor:         strings.TrimSpace(c.Query("cursor")),
+		Limit:          parseQueryLimit(c.Query("limit"), DefaultActivityPageSize),
 	}
 }
 
@@ -158,7 +159,7 @@ func (ctrl *McpAgentController) GetObservatorySummary(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	summary, err := ctrl.Service.GetObservatorySummary(c.Context(), wsID, userID)
+	summary, err := ctrl.Service.GetObservatorySummary(c.Context(), wsID, userID, strings.TrimSpace(c.Query("context_space_id")))
 	if err != nil {
 		return err
 	}

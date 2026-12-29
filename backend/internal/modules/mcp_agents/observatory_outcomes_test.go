@@ -139,12 +139,15 @@ func TestObservatorySummaryExcludesLifecycleAndCountsToolErrors(t *testing.T) {
 		t.Fatalf("expected AvgDurationMs=20 (excluding lifecycle), got %v", agentSummary.AvgDurationMs)
 	}
 
-	wsSummary, err := repo.GetObservatorySummary(ctx, wsID, now.Add(-time.Hour))
+	wsSummary, err := repo.GetObservatorySummary(ctx, wsID, now.Add(-time.Hour), nil)
 	if err != nil {
 		t.Fatalf("GetObservatorySummary: %v", err)
 	}
 	if wsSummary.TotalRequests24h != 5 || wsSummary.ErrorCount24h != 3 {
 		t.Fatalf("expected TotalRequests24h=5 ErrorCount24h=3, got %+v", wsSummary)
+	}
+	if wsSummary.ConnectionMetricsScope != "workspace" {
+		t.Fatalf("expected connection_metrics_scope=workspace, got %q", wsSummary.ConnectionMetricsScope)
 	}
 	var getNodeStats *ToolUsageDTO
 	for i := range wsSummary.TopTools {

@@ -82,7 +82,7 @@ func TestObservatorySummaryPropagatesTopToolsError(t *testing.T) {
 	if _, err := repo.GetAgentSummary(ctx, wsID, agentID); err == nil {
 		t.Fatal("expected GetAgentSummary to propagate topTools DB error")
 	}
-	if _, err := repo.GetObservatorySummary(ctx, wsID, time.Now().UTC().Add(-24*time.Hour)); err == nil {
+	if _, err := repo.GetObservatorySummary(ctx, wsID, time.Now().UTC().Add(-24*time.Hour), nil); err == nil {
 		t.Fatal("expected GetObservatorySummary to propagate topTools DB error")
 	}
 

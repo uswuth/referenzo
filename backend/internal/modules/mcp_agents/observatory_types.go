@@ -67,16 +67,17 @@ type ActivityEventDTO struct {
 }
 
 type ActivityFilter struct {
-	WorkspaceID  uuid.UUID
-	AgentID      *uuid.UUID
-	ConnectionID *uuid.UUID
-	EventType    string
-	ToolName     string
-	Outcome      string
-	From         *time.Time
-	To           *time.Time
-	Cursor       *activityCursor
-	Limit        int
+	WorkspaceID    uuid.UUID
+	AgentID        *uuid.UUID
+	ConnectionID   *uuid.UUID
+	ContextSpaceID *uuid.UUID
+	EventType      string
+	ToolName       string
+	Outcome        string
+	From           *time.Time
+	To             *time.Time
+	Cursor         *activityCursor
+	Limit          int
 }
 
 type ActivityPageDTO struct {
@@ -107,14 +108,16 @@ type AgentSummaryDTO struct {
 }
 
 type ObservatorySummaryDTO struct {
-	WorkspaceID       string         `json:"workspace_id"`
-	RegisteredAgents  int64          `json:"registered_agents"`
-	ConnectedAgents   int64          `json:"connected_agents"`
-	ActiveConnections int64          `json:"active_connections"`
-	TotalRequests24h  int64          `json:"total_requests_24h"`
-	ErrorCount24h     int64          `json:"error_count_24h"`
-	LastActivityAt    *time.Time     `json:"last_activity_at,omitempty"`
-	TopTools          []ToolUsageDTO `json:"top_tools"`
+	WorkspaceID            string         `json:"workspace_id"`
+	ContextSpaceID         string         `json:"context_space_id,omitempty"`
+	ConnectionMetricsScope string         `json:"connection_metrics_scope"`
+	RegisteredAgents       int64          `json:"registered_agents"`
+	ConnectedAgents        int64          `json:"connected_agents"`
+	ActiveConnections      int64          `json:"active_connections"`
+	TotalRequests24h       int64          `json:"total_requests_24h"`
+	ErrorCount24h          int64          `json:"error_count_24h"`
+	LastActivityAt         *time.Time     `json:"last_activity_at,omitempty"`
+	TopTools               []ToolUsageDTO `json:"top_tools"`
 }
 
 type AgentConnectionStats struct {

@@ -27,7 +27,7 @@ type McpAgentServiceInterface interface {
 	ListActivity(ctx context.Context, workspaceID uuid.UUID, forcedAgentID *uuid.UUID, actorID uuid.UUID, params ObservatoryQueryParams) (*ActivityPageDTO, error)
 	GetActivityEvent(ctx context.Context, workspaceID, agentID, eventID, actorID uuid.UUID) (*ActivityEventDTO, error)
 	GetAgentSummary(ctx context.Context, workspaceID, agentID, actorID uuid.UUID) (*AgentSummaryDTO, error)
-	GetObservatorySummary(ctx context.Context, workspaceID, actorID uuid.UUID) (*ObservatorySummaryDTO, error)
+	GetObservatorySummary(ctx context.Context, workspaceID, actorID uuid.UUID, rawSpaceID string) (*ObservatorySummaryDTO, error)
 	AuthorizeWorkspaceStream(ctx context.Context, workspaceID, actorID uuid.UUID) error
 	ReplayEventsAfter(ctx context.Context, workspaceID, lastEventID uuid.UUID) ([]AgentEvent, error)
 }
