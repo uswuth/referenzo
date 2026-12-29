@@ -2,20 +2,647 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Referenzo API",
-    "version": "0.1.0",
-    "description": "Referenzo Context Engineering Platform API"
+    "version": "1.0.0",
+    "description": "Canonical OpenAPI 3.1 contract for the implemented Referenzo REST API (/api/v1). Cookie-authenticated state-changing operations require BOTH SessionCookie (rfz_session) and CSRFHeader (X-CSRF-Token) together; BearerAuth is accepted as an alternative. Observatory request metrics may be scoped by context_space_id while connection metrics (registered_agents, connected_agents, active_connections) remain workspace-scoped (connection_metrics_scope: \"workspace\")."
   },
   "servers": [
     {
       "url": "/api/v1"
     }
   ],
+  "components": {
+    "securitySchemes": {
+      "SessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "rfz_session",
+        "description": "HttpOnly session cookie issued by /auth/login or /auth/refresh."
+      },
+      "CSRFHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "Double-submit CSRF token matching the rfz_csrf cookie (required together with SessionCookie on state-changing requests)."
+      },
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Bearer access JWT for desktop/API clients."
+      }
+    },
+    "schemas": {
+      "ErrorPayload": {
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": [
+              "object",
+              "array",
+              "string",
+              "null"
+            ]
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "error",
+          "request_id"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": false
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorPayload"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "SuccessResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "data",
+          "request_id"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {},
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ActivityEventDTO": {
+        "type": "object",
+        "required": [
+          "id",
+          "request_id",
+          "correlation_id",
+          "event_type",
+          "method",
+          "outcome",
+          "started_at",
+          "duration_ms"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "correlation_id": {
+            "type": "string"
+          },
+          "connection_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "agent_id": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          },
+          "owner_user_id": {
+            "type": "string"
+          },
+          "context_space_id": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "tool_name": {
+            "type": "string"
+          },
+          "transport_outcome": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "executing",
+              "succeeded",
+              "failed",
+              "rejected",
+              "cancelled"
+            ]
+          },
+          "error_code": {
+            "type": "string"
+          },
+          "error_message": {
+            "type": "string"
+          },
+          "metadata_json": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ToolUsageDTO": {
+        "type": "object",
+        "required": [
+          "tool_name",
+          "count",
+          "errors"
+        ],
+        "properties": {
+          "tool_name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ObservatorySummaryDTO": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "connection_metrics_scope",
+          "registered_agents",
+          "connected_agents",
+          "active_connections",
+          "total_requests_24h",
+          "error_count_24h",
+          "top_tools"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "context_space_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connection_metrics_scope": {
+            "type": "string",
+            "const": "workspace"
+          },
+          "registered_agents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "connected_agents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "active_connections": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_requests_24h": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "error_count_24h": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_activity_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "top_tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolUsageDTO"
+            }
+          }
+        }
+      },
+      "ProposalPageDTO": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        }
+      },
+      "VerificationDTO": {
+        "type": "object",
+        "required": [
+          "id",
+          "context_space_id",
+          "node_id",
+          "node_version",
+          "content_hash",
+          "from_state",
+          "to_state",
+          "action",
+          "reason",
+          "actor_id",
+          "actor_type",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "context_space_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "node_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "node_version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "from_state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "needs_review",
+              "verified",
+              "deprecated"
+            ]
+          },
+          "to_state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "needs_review",
+              "verified",
+              "deprecated"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "propose",
+              "decide",
+              "auto_invalidate"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actor_type": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "agent",
+              "collaborator"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "QueueProvenanceDTO": {
+        "type": "object",
+        "required": [
+          "id",
+          "origin_type",
+          "source_uri",
+          "source_ref",
+          "source_hash",
+          "note",
+          "actor_id",
+          "actor_type",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "origin_type": {
+            "type": "string"
+          },
+          "source_node_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "source_node_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "source_uri": {
+            "type": "string"
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "source_hash": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actor_type": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "agent",
+              "collaborator"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "QueueItemDTO": {
+        "type": "object",
+        "required": [
+          "node_id",
+          "graph_id",
+          "context_space_id",
+          "is_master_node",
+          "node_type",
+          "name",
+          "slug",
+          "summary",
+          "node_version",
+          "content_hash",
+          "verification_state",
+          "pending_since"
+        ],
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "graph_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "context_space_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "directive_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "directive_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_master_node": {
+            "type": "boolean"
+          },
+          "node_type": {
+            "type": "string",
+            "enum": [
+              "requirement",
+              "documentation",
+              "design",
+              "rule",
+              "reference",
+              "feature"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "node_version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "verified_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "verification_state": {
+            "type": "string",
+            "const": "needs_review"
+          },
+          "pending_since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "latest_verification": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VerificationDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_provenance": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/QueueProvenanceDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "QueuePageDTO": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueueItemDTO"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Standard error envelope",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    }
+  },
   "paths": {
     "/health": {
       "get": {
         "summary": "Health check",
         "responses": {
-          "200": { "description": "Service and database health status" }
+          "200": {
+            "description": "Health check"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "Canonical OpenAPI 3.1 specification",
+        "responses": {
+          "200": {
+            "description": "Canonical OpenAPI 3.1 specification"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
@@ -23,9 +650,21 @@
       "post": {
         "summary": "Register a new Referenzo account",
         "responses": {
-          "201": { "description": "Account created; email verification required" },
-          "409": { "description": "Email already exists" },
-          "422": { "description": "Validation error" }
+          "201": {
+            "description": "Register a new Referenzo account"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
@@ -33,10 +672,21 @@
       "post": {
         "summary": "Authenticate with email and password",
         "responses": {
-          "200": { "description": "Session cookies and access token issued" },
-          "401": { "description": "Invalid credentials" },
-          "403": { "description": "Email not verified or account inactive" },
-          "429": { "description": "Rate limited or account locked" }
+          "200": {
+            "description": "Authenticate with email and password"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
@@ -44,177 +694,3877 @@
       "post": {
         "summary": "Rotate refresh token cookie and issue fresh session",
         "responses": {
-          "200": { "description": "Session refreshed" },
-          "401": { "description": "Invalid, expired, or reused refresh token" }
+          "200": {
+            "description": "Rotate refresh token cookie and issue fresh session"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/verify-email": {
+      "post": {
+        "summary": "Verify email address using token",
+        "responses": {
+          "200": {
+            "description": "Verify email address using token"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/resend-verification": {
+      "post": {
+        "summary": "Resend email verification token",
+        "responses": {
+          "200": {
+            "description": "Resend email verification token"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "summary": "Request password reset email",
+        "responses": {
+          "200": {
+            "description": "Request password reset email"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "summary": "Reset password and revoke all active sessions",
+        "responses": {
+          "200": {
+            "description": "Reset password and revoke all active sessions"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
     "/auth/logout": {
       "post": {
         "summary": "Revoke current session",
-        "responses": { "200": { "description": "Logged out" } }
+        "responses": {
+          "200": {
+            "description": "Revoke current session"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/auth/logout-all": {
       "post": {
         "summary": "Revoke all active sessions for current user",
-        "responses": { "200": { "description": "All sessions revoked" } }
-      }
-    },
-    "/auth/verify-email": {
-      "post": {
-        "summary": "Verify email address using token",
-        "responses": { "200": { "description": "Email verified" } }
-      }
-    },
-    "/auth/forgot-password": {
-      "post": {
-        "summary": "Request password reset email",
-        "responses": { "200": { "description": "Request accepted" } }
-      }
-    },
-    "/auth/reset-password": {
-      "post": {
-        "summary": "Reset password and revoke all active sessions",
-        "responses": { "200": { "description": "Password reset" } }
+        "responses": {
+          "200": {
+            "description": "Revoke all active sessions for current user"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/auth/change-email": {
       "post": {
         "summary": "Request primary email change verification",
-        "responses": { "200": { "description": "Verification sent" } }
+        "responses": {
+          "200": {
+            "description": "Request primary email change verification"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/auth/deactivate": {
       "post": {
         "summary": "Deactivate current account",
-        "responses": { "200": { "description": "Account deactivated" } }
+        "responses": {
+          "200": {
+            "description": "Deactivate current account"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/auth/account": {
       "delete": {
         "summary": "Delete current account",
-        "responses": { "200": { "description": "Account deleted" } }
+        "responses": {
+          "200": {
+            "description": "Delete current account"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/auth/desktop/authorize": {
+      "post": {
+        "summary": "Initiate desktop PKCE authorization transaction",
+        "responses": {
+          "200": {
+            "description": "Initiate desktop PKCE authorization transaction"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/desktop/exchange": {
+      "post": {
+        "summary": "Exchange approved desktop PKCE authorization code",
+        "responses": {
+          "200": {
+            "description": "Exchange approved desktop PKCE authorization code"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/desktop/refresh": {
+      "post": {
+        "summary": "Refresh desktop session tokens",
+        "responses": {
+          "200": {
+            "description": "Refresh desktop session tokens"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/desktop/transactions/{id}": {
+      "get": {
+        "summary": "Inspect desktop PKCE authorization transaction",
+        "responses": {
+          "200": {
+            "description": "Inspect desktop PKCE authorization transaction"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/auth/desktop/transactions/{id}/approve": {
+      "post": {
+        "summary": "Approve desktop PKCE authorization transaction",
+        "responses": {
+          "200": {
+            "description": "Approve desktop PKCE authorization transaction"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/auth/desktop/transactions/{id}/deny": {
+      "post": {
+        "summary": "Deny desktop PKCE authorization transaction",
+        "responses": {
+          "200": {
+            "description": "Deny desktop PKCE authorization transaction"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/sessions": {
       "get": {
         "summary": "List active sessions for current user",
-        "responses": { "200": { "description": "Active sessions" } }
+        "responses": {
+          "200": {
+            "description": "List active sessions for current user"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/sessions/{id}": {
       "delete": {
         "summary": "Revoke a specific active session",
-        "responses": { "200": { "description": "Session revoked" } }
+        "responses": {
+          "200": {
+            "description": "Revoke a specific active session"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/sessions/revoke-all": {
+      "post": {
+        "summary": "Revoke all active sessions",
+        "responses": {
+          "200": {
+            "description": "Revoke all active sessions"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/profiles/me": {
       "get": {
         "summary": "Get personal account profile",
-        "responses": { "200": { "description": "Personal account profile" } }
+        "responses": {
+          "200": {
+            "description": "Get personal account profile"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       },
       "put": {
+        "summary": "Replace personal profile",
+        "responses": {
+          "200": {
+            "description": "Replace personal profile"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "patch": {
         "summary": "Update personal profile",
-        "responses": { "200": { "description": "Updated personal account profile" } }
+        "responses": {
+          "200": {
+            "description": "Update personal profile"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/profiles/me/address": {
       "put": {
-        "summary": "Update personal billing/contact address",
-        "responses": { "200": { "description": "Updated address" } }
+        "summary": "Replace personal address",
+        "responses": {
+          "200": {
+            "description": "Replace personal address"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Update personal address",
+        "responses": {
+          "200": {
+            "description": "Update personal address"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/profiles/{id}": {
+      "get": {
+        "summary": "Get public profile",
+        "responses": {
+          "200": {
+            "description": "Get public profile"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/geography/countries": {
       "get": {
         "summary": "Search countries",
-        "responses": { "200": { "description": "Matching countries" } }
+        "responses": {
+          "200": {
+            "description": "Search countries"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/geography/countries/{iso2}": {
+      "get": {
+        "summary": "Get country by ISO2 code",
+        "responses": {
+          "200": {
+            "description": "Get country by ISO2 code"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/geography/countries/{iso2}/states": {
       "get": {
         "summary": "List states for a country",
-        "responses": { "200": { "description": "Matching states" } }
+        "responses": {
+          "200": {
+            "description": "List states for a country"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/geography/states/{stateId}/cities": {
       "get": {
         "summary": "List cities for a state",
-        "responses": { "200": { "description": "Matching cities" } }
+        "responses": {
+          "200": {
+            "description": "List cities for a state"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
-    "/geography/countries/{iso2}/postal-codes": {
+    "/geography/postal-codes": {
       "get": {
-        "summary": "Search postal codes in a country",
-        "responses": { "200": { "description": "Matching postal codes" } }
+        "summary": "Search postal codes",
+        "responses": {
+          "200": {
+            "description": "Search postal codes"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
-    "/geography/countries/{iso2}/timezones": {
+    "/geography/timezones": {
       "get": {
-        "summary": "List timezones for a country",
-        "responses": { "200": { "description": "Country timezones" } }
+        "summary": "List timezones",
+        "responses": {
+          "200": {
+            "description": "List timezones"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/workspaces": {
       "get": {
         "summary": "List workspaces for current user",
-        "responses": { "200": { "description": "Workspace list" } }
+        "responses": {
+          "200": {
+            "description": "List workspaces for current user"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       },
       "post": {
         "summary": "Create a workspace",
-        "responses": { "201": { "description": "Workspace created" } }
+        "responses": {
+          "201": {
+            "description": "Create a workspace"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/workspaces/invitations/accept": {
       "post": {
         "summary": "Accept workspace invitation",
-        "responses": { "200": { "description": "Joined workspace" } }
+        "responses": {
+          "200": {
+            "description": "Accept workspace invitation"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/workspaces/{id}": {
       "get": {
         "summary": "Get workspace details",
-        "responses": { "200": { "description": "Workspace details" } }
+        "responses": {
+          "200": {
+            "description": "Get workspace details"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/workspaces/{id}/members": {
       "get": {
         "summary": "List workspace members",
-        "responses": { "200": { "description": "Workspace members" } }
+        "responses": {
+          "200": {
+            "description": "List workspace members"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/workspaces/{id}/invitations": {
       "post": {
         "summary": "Invite member to workspace",
-        "responses": { "201": { "description": "Invitation sent" } }
+        "responses": {
+          "201": {
+            "description": "Invite member to workspace"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/agent-catalog": {
+      "get": {
+        "summary": "List curated MCP agent catalog",
+        "responses": {
+          "200": {
+            "description": "List curated MCP agent catalog"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/agent-catalog/{slug}/icon": {
+      "get": {
+        "summary": "Get MCP agent catalog icon",
+        "responses": {
+          "200": {
+            "description": "Get MCP agent catalog icon"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/workspaces/{workspaceId}/agents": {
       "get": {
         "summary": "List MCP agents in workspace",
-        "responses": { "200": { "description": "MCP agents" } }
+        "responses": {
+          "200": {
+            "description": "List MCP agents in workspace"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       },
       "post": {
         "summary": "Register an MCP agent",
-        "responses": { "201": { "description": "MCP agent registered with secret" } }
+        "responses": {
+          "201": {
+            "description": "Register an MCP agent"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/workspaces/{workspaceId}/agents/{agentId}/rotate-credential": {
       "post": {
         "summary": "Rotate MCP agent credential",
-        "responses": { "200": { "description": "New secret issued" } }
-      }
-    },
-    "/workspaces/{workspaceId}/agents/{agentId}/revoke": {
-      "post": {
-        "summary": "Revoke MCP agent",
-        "responses": { "200": { "description": "Agent revoked" } }
+        "responses": {
+          "200": {
+            "description": "Rotate MCP agent credential"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/workspaces/{workspaceId}/agents/{agentId}/permissions": {
       "put": {
         "summary": "Replace MCP agent scopes",
-        "responses": { "200": { "description": "Updated agent permissions" } }
+        "responses": {
+          "200": {
+            "description": "Replace MCP agent scopes"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/agents/{agentId}/revoke": {
+      "post": {
+        "summary": "Revoke MCP agent",
+        "responses": {
+          "200": {
+            "description": "Revoke MCP agent"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/agents/{agentId}/connections": {
+      "get": {
+        "summary": "List connections for MCP agent",
+        "responses": {
+          "200": {
+            "description": "List connections for MCP agent"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/agents/{agentId}/activity": {
+      "get": {
+        "summary": "List activity events for MCP agent",
+        "responses": {
+          "200": {
+            "description": "List activity events for MCP agent"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "context_space_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/agents/{agentId}/activity/{eventId}": {
+      "get": {
+        "summary": "Get single MCP agent activity event",
+        "responses": {
+          "200": {
+            "description": "Get single MCP agent activity event"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/agents/{agentId}/summary": {
+      "get": {
+        "summary": "Get MCP agent summary metrics",
+        "responses": {
+          "200": {
+            "description": "Get MCP agent summary metrics"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/observatory/activity": {
+      "get": {
+        "summary": "List workspace MCP activity events",
+        "responses": {
+          "200": {
+            "description": "List workspace MCP activity events"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "context_space_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional authorized Context Space filter; returns 404 for missing, cross-workspace, or denied spaces."
+          },
+          {
+            "name": "agent_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "connection_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "event_type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tool_name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/observatory/summary": {
+      "get": {
+        "summary": "Get workspace or Context Space Observatory summary",
+        "responses": {
+          "200": {
+            "description": "Get workspace or Context Space Observatory summary"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "context_space_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Scopes request metrics to one authorized Context Space (excludes NULL-attributed and lifecycle events). Connection metrics remain workspace-scoped."
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/observatory/events": {
+      "get": {
+        "summary": "Stream real-time Observatory SSE events",
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream (text/event-stream)",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "last_event_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces": {
+      "post": {
+        "summary": "Create a Context Space",
+        "responses": {
+          "201": {
+            "description": "Create a Context Space"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "List Context Spaces",
+        "responses": {
+          "200": {
+            "description": "List Context Spaces"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}": {
+      "get": {
+        "summary": "Get Context Space details",
+        "responses": {
+          "200": {
+            "description": "Get Context Space details"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Update Context Space",
+        "responses": {
+          "200": {
+            "description": "Update Context Space"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Archive Context Space",
+        "responses": {
+          "200": {
+            "description": "Archive Context Space"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/restore": {
+      "post": {
+        "summary": "Restore archived Context Space",
+        "responses": {
+          "200": {
+            "description": "Restore archived Context Space"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/global-context": {
+      "put": {
+        "summary": "Set global context root node",
+        "responses": {
+          "200": {
+            "description": "Set global context root node"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/directives": {
+      "post": {
+        "summary": "Create Directive with mandatory Master Node",
+        "responses": {
+          "201": {
+            "description": "Create Directive with mandatory Master Node"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "List Directives in Context Space",
+        "responses": {
+          "200": {
+            "description": "List Directives in Context Space"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/directives/{directiveId}": {
+      "get": {
+        "summary": "Get Directive details",
+        "responses": {
+          "200": {
+            "description": "Get Directive details"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Update Directive",
+        "responses": {
+          "200": {
+            "description": "Update Directive"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Archive Directive",
+        "responses": {
+          "200": {
+            "description": "Archive Directive"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/directives/{directiveId}/restore": {
+      "post": {
+        "summary": "Restore archived Directive",
+        "responses": {
+          "200": {
+            "description": "Restore archived Directive"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes": {
+      "post": {
+        "summary": "Create root Context Node",
+        "responses": {
+          "201": {
+            "description": "Create root Context Node"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "List Context Nodes in graph",
+        "responses": {
+          "200": {
+            "description": "List Context Nodes in graph"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/positions": {
+      "patch": {
+        "summary": "Bulk update node canvas positions",
+        "responses": {
+          "200": {
+            "description": "Bulk update node canvas positions"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}": {
+      "get": {
+        "summary": "Get Context Node",
+        "responses": {
+          "200": {
+            "description": "Get Context Node"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Update Context Node",
+        "responses": {
+          "200": {
+            "description": "Update Context Node"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Archive or hard-delete Context Node",
+        "responses": {
+          "200": {
+            "description": "Archive or hard-delete Context Node"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/restore": {
+      "post": {
+        "summary": "Restore archived Context Node",
+        "responses": {
+          "200": {
+            "description": "Restore archived Context Node"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/children": {
+      "post": {
+        "summary": "Create child Context Node",
+        "responses": {
+          "201": {
+            "description": "Create child Context Node"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "List child Context Nodes",
+        "responses": {
+          "200": {
+            "description": "List child Context Nodes"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/descendants": {
+      "get": {
+        "summary": "Get descendant Context Nodes",
+        "responses": {
+          "200": {
+            "description": "Get descendant Context Nodes"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/ancestors": {
+      "get": {
+        "summary": "Get ancestor Context Nodes",
+        "responses": {
+          "200": {
+            "description": "Get ancestor Context Nodes"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/move": {
+      "post": {
+        "summary": "Move Context Node in hierarchy",
+        "responses": {
+          "200": {
+            "description": "Move Context Node in hierarchy"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/revisions": {
+      "get": {
+        "summary": "List Context Node revisions",
+        "responses": {
+          "200": {
+            "description": "List Context Node revisions"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/revisions/{version}": {
+      "get": {
+        "summary": "Get specific Context Node revision",
+        "responses": {
+          "200": {
+            "description": "Get specific Context Node revision"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/entry-point": {
+      "put": {
+        "summary": "Set Context Node entry point",
+        "responses": {
+          "200": {
+            "description": "Set Context Node entry point"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/provenance": {
+      "get": {
+        "summary": "List provenance records for Context Node",
+        "responses": {
+          "200": {
+            "description": "List provenance records for Context Node"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Record provenance entry for Context Node",
+        "responses": {
+          "201": {
+            "description": "Record provenance entry for Context Node"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/verification": {
+      "get": {
+        "summary": "List verification history for Context Node",
+        "responses": {
+          "200": {
+            "description": "List verification history for Context Node"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/verification/propose": {
+      "post": {
+        "summary": "Propose Context Node for verification review",
+        "responses": {
+          "201": {
+            "description": "Propose Context Node for verification review"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/nodes/{nodeId}/verification/decide": {
+      "post": {
+        "summary": "Decide verification state (humans only; rejects archived Directives)",
+        "responses": {
+          "201": {
+            "description": "Decide verification state (humans only; rejects archived Directives)"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/verification/queue": {
+      "get": {
+        "summary": "Read-only needs_review verification queue (excludes archived nodes and archived Directives)",
+        "responses": {
+          "200": {
+            "description": "Paginated verification review queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuePageDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "directive_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "node_type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "requirement",
+                "documentation",
+                "design",
+                "rule",
+                "reference",
+                "feature"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/relationships": {
+      "post": {
+        "summary": "Create Context Relationship",
+        "responses": {
+          "201": {
+            "description": "Create Context Relationship"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "List Context Relationships",
+        "responses": {
+          "200": {
+            "description": "List Context Relationships"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/graphs/{graphId}/relationships/{relId}": {
+      "get": {
+        "summary": "Get Context Relationship",
+        "responses": {
+          "200": {
+            "description": "Get Context Relationship"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Update Context Relationship",
+        "responses": {
+          "200": {
+            "description": "Update Context Relationship"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Delete Context Relationship",
+        "responses": {
+          "200": {
+            "description": "Delete Context Relationship"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/assets": {
+      "post": {
+        "summary": "Create asset reference",
+        "responses": {
+          "201": {
+            "description": "Create asset reference"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "List asset references",
+        "responses": {
+          "200": {
+            "description": "List asset references"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/assets/{assetId}": {
+      "get": {
+        "summary": "Get asset reference",
+        "responses": {
+          "200": {
+            "description": "Get asset reference"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Archive or delete asset reference",
+        "responses": {
+          "200": {
+            "description": "Archive or delete asset reference"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/assets/{assetId}/restore": {
+      "post": {
+        "summary": "Restore archived asset reference",
+        "responses": {
+          "200": {
+            "description": "Restore archived asset reference"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/grants": {
+      "get": {
+        "summary": "List scoped access grants",
+        "responses": {
+          "200": {
+            "description": "List scoped access grants"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Upsert scoped access grant",
+        "responses": {
+          "200": {
+            "description": "Upsert scoped access grant"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/grants/{grantId}": {
+      "delete": {
+        "summary": "Delete scoped access grant",
+        "responses": {
+          "200": {
+            "description": "Delete scoped access grant"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/proposals": {
+      "post": {
+        "summary": "Create change proposal",
+        "responses": {
+          "201": {
+            "description": "Create change proposal"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "List change proposals (offset paginated)",
+        "responses": {
+          "200": {
+            "description": "Paginated change proposals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalPageDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/proposals/{proposalId}": {
+      "get": {
+        "summary": "Get change proposal",
+        "responses": {
+          "200": {
+            "description": "Get change proposal"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/proposals/{proposalId}/approve": {
+      "post": {
+        "summary": "Approve change proposal",
+        "responses": {
+          "200": {
+            "description": "Approve change proposal"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/proposals/{proposalId}/reject": {
+      "post": {
+        "summary": "Reject change proposal",
+        "responses": {
+          "200": {
+            "description": "Reject change proposal"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/proposals/{proposalId}/cancel": {
+      "post": {
+        "summary": "Cancel change proposal",
+        "responses": {
+          "200": {
+            "description": "Cancel change proposal"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/retrieve": {
+      "post": {
+        "summary": "Execute authorization-first context retrieval",
+        "responses": {
+          "200": {
+            "description": "Execute authorization-first context retrieval"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": [],
+            "CSRFHeader": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/retrievals": {
+      "get": {
+        "summary": "List retrieval decisions",
+        "responses": {
+          "200": {
+            "description": "List retrieval decisions"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/context-spaces/{spaceId}/retrievals/{retrievalId}": {
+      "get": {
+        "summary": "Get retrieval decision explanation",
+        "responses": {
+          "200": {
+            "description": "Get retrieval decision explanation"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     }
   }
