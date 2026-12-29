@@ -573,6 +573,7 @@ func (s *McpProtocolServer) instrumentMiddleware(auth *authenticatedAgent) mcp.M
 			durationMs := completed.Sub(started).Milliseconds()
 			verifiedSpaceID := spaceHolder.Get()
 
+			transportOutcome := string(OutcomeSucceeded)
 			outcome := OutcomeSucceeded
 			errCode := ""
 			errMsg := ""
@@ -580,16 +581,25 @@ func (s *McpProtocolServer) instrumentMiddleware(auth *authenticatedAgent) mcp.M
 				var pErr permissionError
 				switch {
 				case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+					transportOutcome = string(OutcomeCancelled)
 					outcome = OutcomeCancelled
 					errCode = "CANCELLED"
 				case errors.As(err, &pErr):
+					transportOutcome = string(OutcomeFailed)
 					outcome = OutcomeRejected
 					errCode = "PERMISSION_DENIED"
 				default:
+					transportOutcome = string(OutcomeFailed)
 					outcome = OutcomeFailed
 					errCode = "TOOL_ERROR"
 				}
 				errMsg = sanitizeErrorMessage(err.Error())
+			} else if isToolErr, tOutcome, tCode, tMsg := classifyToolResultError(res); isToolErr {
+				// JSON-RPC transport succeeded, but tool execution returned CallToolResult{IsError: true}.
+				transportOutcome = string(OutcomeSucceeded)
+				outcome = tOutcome
+				errCode = tCode
+				errMsg = tMsg
 			}
 
 			if sessionID != "" {
@@ -599,26 +609,27 @@ func (s *McpProtocolServer) instrumentMiddleware(auth *authenticatedAgent) mcp.M
 			}
 
 			evt := &McpRequestEvent{
-				ID:            shared.NewID(),
-				RequestID:     requestID,
-				CorrelationID: authCorrelation(auth),
-				ConnectionID:  connID,
-				SessionID:     sessionID,
-				Method:        method,
-				ToolName:      toolName,
-				Outcome:       outcome,
-				ErrorCode:     errCode,
-				ErrorMessage:  errMsg,
-				StartedAt:     started,
-				CompletedAt:   &completed,
-				DurationMs:    durationMs,
+				ID:               shared.NewID(),
+				RequestID:        requestID,
+				CorrelationID:    authCorrelation(auth),
+				ConnectionID:     connID,
+				SessionID:        sessionID,
+				Method:           method,
+				ToolName:         toolName,
+				TransportOutcome: transportOutcome,
+				Outcome:          outcome,
+				ErrorCode:        errCode,
+				ErrorMessage:     errMsg,
+				StartedAt:        started,
+				CompletedAt:      &completed,
+				DurationMs:       durationMs,
 			}
 			if auth != nil {
 				evt.AgentID = &auth.AgentID
 				evt.WorkspaceID = &auth.WorkspaceID
 				evt.OwnerUserID = &auth.OwnerUserID
-				// Only populated when tool/resource authorization + resolution succeeded.
-				if err == nil && verifiedSpaceID != nil {
+				// Only populated when tool/resource authorization + execution succeeded.
+				if err == nil && outcome == OutcomeSucceeded && verifiedSpaceID != nil {
 					evt.ContextSpaceID = verifiedSpaceID
 				}
 			}
@@ -756,25 +767,27 @@ func (s *McpProtocolServer) captureInitialize(ctx context.Context, sessionID str
 		WorkspaceID:   &auth.WorkspaceID,
 		OwnerUserID:   &auth.OwnerUserID,
 		EventType:     "connection.initialized",
-		Method:        "initialize",
-		Outcome:       OutcomeSucceeded,
+		Method:           "initialize",
+		TransportOutcome: string(OutcomeSucceeded),
+		Outcome:          OutcomeSucceeded,
 		StartedAt:     now,
 		CompletedAt:   &now,
 	}
 	s.recordRequest(ctx, evt)
 
 	s.publishEvent(AgentEvent{
-		EventID:       evt.ID.String(),
-		Type:          "connection.initialized",
-		Timestamp:     now,
-		CorrelationID: auth.CorrelationID,
-		ConnectionID:  uuidPtrString(connID),
-		SessionID:     sessionID,
-		AgentID:       auth.AgentID.String(),
-		WorkspaceID:   auth.WorkspaceID.String(),
-		OwnerUserID:   auth.OwnerUserID.String(),
-		ClientName:    update.ClientName,
-		ClientVersion: update.ClientVersion,
+		EventID:          evt.ID.String(),
+		Type:             "connection.initialized",
+		Timestamp:        now,
+		CorrelationID:    auth.CorrelationID,
+		ConnectionID:     uuidPtrString(connID),
+		SessionID:        sessionID,
+		AgentID:          auth.AgentID.String(),
+		WorkspaceID:      auth.WorkspaceID.String(),
+		OwnerUserID:      auth.OwnerUserID.String(),
+		TransportOutcome: evt.TransportOutcome,
+		ClientName:       update.ClientName,
+		ClientVersion:    update.ClientVersion,
 	})
 }
 
@@ -811,8 +824,9 @@ func (s *McpProtocolServer) handleDisconnect(ctx context.Context, sessionID stri
 		WorkspaceID:   &auth.WorkspaceID,
 		OwnerUserID:   &auth.OwnerUserID,
 		EventType:     "connection.closed",
-		Method:        "session/close",
-		Outcome:       OutcomeSucceeded,
+		Method:           "session/close",
+		TransportOutcome: string(OutcomeSucceeded),
+		Outcome:          OutcomeSucceeded,
 		ErrorMessage:  sanitizeErrorMessage(errMsg),
 		StartedAt:     now,
 		CompletedAt:   &now,
@@ -822,16 +836,17 @@ func (s *McpProtocolServer) handleDisconnect(ctx context.Context, sessionID stri
 	}
 
 	s.publishEvent(AgentEvent{
-		EventID:       evt.ID.String(),
-		Type:          "connection.closed",
-		Timestamp:     now,
-		CorrelationID: auth.CorrelationID,
-		ConnectionID:  connIDStr,
-		SessionID:     sessionID,
-		AgentID:       auth.AgentID.String(),
-		WorkspaceID:   auth.WorkspaceID.String(),
-		OwnerUserID:   auth.OwnerUserID.String(),
-		ErrorMessage:  sanitizeErrorMessage(errMsg),
+		EventID:          evt.ID.String(),
+		Type:             "connection.closed",
+		Timestamp:        now,
+		CorrelationID:    auth.CorrelationID,
+		ConnectionID:     connIDStr,
+		SessionID:        sessionID,
+		AgentID:          auth.AgentID.String(),
+		WorkspaceID:      auth.WorkspaceID.String(),
+		OwnerUserID:      auth.OwnerUserID.String(),
+		TransportOutcome: evt.TransportOutcome,
+		ErrorMessage:     sanitizeErrorMessage(errMsg),
 	})
 }
 
@@ -900,6 +915,43 @@ func (s *McpProtocolServer) logRejectedAuth(correlationID, clientIP, code, msg s
 	}
 }
 
+func classifyToolResultError(res mcp.Result) (bool, RequestOutcome, string, string) {
+	ctr, ok := res.(*mcp.CallToolResult)
+	if !ok || ctr == nil || !ctr.IsError {
+		return false, OutcomeSucceeded, "", ""
+	}
+	raw := ""
+	for _, item := range ctr.Content {
+		if tc, ok := item.(*mcp.TextContent); ok && tc != nil {
+			raw = strings.TrimSpace(tc.Text)
+			break
+		}
+	}
+	code := "TOOL_ERROR"
+	outcome := OutcomeFailed
+	for _, candidate := range []string{
+		"PERMISSION_DENIED",
+		"UNAUTHORIZED",
+		"VALIDATION_ERROR",
+		"NOT_FOUND",
+		"VERSION_CONFLICT",
+		"PROPOSAL_EXPIRED",
+		"ARCHIVED",
+		"CONFLICT",
+		"RATE_LIMITED",
+		"INTERNAL_ERROR",
+	} {
+		if strings.HasPrefix(raw, candidate+":") || raw == candidate {
+			code = candidate
+			if candidate == "PERMISSION_DENIED" || candidate == "UNAUTHORIZED" {
+				outcome = OutcomeRejected
+			}
+			break
+		}
+	}
+	return true, outcome, code, sanitizeErrorMessage(raw)
+}
+
 func (s *McpProtocolServer) recordRequest(ctx context.Context, evt *McpRequestEvent) {
 	if err := s.Repository.RecordRequestEvent(ctx, evt); err != nil && s.Logger != nil {
 		s.Logger.Warn("failed to persist mcp request event", "method", evt.Method, "error", err)
@@ -918,8 +970,9 @@ func (s *McpProtocolServer) recordRequest(ctx context.Context, evt *McpRequestEv
 		ContextSpaceID: uuidPtrString(evt.ContextSpaceID),
 		ProjectID:      uuidPtrString(evt.ProjectID),
 		Method:        evt.Method,
-		ToolName:      evt.ToolName,
-		Outcome:       evt.Outcome,
+		ToolName:         evt.ToolName,
+		TransportOutcome: evt.TransportOutcome,
+		Outcome:          evt.Outcome,
 		DurationMs:    evt.DurationMs,
 		ErrorCode:     evt.ErrorCode,
 		ErrorMessage:  evt.ErrorMessage,

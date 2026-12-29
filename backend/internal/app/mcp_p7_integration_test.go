@@ -639,27 +639,39 @@ func TestMcpGetNodeErrorPropagationDoesNotMarkVerifiedSpace(t *testing.T) {
 		})
 	}
 
-	// Verify both failed referenzo_get_node calls were recorded with context_space_id = NULL.
-	// Note: go-sdk converts tool-handler errors into CallToolResult{IsError: true} with nil
-	// JSON-RPC error, so outcome at the transport middleware layer is 'succeeded' while
-	// markVerifiedSpace was never invoked and context_space_id remains strictly NULL.
-	var totalEvents, attributedEvents int64
+	// Verify both failed referenzo_get_node calls were classified as execution failures
+	// (while transport_outcome remained 'succeeded') and left context_space_id = NULL.
+	type evtRow struct {
+		TransportOutcome string
+		Outcome          string
+		ErrorCode        string
+		ContextSpaceID   *string
+	}
+	var rows []evtRow
 	if err := application.DB.Raw(
-		"SELECT COUNT(*) FROM mcp_request_events WHERE agent_id = ? AND tool_name = 'referenzo_get_node'",
+		"SELECT transport_outcome, outcome, error_code, context_space_id::text FROM mcp_request_events WHERE agent_id = ? AND tool_name = 'referenzo_get_node' ORDER BY started_at ASC",
 		agent.Agent.ID,
-	).Scan(&totalEvents).Error; err != nil {
-		t.Fatalf("query total referenzo_get_node events: %v", err)
+	).Scan(&rows).Error; err != nil {
+		t.Fatalf("query referenzo_get_node events: %v", err)
 	}
-	if totalEvents != 2 {
-		t.Fatalf("expected 2 referenzo_get_node events, got %d", totalEvents)
+	if len(rows) != 2 {
+		t.Fatalf("expected 2 referenzo_get_node events, got %d: %+v", len(rows), rows)
 	}
-	if err := application.DB.Raw(
-		"SELECT COUNT(*) FROM mcp_request_events WHERE agent_id = ? AND tool_name = 'referenzo_get_node' AND context_space_id IS NOT NULL",
-		agent.Agent.ID,
-	).Scan(&attributedEvents).Error; err != nil {
-		t.Fatalf("query attributed referenzo_get_node events: %v", err)
+	for _, row := range rows {
+		if row.TransportOutcome != "succeeded" {
+			t.Fatalf("expected transport_outcome=succeeded, got %+v", row)
+		}
+		if row.Outcome == "succeeded" {
+			t.Fatalf("expected execution outcome failed/rejected for tool error, got %+v", row)
+		}
+		if row.ContextSpaceID != nil {
+			t.Fatalf("expected context_space_id IS NULL for failed call, got %+v", row)
+		}
 	}
-	if attributedEvents != 0 {
-		t.Fatalf("expected 0 attributed events for failed referenzo_get_node calls, got %d", attributedEvents)
+	if rows[0].ErrorCode != "INTERNAL_ERROR" || rows[0].Outcome != "failed" {
+		t.Fatalf("expected ancestors_failure to record failed/INTERNAL_ERROR, got %+v", rows[0])
+	}
+	if rows[1].ErrorCode != "PERMISSION_DENIED" || rows[1].Outcome != "rejected" {
+		t.Fatalf("expected revisions_failure to record rejected/PERMISSION_DENIED, got %+v", rows[1])
 	}
 }

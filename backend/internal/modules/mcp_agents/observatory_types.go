@@ -54,9 +54,10 @@ type ActivityEventDTO struct {
 	ContextSpaceID string         `json:"context_space_id,omitempty"`
 	ProjectID      string         `json:"project_id,omitempty"`
 	EventType     string         `json:"event_type"`
-	Method        string         `json:"method"`
-	ToolName      string         `json:"tool_name,omitempty"`
-	Outcome       RequestOutcome `json:"outcome"`
+	Method           string         `json:"method"`
+	ToolName         string         `json:"tool_name,omitempty"`
+	TransportOutcome string         `json:"transport_outcome,omitempty"`
+	Outcome          RequestOutcome `json:"outcome"`
 	ErrorCode     string         `json:"error_code,omitempty"`
 	ErrorMessage  string         `json:"error_message,omitempty"`
 	MetadataJSON  string         `json:"metadata_json,omitempty"`
@@ -206,9 +207,10 @@ func toActivityDTO(e *McpRequestEvent) ActivityEventDTO {
 		ContextSpaceID: uuidPtrString(e.ContextSpaceID),
 		ProjectID:      uuidPtrString(e.ProjectID),
 		EventType:      eventType,
-		Method:        e.Method,
-		ToolName:      e.ToolName,
-		Outcome:       e.Outcome,
+		Method:           e.Method,
+		ToolName:         e.ToolName,
+		TransportOutcome: e.TransportOutcome,
+		Outcome:          e.Outcome,
 		ErrorCode:     e.ErrorCode,
 		ErrorMessage:  e.ErrorMessage,
 		MetadataJSON:  e.MetadataJSON,
@@ -236,9 +238,10 @@ func toAgentEvent(e *McpRequestEvent) AgentEvent {
 		OwnerUserID:    uuidPtrString(e.OwnerUserID),
 		ContextSpaceID: uuidPtrString(e.ContextSpaceID),
 		ProjectID:      uuidPtrString(e.ProjectID),
-		Method:         e.Method,
-		ToolName:      e.ToolName,
-		Outcome:       e.Outcome,
+		Method:           e.Method,
+		ToolName:         e.ToolName,
+		TransportOutcome: e.TransportOutcome,
+		Outcome:          e.Outcome,
 		DurationMs:    e.DurationMs,
 		ErrorCode:     e.ErrorCode,
 		ErrorMessage:  e.ErrorMessage,

@@ -172,9 +172,10 @@ type McpRequestEvent struct {
 	ContextSpaceID *uuid.UUID    `gorm:"type:uuid;index"`
 	ProjectID     *uuid.UUID     `gorm:"type:uuid;index"`
 	EventType     string         `gorm:"type:text;not null;default:'request';index"`
-	Method        string         `gorm:"type:text;not null;index"`
-	ToolName      string         `gorm:"type:text;not null;default:'';index"`
-	Outcome       RequestOutcome `gorm:"type:text;not null;index"`
+	Method           string         `gorm:"type:text;not null;index"`
+	ToolName         string         `gorm:"type:text;not null;default:'';index"`
+	TransportOutcome string         `gorm:"type:text;not null;default:'succeeded'"`
+	Outcome          RequestOutcome `gorm:"type:text;not null;index"`
 	ErrorCode     string         `gorm:"type:text;not null;default:''"`
 	ErrorMessage  string         `gorm:"type:text;not null;default:''"`
 	MetadataJSON  string         `gorm:"type:text;not null;default:''"`
@@ -211,9 +212,10 @@ type AgentEvent struct {
 	OwnerUserID    string         `json:"owner_user_id,omitempty"`
 	ContextSpaceID string         `json:"context_space_id,omitempty"`
 	ProjectID      string         `json:"project_id,omitempty"`
-	Method        string         `json:"method,omitempty"`
-	ToolName      string         `json:"tool_name,omitempty"`
-	Outcome       RequestOutcome `json:"outcome,omitempty"`
+	Method           string         `json:"method,omitempty"`
+	ToolName         string         `json:"tool_name,omitempty"`
+	TransportOutcome string         `json:"transport_outcome,omitempty"`
+	Outcome          RequestOutcome `json:"outcome,omitempty"`
 	ClientName    string         `json:"client_name,omitempty"`
 	ClientVersion string         `json:"client_version,omitempty"`
 	DurationMs    int64          `json:"duration_ms,omitempty"`

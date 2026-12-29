@@ -1,6 +1,7 @@
 package proposals
 
 import (
+	"bytes"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -8,6 +9,13 @@ import (
 	"referenzo/backend/internal/modules/contextspaces/spaces"
 	"referenzo/backend/internal/shared"
 )
+
+func bindOptionalDecision(c fiber.Ctx, validator *shared.Validator) (DecideRequest, error) {
+	if len(bytes.TrimSpace(c.Body())) == 0 {
+		return DecideRequest{}, nil
+	}
+	return shared.BindAndValidate[DecideRequest](c, validator)
+}
 
 type Controller struct {
 	Service   *Service                `di.inject:"contextspaces.proposal_service"`
@@ -52,13 +60,16 @@ func (ctrl *Controller) List(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	limit, offset := shared.ParsePaginationParams(c, DefaultListLimit, MaxListLimit)
 	page, err := ctrl.Service.List(c.Context(), wsID, spaceID, ListQuery{
 		Status: strings.TrimSpace(c.Query("status")),
+		Limit:  limit,
+		Offset: offset,
 	}, actor)
 	if err != nil {
 		return err
 	}
-	return shared.OK(c, page.Items)
+	return shared.OK(c, page)
 }
 
 func (ctrl *Controller) Get(c fiber.Ctx) error {
@@ -102,8 +113,10 @@ func (ctrl *Controller) Approve(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	var req DecideRequest
-	_ = c.Bind().Body(&req)
+	req, err := bindOptionalDecision(c, ctrl.Validator)
+	if err != nil {
+		return err
+	}
 	dto, err := ctrl.Service.Approve(c.Context(), wsID, spaceID, propID, actor, req.Reason)
 	if err != nil {
 		return err
@@ -128,8 +141,10 @@ func (ctrl *Controller) Reject(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	var req DecideRequest
-	_ = c.Bind().Body(&req)
+	req, err := bindOptionalDecision(c, ctrl.Validator)
+	if err != nil {
+		return err
+	}
 	dto, err := ctrl.Service.Reject(c.Context(), wsID, spaceID, propID, actor, req.Reason)
 	if err != nil {
 		return err
@@ -154,8 +169,10 @@ func (ctrl *Controller) Cancel(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	var req DecideRequest
-	_ = c.Bind().Body(&req)
+	req, err := bindOptionalDecision(c, ctrl.Validator)
+	if err != nil {
+		return err
+	}
 	dto, err := ctrl.Service.Cancel(c.Context(), wsID, spaceID, propID, actor, req.Reason)
 	if err != nil {
 		return err

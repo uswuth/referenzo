@@ -11,6 +11,8 @@ import (
 
 var ErrActivityEventNotFound = errors.New("mcp activity event not found")
 
+var protocolLifecycleMethods = []string{"initialize", "session/close"}
+
 // ListConnectionStatsByAgentIDs fetches live connection counts and latest metadata
 // in batched queries to avoid N+1 lookups when listing workspace agents.
 func (r *McpAgentRepository) ListConnectionStatsByAgentIDs(ctx context.Context, workspaceID uuid.UUID, agentIDs []string) (map[string]AgentConnectionStats, error) {
@@ -190,7 +192,7 @@ func (r *McpAgentRepository) GetAgentSummary(ctx context.Context, workspaceID, a
 	var aggs []outcomeAgg
 	if err := r.DB.WithContext(ctx).Model(&McpRequestEvent{}).
 		Select("outcome, COUNT(*) AS cnt, COALESCE(AVG(duration_ms), 0) AS avg_dur").
-		Where("workspace_id = ? AND agent_id = ?", workspaceID.String(), agentID.String()).
+		Where("workspace_id = ? AND agent_id = ? AND method NOT IN ?", workspaceID.String(), agentID.String(), protocolLifecycleMethods).
 		Group("outcome").
 		Scan(&aggs).Error; err != nil {
 		return nil, err
@@ -262,14 +264,14 @@ func (r *McpAgentRepository) GetObservatorySummary(ctx context.Context, workspac
 	summary.ConnectedAgents = connectedAgents
 
 	if err := r.DB.WithContext(ctx).Model(&McpRequestEvent{}).
-		Where("workspace_id = ? AND started_at >= ?", workspaceID.String(), since.UTC()).
+		Where("workspace_id = ? AND started_at >= ? AND method NOT IN ?", workspaceID.String(), since.UTC(), protocolLifecycleMethods).
 		Count(&summary.TotalRequests24h).Error; err != nil {
 		return nil, err
 	}
 
 	if err := r.DB.WithContext(ctx).Model(&McpRequestEvent{}).
-		Where("workspace_id = ? AND started_at >= ? AND outcome IN ?",
-			workspaceID.String(), since.UTC(), []RequestOutcome{OutcomeFailed, OutcomeRejected}).
+		Where("workspace_id = ? AND started_at >= ? AND method NOT IN ? AND outcome IN ?",
+			workspaceID.String(), since.UTC(), protocolLifecycleMethods, []RequestOutcome{OutcomeFailed, OutcomeRejected}).
 		Count(&summary.ErrorCount24h).Error; err != nil {
 		return nil, err
 	}
@@ -298,7 +300,7 @@ func (r *McpAgentRepository) topTools(ctx context.Context, workspaceID uuid.UUID
 	}
 	q := r.DB.WithContext(ctx).Model(&McpRequestEvent{}).
 		Select("tool_name, COUNT(*) AS count, SUM(CASE WHEN outcome IN ('failed','rejected') THEN 1 ELSE 0 END) AS errors").
-		Where("workspace_id = ? AND tool_name <> ''", workspaceID.String())
+		Where("workspace_id = ? AND tool_name <> '' AND method NOT IN ?", workspaceID.String(), protocolLifecycleMethods)
 	if agentID != nil {
 		q = q.Where("agent_id = ?", agentID.String())
 	}
