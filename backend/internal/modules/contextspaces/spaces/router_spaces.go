@@ -15,4 +15,6 @@ func (r *Router) RegisterRoutes(group fiber.Router) {
 	group.Get("/:spaceId", r.Controller.Get)
 	group.Patch("/:spaceId", r.Controller.Update)
 	group.Delete("/:spaceId", r.Controller.Archive)
+	group.Post("/:spaceId/restore", r.Controller.Restore)
+	group.Put("/:spaceId/global-context", r.Controller.SetGlobalContext)
 }

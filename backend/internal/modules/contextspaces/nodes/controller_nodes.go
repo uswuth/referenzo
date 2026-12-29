@@ -1,6 +1,7 @@
 package nodes
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -302,4 +303,72 @@ func (ctrl *Controller) BulkUpdatePositions(c fiber.Ctx) error {
 		return err
 	}
 	return shared.OK(c, result)
+}
+
+func (ctrl *Controller) ListRevisions(c fiber.Ctx) error {
+	wsID, spaceID, graphID, err := parseGraphRouteIDs(c)
+	if err != nil {
+		return err
+	}
+	nodeID, err := shared.ParseUUIDParam(c.Params("nodeId"), "node ID")
+	if err != nil {
+		return err
+	}
+	actor, err := spaces.ResolveActor(c, ctrl.Spaces, wsID)
+	if err != nil {
+		return err
+	}
+	items, err := ctrl.Service.ListRevisions(c.Context(), wsID, spaceID, graphID, nodeID, actor)
+	if err != nil {
+		return err
+	}
+	return shared.OK(c, items)
+}
+
+func (ctrl *Controller) GetRevision(c fiber.Ctx) error {
+	wsID, spaceID, graphID, err := parseGraphRouteIDs(c)
+	if err != nil {
+		return err
+	}
+	nodeID, err := shared.ParseUUIDParam(c.Params("nodeId"), "node ID")
+	if err != nil {
+		return err
+	}
+	ver, err := strconv.ParseInt(strings.TrimSpace(c.Params("version")), 10, 64)
+	if err != nil || ver < 1 {
+		return shared.NewBadRequestError("Invalid revision version")
+	}
+	actor, err := spaces.ResolveActor(c, ctrl.Spaces, wsID)
+	if err != nil {
+		return err
+	}
+	item, err := ctrl.Service.GetRevision(c.Context(), wsID, spaceID, graphID, nodeID, ver, actor)
+	if err != nil {
+		return err
+	}
+	return shared.OK(c, item)
+}
+
+func (ctrl *Controller) SetEntryPoint(c fiber.Ctx) error {
+	wsID, spaceID, graphID, err := parseGraphRouteIDs(c)
+	if err != nil {
+		return err
+	}
+	nodeID, err := shared.ParseUUIDParam(c.Params("nodeId"), "node ID")
+	if err != nil {
+		return err
+	}
+	actor, err := spaces.ResolveActor(c, ctrl.Spaces, wsID)
+	if err != nil {
+		return err
+	}
+	req, err := shared.BindAndValidate[SetEntryPointRequest](c, ctrl.Validator)
+	if err != nil {
+		return err
+	}
+	dto, err := ctrl.Service.SetEntryPoint(c.Context(), wsID, spaceID, graphID, nodeID, actor, req)
+	if err != nil {
+		return err
+	}
+	return shared.OK(c, dto)
 }

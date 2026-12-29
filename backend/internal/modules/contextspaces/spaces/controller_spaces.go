@@ -159,6 +159,50 @@ func (ctrl *Controller) Archive(c fiber.Ctx) error {
 	return shared.OK(c, dto)
 }
 
+func (ctrl *Controller) Restore(c fiber.Ctx) error {
+	wsID, err := shared.ParseUUIDParam(c.Params("workspaceId"), "workspace ID")
+	if err != nil {
+		return err
+	}
+	spaceID, err := shared.ParseUUIDParam(c.Params("spaceId"), "context space ID")
+	if err != nil {
+		return err
+	}
+	actor, err := ResolveActor(c, ctrl.Service, wsID)
+	if err != nil {
+		return err
+	}
+	dto, err := ctrl.Service.Restore(c.Context(), wsID, spaceID, actor)
+	if err != nil {
+		return err
+	}
+	return shared.OK(c, dto)
+}
+
+func (ctrl *Controller) SetGlobalContext(c fiber.Ctx) error {
+	wsID, err := shared.ParseUUIDParam(c.Params("workspaceId"), "workspace ID")
+	if err != nil {
+		return err
+	}
+	spaceID, err := shared.ParseUUIDParam(c.Params("spaceId"), "context space ID")
+	if err != nil {
+		return err
+	}
+	actor, err := ResolveActor(c, ctrl.Service, wsID)
+	if err != nil {
+		return err
+	}
+	req, err := shared.BindAndValidate[SetGlobalContextRequest](c, ctrl.Validator)
+	if err != nil {
+		return err
+	}
+	dto, err := ctrl.Service.SetGlobalContext(c.Context(), wsID, spaceID, actor, req)
+	if err != nil {
+		return err
+	}
+	return shared.OK(c, dto)
+}
+
 func extractMcpToken(c fiber.Ctx) string {
 	auth := strings.TrimSpace(c.Get("Authorization"))
 	if len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {

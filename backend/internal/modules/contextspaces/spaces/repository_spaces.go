@@ -9,7 +9,10 @@ import (
 	"gorm.io/gorm"
 )
 
-var ErrNotFound = errors.New("context space not found")
+var (
+	ErrNotFound = errors.New("context space not found")
+	ErrArchived = errors.New("context space is archived")
+)
 
 type RepositoryInterface interface {
 	CreateWithGraph(ctx context.Context, cs *ContextSpace, g *ContextGraph) error
@@ -18,6 +21,8 @@ type RepositoryInterface interface {
 	ListByWorkspace(ctx context.Context, workspaceID uuid.UUID, includeArchived bool) ([]ContextSpace, map[uuid.UUID]*ContextGraph, error)
 	Update(ctx context.Context, workspaceID, spaceID uuid.UUID, fields map[string]any) (*ContextSpace, *ContextGraph, error)
 	Archive(ctx context.Context, workspaceID, spaceID uuid.UUID, now time.Time) (*ContextSpace, *ContextGraph, error)
+	Restore(ctx context.Context, workspaceID, spaceID uuid.UUID, now time.Time) (*ContextSpace, *ContextGraph, error)
+	SetGlobalContext(ctx context.Context, workspaceID, spaceID uuid.UUID, nodeID *uuid.UUID, now time.Time) (*ContextSpace, *ContextGraph, error)
 	FindGraphBySpaceID(ctx context.Context, spaceID uuid.UUID) (*ContextGraph, error)
 	CountGraphsBySpaceID(ctx context.Context, spaceID uuid.UUID) (int64, error)
 }
@@ -113,9 +118,10 @@ func (r *Repository) Update(ctx context.Context, workspaceID, spaceID uuid.UUID,
 	if len(fields) == 0 {
 		return r.FindByID(ctx, workspaceID, spaceID)
 	}
+	fields["space_version"] = gorm.Expr("space_version + 1")
 	res := r.DB.WithContext(ctx).
 		Model(&ContextSpace{}).
-		Where("id = ? AND workspace_id = ?", spaceID.String(), workspaceID.String()).
+		Where("id = ? AND workspace_id = ? AND status = ?", spaceID.String(), workspaceID.String(), StatusActive).
 		Updates(fields)
 	if res.Error != nil {
 		return nil, nil, res.Error
@@ -131,12 +137,81 @@ func (r *Repository) Archive(ctx context.Context, workspaceID, spaceID uuid.UUID
 		Model(&ContextSpace{}).
 		Where("id = ? AND workspace_id = ? AND status != ?", spaceID.String(), workspaceID.String(), StatusArchived).
 		Updates(map[string]any{
-			"status":      StatusArchived,
-			"archived_at": now,
-			"updated_at":  now,
+			"status":        StatusArchived,
+			"archived_at":   now,
+			"space_version": gorm.Expr("space_version + 1"),
+			"updated_at":    now,
 		})
 	if res.Error != nil {
 		return nil, nil, res.Error
+	}
+	return r.FindByID(ctx, workspaceID, spaceID)
+}
+
+func (r *Repository) Restore(ctx context.Context, workspaceID, spaceID uuid.UUID, now time.Time) (*ContextSpace, *ContextGraph, error) {
+	res := r.DB.WithContext(ctx).
+		Model(&ContextSpace{}).
+		Where("id = ? AND workspace_id = ? AND status = ?", spaceID.String(), workspaceID.String(), StatusArchived).
+		Updates(map[string]any{
+			"status":        StatusActive,
+			"archived_at":   nil,
+			"space_version": gorm.Expr("space_version + 1"),
+			"updated_at":    now,
+		})
+	if res.Error != nil {
+		return nil, nil, res.Error
+	}
+	return r.FindByID(ctx, workspaceID, spaceID)
+}
+
+func (r *Repository) SetGlobalContext(ctx context.Context, workspaceID, spaceID uuid.UUID, nodeID *uuid.UUID, now time.Time) (*ContextSpace, *ContextGraph, error) {
+	err := r.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var cs ContextSpace
+		if err := tx.Where("id = ? AND workspace_id = ?", spaceID.String(), workspaceID.String()).First(&cs).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrNotFound
+			}
+			return err
+		}
+		if cs.Status == StatusArchived {
+			return ErrArchived
+		}
+		if nodeID != nil {
+			var row struct {
+				ParentID     *uuid.UUID
+				IsMasterNode bool
+				Status       string
+			}
+			if err := tx.Table("context_nodes").
+				Select("parent_id, is_master_node, status").
+				Where("id = ? AND context_space_id = ?", nodeID.String(), spaceID.String()).
+				Take(&row).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return errors.New("global context node not found in this context space")
+				}
+				return err
+			}
+			if row.Status == string(StatusArchived) {
+				return errors.New("global context node is archived")
+			}
+			if row.ParentID != nil || row.IsMasterNode {
+				return errors.New("global context node must be a non-master root node")
+			}
+		}
+		var val any
+		if nodeID != nil {
+			val = nodeID.String()
+		}
+		return tx.Model(&ContextSpace{}).
+			Where("id = ? AND workspace_id = ?", spaceID.String(), workspaceID.String()).
+			Updates(map[string]any{
+				"global_context_node_id": val,
+				"space_version":          gorm.Expr("space_version + 1"),
+				"updated_at":             now,
+			}).Error
+	})
+	if err != nil {
+		return nil, nil, err
 	}
 	return r.FindByID(ctx, workspaceID, spaceID)
 }
@@ -155,12 +230,36 @@ func (r *Repository) CountGraphsBySpaceID(ctx context.Context, spaceID uuid.UUID
 	return count, err
 }
 
+// LockGraphTx acquires the canonical graph-level row lock first inside any
+// mutating transaction touching nodes, directives, relationships, revisions,
+// verification records, or proposal approvals.
+func LockGraphTx(tx *gorm.DB, graphID uuid.UUID) error {
+	var id string
+	if err := tx.Raw("SELECT id FROM context_graphs WHERE id = ? FOR UPDATE", graphID.String()).Scan(&id).Error; err != nil {
+		return err
+	}
+	if id == "" {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // BumpGraphVersionTx atomically increments a graph's version inside an active transaction.
 func BumpGraphVersionTx(tx *gorm.DB, graphID uuid.UUID, now time.Time) error {
 	return tx.Model(&ContextGraph{}).
 		Where("id = ?", graphID.String()).
 		Updates(map[string]any{
 			"graph_version": gorm.Expr("graph_version + 1"),
+			"updated_at":    now,
+		}).Error
+}
+
+// BumpSpaceVersionTx atomically increments a context space's version inside an active transaction.
+func BumpSpaceVersionTx(tx *gorm.DB, spaceID uuid.UUID, now time.Time) error {
+	return tx.Model(&ContextSpace{}).
+		Where("id = ?", spaceID.String()).
+		Updates(map[string]any{
+			"space_version": gorm.Expr("space_version + 1"),
 			"updated_at":    now,
 		}).Error
 }

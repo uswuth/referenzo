@@ -70,13 +70,27 @@ func (s *McpAgentService) authorizeHuman(ctx context.Context, workspaceID, actor
 const defaultCredentialTTL = 90 * 24 * time.Hour
 
 var allowedMcpScopes = map[string]struct{}{
+	// Bundles
 	"context:read":  {},
 	"context:write": {},
 	"nodes:inspect": {},
 	"nodes:write":   {},
-	"search:query":  {},
 	"assets:read":   {},
-	"mcp:invoke":    {},
+	// Fine-grained canonical capabilities (authoritative mapping in security/authorization)
+	"context_space.read":     {},
+	"directive.read":         {},
+	"context.retrieve":       {},
+	"canvas.read":            {},
+	"relationship.read":      {},
+	"asset.read":             {},
+	"provenance.read":        {},
+	"verification.read":      {},
+	"retrieval.explain.read": {},
+	"proposal.create":        {},
+	"proposal.read":          {},
+	"proposal.cancel":        {},
+	// Transport invocation
+	"mcp:invoke": {},
 }
 
 func validateAndBuildPermissions(agentID uuid.UUID, scopes []string, now time.Time) ([]McpPermission, []string, error) {
@@ -141,7 +155,7 @@ func (s *McpAgentService) Register(ctx context.Context, workspaceID, actorID uui
 
 	scopes := req.Scopes
 	if len(scopes) == 0 {
-		scopes = []string{"context:read", "nodes:inspect", "search:query"}
+		scopes = []string{"context:read", "nodes:inspect"}
 	}
 	perms, cleanScopes, err := validateAndBuildPermissions(agentID, scopes, now)
 	if err != nil {

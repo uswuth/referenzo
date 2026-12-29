@@ -14,6 +14,7 @@ import (
 	"referenzo/backend/internal/middleware"
 	"referenzo/backend/internal/modules/auth"
 	"referenzo/backend/internal/modules/contextspaces"
+	"referenzo/backend/internal/modules/contextspaces/mcptools"
 	"referenzo/backend/internal/modules/desktopauth"
 	"referenzo/backend/internal/modules/geography"
 	"referenzo/backend/internal/modules/health"
@@ -219,6 +220,11 @@ func initializeContainer(cfg config.Config, injectedDB *gorm.DB) (*Application, 
 	if err != nil {
 		return nil, err
 	}
+	mcpToolsRegistrar, err := shared.Resolve[*mcptools.Registrar](shared.BeanContextMcpToolsRegistrar)
+	if err != nil {
+		return nil, err
+	}
+	mcpToolsRegistrar.Attach(mcpServer)
 	mcpSvc.SetSessionEvictor(mcpServer.EvictSession)
 	mcpRepo, err := shared.Resolve[*mcpagents.McpAgentRepository](shared.BeanMcpAgentRepository)
 	if err != nil {

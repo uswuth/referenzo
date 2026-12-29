@@ -187,7 +187,7 @@ func TestMCPServerAuthLifecycleIsolationAndEvents(t *testing.T) {
 	agentB, err := svc.Register(ctx, wsID, ownerID, mcpagents.CreateAgentRequest{
 		Name:      "Agent Beta",
 		Transport: mcpagents.TransportHTTPLoopback,
-		Scopes:    []string{"search:query"},
+		Scopes:    []string{"nodes:inspect"},
 	})
 	if err != nil {
 		t.Fatalf("register agent B: %v", err)

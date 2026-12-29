@@ -22,6 +22,7 @@ function toActivityEvent(evt: SSEAgentEvent): ActivityEvent | null {
     agent_id: evt.agent_id,
     workspace_id: evt.workspace_id,
     owner_user_id: evt.owner_user_id,
+    context_space_id: evt.context_space_id,
     project_id: evt.project_id,
     event_type: evt.type,
     method: evt.method ?? evt.type,

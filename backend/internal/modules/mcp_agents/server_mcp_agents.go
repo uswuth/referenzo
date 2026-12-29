@@ -57,6 +57,19 @@ type activeSessionInfo struct {
 	OwnerUserID  uuid.UUID
 }
 
+// SessionActor exposes the server-verified identity of an authenticated MCP session
+// to domain tool registrars (keeping mcp_agents free of contextspaces imports).
+type SessionActor struct {
+	AgentID     uuid.UUID
+	WorkspaceID uuid.UUID
+	OwnerUserID uuid.UUID
+	Scopes      []string
+}
+
+// SessionRegistrar registers additional MCP tools or resources on each isolated
+// per-session mcp.Server instance.
+type SessionRegistrar func(server *mcp.Server, actor SessionActor)
+
 // McpProtocolServer implements Referenzo's authenticated Streamable HTTP MCP server.
 // Each authenticated client session receives its own isolated mcp.Server instance.
 type McpProtocolServer struct {
@@ -72,8 +85,31 @@ type McpProtocolServer struct {
 	authLimiterMu sync.Mutex
 	authBuckets   map[string]*authRateBucket
 
+	registrarsMu sync.RWMutex
+	registrars   []SessionRegistrar
+
 	mu       sync.RWMutex
 	sessions map[string]activeSessionInfo
+}
+
+// AddSessionRegistrar registers a callback invoked for every newly created MCP session.
+func (s *McpProtocolServer) AddSessionRegistrar(fn SessionRegistrar) {
+	if fn == nil {
+		return
+	}
+	s.registrarsMu.Lock()
+	s.registrars = append(s.registrars, fn)
+	s.registrarsMu.Unlock()
+}
+
+// SanitizeErrorMessage redacts any leaked rfz_mcp_* credentials and truncates error text.
+func SanitizeErrorMessage(raw string) string {
+	return sanitizeErrorMessage(raw)
+}
+
+// ErrPermissionDenied returns a permission-denied error recognized by instrumentMiddleware.
+func ErrPermissionDenied(msg string) error {
+	return errPermissionDenied(msg)
 }
 
 type authRateBucket struct {
@@ -396,13 +432,27 @@ func (s *McpProtocolServer) newSessionServer(ctx context.Context) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    "referenzo",
 		Title:   "Referenzo Context Server",
-		Version: "0.1.0",
+		Version: "0.2.0",
 	}, &mcp.ServerOptions{
 		Logger: s.Logger,
 	})
 
 	server.AddReceivingMiddleware(s.instrumentMiddleware(auth))
 	s.registerCoreTools(server, auth)
+	if auth != nil {
+		sessionActor := SessionActor{
+			AgentID:     auth.AgentID,
+			WorkspaceID: auth.WorkspaceID,
+			OwnerUserID: auth.OwnerUserID,
+			Scopes:      append([]string(nil), auth.Scopes...),
+		}
+		s.registrarsMu.RLock()
+		regs := append([]SessionRegistrar(nil), s.registrars...)
+		s.registrarsMu.RUnlock()
+		for _, reg := range regs {
+			reg(server, sessionActor)
+		}
+	}
 	return server
 }
 
@@ -517,9 +567,11 @@ func (s *McpProtocolServer) instrumentMiddleware(auth *authenticatedAgent) mcp.M
 				Outcome:       OutcomeRequested,
 			})
 
+			ctx, spaceHolder := withVerifiedSpaceHolder(ctx)
 			res, err := next(ctx, method, req)
 			completed := time.Now().UTC()
 			durationMs := completed.Sub(started).Milliseconds()
+			verifiedSpaceID := spaceHolder.Get()
 
 			outcome := OutcomeSucceeded
 			errCode := ""
@@ -565,6 +617,10 @@ func (s *McpProtocolServer) instrumentMiddleware(auth *authenticatedAgent) mcp.M
 				evt.AgentID = &auth.AgentID
 				evt.WorkspaceID = &auth.WorkspaceID
 				evt.OwnerUserID = &auth.OwnerUserID
+				// Only populated when tool/resource authorization + resolution succeeded.
+				if err == nil && verifiedSpaceID != nil {
+					evt.ContextSpaceID = verifiedSpaceID
+				}
 			}
 			s.recordRequest(ctx, evt)
 
@@ -858,8 +914,9 @@ func (s *McpProtocolServer) recordRequest(ctx context.Context, evt *McpRequestEv
 		SessionID:     evt.SessionID,
 		AgentID:       uuidPtrString(evt.AgentID),
 		WorkspaceID:   uuidPtrString(evt.WorkspaceID),
-		OwnerUserID:   uuidPtrString(evt.OwnerUserID),
-		ProjectID:     uuidPtrString(evt.ProjectID),
+		OwnerUserID:    uuidPtrString(evt.OwnerUserID),
+		ContextSpaceID: uuidPtrString(evt.ContextSpaceID),
+		ProjectID:      uuidPtrString(evt.ProjectID),
 		Method:        evt.Method,
 		ToolName:      evt.ToolName,
 		Outcome:       evt.Outcome,

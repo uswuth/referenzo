@@ -22,4 +22,7 @@ func (r *Router) RegisterRoutes(group fiber.Router) {
 	group.Get("/:nodeId/descendants", r.Controller.GetDescendants)
 	group.Get("/:nodeId/ancestors", r.Controller.GetAncestors)
 	group.Post("/:nodeId/move", r.Controller.Move)
+	group.Get("/:nodeId/revisions", r.Controller.ListRevisions)
+	group.Get("/:nodeId/revisions/:version", r.Controller.GetRevision)
+	group.Put("/:nodeId/entry-point", r.Controller.SetEntryPoint)
 }

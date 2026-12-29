@@ -22,6 +22,7 @@ type AgentConnectionDTO struct {
 	AgentID           string           `json:"agent_id"`
 	WorkspaceID       string           `json:"workspace_id"`
 	OwnerUserID       string           `json:"owner_user_id"`
+	ContextSpaceID    string           `json:"context_space_id,omitempty"`
 	ProjectID         string           `json:"project_id,omitempty"`
 	Transport         AgentTransport   `json:"transport"`
 	Status            ConnectionStatus `json:"status"`
@@ -49,8 +50,9 @@ type ActivityEventDTO struct {
 	SessionID     string         `json:"session_id,omitempty"`
 	AgentID       string         `json:"agent_id,omitempty"`
 	WorkspaceID   string         `json:"workspace_id,omitempty"`
-	OwnerUserID   string         `json:"owner_user_id,omitempty"`
-	ProjectID     string         `json:"project_id,omitempty"`
+	OwnerUserID    string         `json:"owner_user_id,omitempty"`
+	ContextSpaceID string         `json:"context_space_id,omitempty"`
+	ProjectID      string         `json:"project_id,omitempty"`
 	EventType     string         `json:"event_type"`
 	Method        string         `json:"method"`
 	ToolName      string         `json:"tool_name,omitempty"`
@@ -166,6 +168,7 @@ func toConnectionDTO(c *McpAgentConnection) AgentConnectionDTO {
 		AgentID:           c.AgentID.String(),
 		WorkspaceID:       c.WorkspaceID.String(),
 		OwnerUserID:       c.OwnerUserID.String(),
+		ContextSpaceID:    uuidPtrString(c.ContextSpaceID),
 		ProjectID:         uuidPtrString(c.ProjectID),
 		Transport:         c.Transport,
 		Status:            c.Status,
@@ -199,9 +202,10 @@ func toActivityDTO(e *McpRequestEvent) ActivityEventDTO {
 		SessionID:     e.SessionID,
 		AgentID:       uuidPtrString(e.AgentID),
 		WorkspaceID:   uuidPtrString(e.WorkspaceID),
-		OwnerUserID:   uuidPtrString(e.OwnerUserID),
-		ProjectID:     uuidPtrString(e.ProjectID),
-		EventType:     eventType,
+		OwnerUserID:    uuidPtrString(e.OwnerUserID),
+		ContextSpaceID: uuidPtrString(e.ContextSpaceID),
+		ProjectID:      uuidPtrString(e.ProjectID),
+		EventType:      eventType,
 		Method:        e.Method,
 		ToolName:      e.ToolName,
 		Outcome:       e.Outcome,
@@ -229,9 +233,10 @@ func toAgentEvent(e *McpRequestEvent) AgentEvent {
 		SessionID:     e.SessionID,
 		AgentID:       uuidPtrString(e.AgentID),
 		WorkspaceID:   uuidPtrString(e.WorkspaceID),
-		OwnerUserID:   uuidPtrString(e.OwnerUserID),
-		ProjectID:     uuidPtrString(e.ProjectID),
-		Method:        e.Method,
+		OwnerUserID:    uuidPtrString(e.OwnerUserID),
+		ContextSpaceID: uuidPtrString(e.ContextSpaceID),
+		ProjectID:      uuidPtrString(e.ProjectID),
+		Method:         e.Method,
 		ToolName:      e.ToolName,
 		Outcome:       e.Outcome,
 		DurationMs:    e.DurationMs,

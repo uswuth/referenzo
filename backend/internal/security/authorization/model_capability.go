@@ -19,6 +19,18 @@ const (
 	CapAgentsRead        Capability = "agents.read"
 	CapAgentsManage      Capability = "agents.manage"
 	CapCredentialsManage Capability = "credentials.manage"
+
+	// Context Space domain capabilities
+	CapSpaceRead     Capability = "context_space.read"
+	CapSpaceCreate   Capability = "context_space.create"
+	CapSpaceUpdate   Capability = "context_space.update"
+	CapSpaceArchive  Capability = "context_space.archive"
+	CapSpaceRestore  Capability = "context_space.restore"
+	CapDirectiveRead    Capability = "directive.read"
+	CapDirectiveArchive Capability = "directive.archive"
+	CapDirectiveRestore Capability = "directive.restore"
+	CapCanvasHardDel Capability = "canvas.node.hard_delete"
+	CapVerifDecide   Capability = "verification.decide"
 )
 
 // administrativeCapabilities cannot be exercised by collaborators or escalated to by agents.
@@ -29,6 +41,11 @@ var administrativeCapabilities = map[Capability]struct{}{
 	CapPermissionsManage: {},
 	CapAgentsManage:      {},
 	CapCredentialsManage: {},
+	CapCanvasHardDel:     {},
+	CapSpaceArchive:      {},
+	CapSpaceRestore:      {},
+	CapDirectiveArchive:  {},
+	CapDirectiveRestore:  {},
 }
 
 // IsAdministrative reports whether cap requires administrative authorization.
