@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { scrollToTopInstant } from "@/hooks/useSmoothScroll";
 import { WavyProgressRail } from "./m3/M3Primitives";
-import type { M3ThemeMode } from "./m3/PrototypeSwitcher";
 import "./m3/m3-expressive-tokens.css";
 import "./m3/m3-shared.css";
+
+type M3ThemeMode = "light" | "dark";
 import { REFERENZO_GITHUB_URL } from "../data/productContent";
 import { SiteFooter } from "../components/SiteFooter";
 import { syncDynamicFavicon } from "../brand/dynamicFavicon";
