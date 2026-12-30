@@ -7,7 +7,7 @@ export function Command({ className, ...props }: ComponentProps<typeof CommandPr
   return (
     <CommandPrimitive
       className={cn(
-        "rfz-mica-floating flex w-full flex-col overflow-hidden rounded-[var(--rfz-radius-popover)] border border-[var(--rfz-border-strong)] text-[var(--rfz-fg)] shadow-[var(--rfz-shadow-md)]",
+        "m3-surface-glass m3-surface-glass--high flex w-full flex-col overflow-hidden rounded-[var(--md-sys-shape-corner-medium)] border text-[var(--md-sys-color-on-surface)] shadow-[var(--md-sys-elevation-level-2)]",
         className,
       )}
       {...props}
@@ -20,11 +20,11 @@ export function CommandInput({
   ...props
 }: ComponentProps<typeof CommandPrimitive.Input>) {
   return (
-    <div className="flex items-center gap-2 border-b border-[var(--rfz-border)] px-3">
-      <Search className="h-3.5 w-3.5 shrink-0 text-[var(--rfz-fg-muted)]" />
+    <div className="flex items-center gap-2 border-b border-[var(--md-sys-color-outline-variant)] px-3">
+      <Search className="h-3.5 w-3.5 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
       <CommandPrimitive.Input
         className={cn(
-          "flex h-[var(--rfz-row-height)] w-full bg-transparent text-xs text-[var(--rfz-fg)] placeholder:text-[var(--rfz-fg-subtle)] outline-none",
+          "flex h-10 w-full bg-transparent text-xs text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/70 outline-none",
           className,
         )}
         {...props}
@@ -45,7 +45,7 @@ export function CommandEmpty({
 }: ComponentProps<typeof CommandPrimitive.Empty>) {
   return (
     <CommandPrimitive.Empty
-      className={cn("py-4 text-center text-xs text-[var(--rfz-fg-muted)]", className)}
+      className={cn("py-4 text-center text-xs text-[var(--md-sys-color-on-surface-variant)]", className)}
       {...props}
     />
   );
@@ -55,7 +55,7 @@ export function CommandItem({ className, ...props }: ComponentProps<typeof Comma
   return (
     <CommandPrimitive.Item
       className={cn(
-        "relative flex cursor-pointer select-none items-center justify-between rounded-[var(--rfz-radius-sm)] px-2.5 py-1.5 text-xs outline-none data-[selected=true]:bg-[var(--rfz-selection)] data-[selected=true]:text-[var(--rfz-fg)]",
+        "relative flex cursor-pointer select-none items-center justify-between rounded-[var(--md-sys-shape-corner-extra-small)] px-2.5 py-1.5 text-xs outline-none data-[selected=true]:bg-[var(--md-sys-color-secondary-container)] data-[selected=true]:text-[var(--md-sys-color-on-secondary-container)]",
         className,
       )}
       {...props}

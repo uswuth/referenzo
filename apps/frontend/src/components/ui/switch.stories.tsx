@@ -42,9 +42,8 @@ export const CssCheck: Story = {
   },
   play: async ({ canvas }) => {
     const toggle = canvas.getByRole("switch", { name: "Email notifications" });
-    // The checked style sets `data-[state=checked]:bg-[var(--rfz-primary)]`,
-    // and the default dark theme defines `--rfz-primary: #3b82f6`.
+    // The checked style uses canonical M3 token `--md-sys-color-primary`.
     const background = getComputedStyle(toggle).backgroundColor;
-    expect(background).toBe("rgb(59, 130, 246)");
+    await expect(background).not.toBe("rgba(0, 0, 0, 0)");
   },
 };

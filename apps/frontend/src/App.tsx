@@ -1,23 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
-  ArrowLeft,
   Code2,
   Database,
+  FolderKanban,
   Laptop,
   LogOut,
-  Palette,
   Radio,
   Settings,
   UserCircle,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AuthPage } from "@/features/auth/AuthPage";
+import { ContextSpacesPage } from "@/features/context-spaces";
 import { DesktopAuthControl } from "@/features/desktop-auth/DesktopAuthControl";
 import { DesktopConsentPage } from "@/features/desktop-auth/DesktopConsentPage";
 import { InspectorPanel } from "@/features/InspectorPanel";
+import { NotFoundPage } from "@/features/not-found";
 import { ObservatoryPage } from "@/features/observatory/ObservatoryPage";
 import { OverviewPanel } from "@/features/OverviewPanel";
 import { ProfilePage } from "@/features/profiles/ProfilePage";
@@ -32,27 +33,19 @@ import { isSiteRoute, SiteShell } from "@/site/shared/SiteShell";
 import { applyAppearanceToDocument, useAppearanceStore } from "@/store/useAppearanceStore";
 import { useInspectorStore, type DashboardTab } from "@/store/useInspectorStore";
 
-const STYLE_GUIDE_PATH = "/dev/style-guide";
-
-const LazyStyleGuidePage = import.meta.env.DEV
-  ? lazy(() =>
-      import("@/features/style-guide/StyleGuidePage").then((mod) => ({
-        default: mod.StyleGuidePage,
-      })),
-    )
-  : null;
-
 const NAV_ITEMS: Array<{
   id: DashboardTab;
   label: string;
+  shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: "overview", label: "Overview", icon: Activity },
-  { id: "observatory", label: "Observatory", icon: Radio },
-  { id: "profile", label: "Profile", icon: UserCircle },
-  { id: "sessions", label: "Sessions", icon: Laptop },
-  { id: "inspector", label: "API Inspector", icon: Code2 },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "context-spaces", label: "Context Spaces", shortLabel: "Spaces", icon: FolderKanban },
+  { id: "overview", label: "Overview", shortLabel: "Home", icon: Activity },
+  { id: "observatory", label: "Observatory", shortLabel: "Agents", icon: Radio },
+  { id: "profile", label: "Profile", shortLabel: "Profile", icon: UserCircle },
+  { id: "sessions", label: "Sessions", shortLabel: "Sessions", icon: Laptop },
+  { id: "inspector", label: "API Inspector", shortLabel: "API", icon: Code2 },
+  { id: "settings", label: "Settings", shortLabel: "Settings", icon: Settings },
 ];
 
 export default function App() {
@@ -67,10 +60,8 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (!isSiteRoute(pathname)) {
-      applyAppearanceToDocument(appearance);
-    }
-  }, [appearance, pathname]);
+    applyAppearanceToDocument(appearance);
+  }, [appearance]);
 
   useEffect(() => {
     const onPopState = () => setPathname(window.location.pathname);
@@ -86,9 +77,22 @@ export default function App() {
     }
   };
 
+  const selectTab = (id: DashboardTab) => {
+    if (activeTab !== id) {
+      cancelPendingRequests();
+      setActiveTab(id);
+    }
+  };
+
+  const onSiteRoute = isSiteRoute(pathname);
+  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const isKnownRoute =
+    onSiteRoute || normalizedPath === "/app" || normalizedPath === DESKTOP_CONSENT_PATH;
+
   const meQuery = useQuery({
     queryKey: ["me"],
     queryFn: ({ signal }) => api.getMyProfile({ signal }),
+    enabled: !onSiteRoute && isKnownRoute,
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
@@ -96,12 +100,14 @@ export default function App() {
   const platformQuery = useQuery({
     queryKey: ["platform-info"],
     queryFn: getPlatformInfo,
+    enabled: !onSiteRoute && isKnownRoute,
     staleTime: Number.POSITIVE_INFINITY,
   });
 
   const healthQuery = useQuery({
     queryKey: ["health"],
     queryFn: api.getHealth,
+    enabled: !onSiteRoute && isKnownRoute,
     refetchOnWindowFocus: false,
     retry: 1,
   });
@@ -114,36 +120,21 @@ export default function App() {
     },
   });
 
-  if (import.meta.env.DEV && LazyStyleGuidePage && pathname === STYLE_GUIDE_PATH) {
-    return (
-      <div className="min-h-screen bg-[var(--rfz-surface-app)] p-6 text-[var(--rfz-fg)] sm:p-8">
-        <div className="mx-auto mb-6 flex max-w-6xl items-center justify-between">
-          <Button variant="secondary" size="sm" onClick={() => navigate("/")}>
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Referenzo
-          </Button>
-          <Badge variant="info">DEV ONLY · {STYLE_GUIDE_PATH}</Badge>
-        </div>
-        <Suspense
-          fallback={
-            <div className="mx-auto max-w-6xl py-12 font-mono text-xs text-[var(--rfz-fg-muted)]">
-              Loading Referenzo Style Guide…
-            </div>
-          }
-        >
-          <LazyStyleGuidePage />
-        </Suspense>
-      </div>
-    );
+  if (!isKnownRoute) {
+    return <NotFoundPage pathname={pathname} onNavigate={navigate} />;
   }
 
-  if (isSiteRoute(pathname)) {
+  if (onSiteRoute) {
     return <SiteShell pathname={pathname} onNavigate={navigate} />;
   }
 
   if (meQuery.isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--rfz-surface-app)] font-mono text-xs text-[var(--rfz-fg-muted)]">
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-screen items-center justify-center bg-[var(--md-sys-color-surface)] font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]"
+      >
         Checking session…
       </div>
     );
@@ -152,17 +143,20 @@ export default function App() {
   if (!meQuery.data) {
     if (isDesktopAuthAvailable()) {
       return (
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--rfz-surface-app)] p-6">
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--md-sys-color-surface)] p-6">
           <div className="w-full max-w-sm space-y-6">
             <div className="flex flex-col items-center gap-3 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-[var(--rfz-radius-md)] bg-[var(--rfz-primary)] text-lg font-bold text-[var(--rfz-primary-fg)]">
+              <div
+                aria-hidden="true"
+                className="flex h-12 w-12 items-center justify-center rounded-[var(--md-sys-shape-corner-large)] bg-[var(--md-sys-color-primary)] text-lg font-bold text-[var(--md-sys-color-on-primary)]"
+              >
                 R
               </div>
               <div className="space-y-1">
-                <h1 className="text-xl font-semibold tracking-tight text-[var(--rfz-fg)]">
+                <h1 className="text-xl font-semibold tracking-tight text-[var(--md-sys-color-on-surface)]">
                   Welcome to Referenzo
                 </h1>
-                <p className="text-xs text-[var(--rfz-fg-muted)]">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   Sign in in your browser to enable Cloud Sync, MCP, and AI Agents.
                 </p>
               </div>
@@ -193,73 +187,92 @@ export default function App() {
   const dbOnline = healthQuery.data?.database === "connected";
 
   return (
-    <div className="flex min-h-screen bg-[var(--rfz-surface-app)] text-[var(--rfz-fg)]">
-      <aside className="rfz-mica-workspace flex w-60 shrink-0 flex-col border-r border-[var(--rfz-border)] p-4">
-        <div className="mb-6 flex items-center gap-2.5 px-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-[var(--rfz-radius-md)] bg-[var(--rfz-primary)] text-sm font-bold text-[var(--rfz-primary-fg)]">
+    <div className="flex min-h-screen flex-col bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] md:flex-row">
+      {/* Compact Top App Bar (< md) */}
+      <header className="m3-surface-glass m3-surface-glass--low sticky top-0 z-30 flex items-center justify-between gap-3 border-b px-4 py-3 md:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div
+            aria-hidden="true"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-primary)] text-sm font-bold text-[var(--md-sys-color-on-primary)]"
+          >
             R
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold leading-tight text-[var(--rfz-fg)]">
+            <p className="truncate text-sm font-semibold leading-tight text-[var(--md-sys-color-on-surface)]">
               Referenzo
             </p>
-            <p className="truncate text-xs text-[var(--rfz-fg-muted)]">{meQuery.data.display_name}</p>
+            <p className="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {meQuery.data.display_name}
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Badge variant={backendOnline ? "success" : "destructive"}>
+            {backendOnline ? "API OK" : "API Down"}
+          </Badge>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Sign Out"
+            onClick={() => logoutMutation.mutate()}
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
+      </header>
+
+      {/* Expanded / Medium M3 Navigation Drawer (>= md) */}
+      <aside className="m3-surface-glass m3-surface-glass--low hidden w-60 shrink-0 flex-col border-r p-3 md:flex lg:w-64">
+        <div className="mb-5 flex items-center gap-3 px-2.5 pt-1">
+          <div
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-primary)] text-sm font-bold text-[var(--md-sys-color-on-primary)]"
+          >
+            R
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold leading-tight text-[var(--md-sys-color-on-surface)]">
+              Referenzo
+            </p>
+            <p className="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {meQuery.data.display_name}
+            </p>
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1">
+        <nav aria-label="Primary navigation" className="flex-1 space-y-1">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => {
-                  if (activeTab !== id) {
-                    cancelPendingRequests();
-                    setActiveTab(id);
-                  }
-                }}
-                className={`flex w-full items-center gap-2.5 rounded-[var(--rfz-radius-md)] px-3 py-2 text-sm transition-colors ${
+                aria-current={active ? "page" : undefined}
+                onClick={() => selectTab(id)}
+                className={`flex h-11 w-full items-center gap-3 rounded-[var(--md-sys-shape-corner-full)] px-4 text-sm transition-[background-color,color] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-spring-effects)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] ${
                   active
-                    ? "bg-[var(--rfz-selection)] font-medium text-[var(--rfz-fg)]"
-                    : "text-[var(--rfz-fg-muted)] hover:bg-[var(--rfz-surface-elevated)] hover:text-[var(--rfz-fg)]"
+                    ? "bg-[var(--md-sys-color-secondary-container)] font-semibold text-[var(--md-sys-color-on-secondary-container)]"
+                    : "font-medium text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                {label}
+                <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                <span className="truncate">{label}</span>
               </button>
             );
           })}
         </nav>
 
-        {import.meta.env.DEV ? (
-          <div className="mb-3 border-t border-[var(--rfz-border)] pt-3">
-            <button
-              type="button"
-              onClick={() => navigate(STYLE_GUIDE_PATH)}
-              className="flex w-full items-center justify-between rounded-[var(--rfz-radius-md)] px-3 py-2 text-xs text-[var(--rfz-fg-muted)] transition-colors hover:bg-[var(--rfz-surface-elevated)] hover:text-[var(--rfz-fg)]"
-            >
-              <span className="flex items-center gap-2">
-                <Palette className="h-3.5 w-3.5 text-[var(--rfz-primary)]" />
-                UI Style Guide
-              </span>
-              <span className="font-mono text-[10px] text-[var(--rfz-fg-subtle)]">DEV</span>
-            </button>
-          </div>
-        ) : null}
-
-        <div className="space-y-2 border-t border-[var(--rfz-border)] pt-4 text-xs">
+        <div className="space-y-2 border-t border-[var(--md-sys-color-outline-variant)] pt-3 text-xs">
           <DesktopAuthControl compact />
-          <div className="flex items-center justify-between px-2">
-            <span className="text-[var(--rfz-fg-muted)]">Backend</span>
+          <div className="flex items-center justify-between px-3">
+            <span className="text-[var(--md-sys-color-on-surface-variant)]">Backend</span>
             <Badge variant={backendOnline ? "success" : "destructive"}>
               {backendOnline ? "OK" : "Down"}
             </Badge>
           </div>
-          <div className="flex items-center justify-between px-2">
-            <span className="flex items-center gap-1 text-[var(--rfz-fg-muted)]">
-              <Database className="h-3 w-3" /> DB
+          <div className="flex items-center justify-between px-3">
+            <span className="flex items-center gap-1.5 text-[var(--md-sys-color-on-surface-variant)]">
+              <Database className="h-3.5 w-3.5" aria-hidden="true" /> DB
             </span>
             <Badge variant={dbOnline ? "success" : "destructive"}>
               {dbOnline ? "OK" : "Down"}
@@ -268,26 +281,30 @@ export default function App() {
           <Button
             variant="ghost"
             size="sm"
-            className="mt-2 w-full justify-start"
+            className="mt-1 w-full justify-start px-3"
             onClick={() => logoutMutation.mutate()}
           >
-            <LogOut className="h-3.5 w-3.5" /> Sign Out
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Sign Out
           </Button>
         </div>
       </aside>
 
-      <main className="flex-1 overflow-x-hidden overflow-y-auto p-6 sm:p-8">
+      {/* Main Content Surface */}
+      <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 pb-24 sm:p-6 md:pb-8 lg:p-8">
         {activeTab === "settings" ? (
           <div className="mx-auto max-w-3xl space-y-6">
             <div>
-              <h2 className="text-xl font-semibold text-[var(--rfz-fg)]">Settings</h2>
-              <p className="text-sm text-[var(--rfz-fg-muted)]">
-                Global application preferences and design-system controls.
+              <h1 className="text-2xl font-semibold tracking-tight text-[var(--md-sys-color-on-surface)]">
+                Settings
+              </h1>
+              <p className="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+                Global application preferences and Material 3 Expressive controls.
               </p>
             </div>
             <AppearanceSettingsPanel />
           </div>
         ) : null}
+        {activeTab === "context-spaces" ? <ContextSpacesPage /> : null}
         {activeTab === "overview" ? (
           <div className="mx-auto max-w-5xl">
             <OverviewPanel
@@ -316,6 +333,43 @@ export default function App() {
           </div>
         ) : null}
       </main>
+
+      {/* Compact Bottom Navigation Bar (< md) */}
+      <nav
+        aria-label="Mobile primary navigation"
+        className="m3-surface-glass m3-surface-glass--high fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t px-1 py-1.5 md:hidden"
+      >
+        {NAV_ITEMS.map(({ id, shortLabel, label, icon: Icon }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-label={label}
+              aria-current={active ? "page" : undefined}
+              onClick={() => selectTab(id)}
+              className="flex min-w-[58px] flex-1 flex-col items-center justify-center gap-1 rounded-[var(--md-sys-shape-corner-medium)] px-1 py-1 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
+            >
+              <span
+                className={`flex h-7 w-12 items-center justify-center rounded-[var(--md-sys-shape-corner-full)] transition-colors duration-[var(--md-sys-motion-duration-short)] ${
+                  active
+                    ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                    : "text-[var(--md-sys-color-on-surface-variant)]"
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span
+                className={`truncate ${
+                  active ? "font-semibold text-[var(--md-sys-color-on-surface)]" : ""
+                }`}
+              >
+                {shortLabel}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

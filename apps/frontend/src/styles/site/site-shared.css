@@ -123,6 +123,49 @@
   color: var(--md-sys-color-on-secondary-container);
 }
 
+.rfz-site-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.rfz-site-login-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  text-decoration: none;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 75%, transparent);
+  cursor: pointer;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    transform var(--md-sys-motion-duration-fast) var(--md-sys-spring-spatial),
+    border-radius var(--md-sys-motion-duration-fast) var(--md-sys-spring-spatial),
+    background-color var(--md-sys-motion-duration-fast) var(--md-sys-spring-effects);
+}
+
+.rfz-site-login-btn:hover {
+  transform: scale(1.04);
+}
+
+.rfz-site-login-btn:active {
+  transform: scale(0.95);
+  border-radius: var(--md-sys-shape-corner-medium);
+}
+
+.rfz-site-login-btn:focus-visible,
+.rfz-site-github-btn:focus-visible {
+  outline: 2px solid var(--md-sys-color-focus-ring);
+  outline-offset: 2px;
+}
+
 .rfz-site-github-btn {
   display: inline-flex;
   align-items: center;
@@ -472,5 +515,21 @@
   }
   .rfz-docs-grid {
     grid-template-columns: 1fr !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .rfz-site-nav {
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+  }
+  .rfz-site-github-btn {
+    padding: 0.5rem;
+  }
+  .rfz-site-github-btn span {
+    display: none;
+  }
+  .rfz-site-login-btn {
+    padding: 0.45rem 0.75rem;
   }
 }

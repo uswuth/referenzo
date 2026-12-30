@@ -1,9 +1,10 @@
 @import "tailwindcss";
 @import "lenis/dist/lenis.css";
-@import "./styles/tokens.css";
+@import "./styles/m3/m3-expressive-tokens.css";
+@import "./styles/m3/referenzo-tokens.css";
 
 * {
-  border-color: var(--rfz-border);
+  border-color: var(--md-sys-color-outline-variant);
 }
 
 html,
@@ -14,28 +15,29 @@ body,
 
 body {
   margin: 0;
-  background-color: var(--rfz-surface-app);
-  color: var(--rfz-fg);
-  font-family: var(--rfz-font-sans);
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--md-ref-typeface-plain);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition:
-    background-color var(--rfz-duration-base) var(--rfz-ease-standard),
-    color var(--rfz-duration-base) var(--rfz-ease-standard);
+    background-color var(--md-sys-motion-duration-medium) var(--md-sys-spring-effects),
+    color var(--md-sys-motion-duration-short) var(--md-sys-spring-effects);
 }
 
 ::selection {
-  background-color: var(--rfz-selection);
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
 }
 
-/* Global Custom Scrollbar */
+/* Global Custom Scrollbar (M3 tonal colors) */
 html {
   scrollbar-gutter: auto;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--rfz-scrollbar-thumb) transparent;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
 }
 
 @supports selector(::-webkit-scrollbar) {
@@ -45,8 +47,8 @@ html {
   }
 
   *::-webkit-scrollbar {
-    width: var(--rfz-scrollbar-size);
-    height: var(--rfz-scrollbar-size);
+    width: 10px;
+    height: 10px;
   }
 
   *::-webkit-scrollbar-track {
@@ -54,21 +56,21 @@ html {
   }
 
   *::-webkit-scrollbar-thumb {
-    background: var(--rfz-scrollbar-thumb);
-    border: var(--rfz-scrollbar-inset) solid transparent;
-    border-radius: var(--rfz-scrollbar-radius);
+    background: var(--md-sys-color-outline-variant);
+    border: 3px solid transparent;
+    border-radius: var(--md-sys-shape-corner-full);
     background-clip: padding-box;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background: var(--rfz-scrollbar-thumb-hover);
-    border: var(--rfz-scrollbar-inset) solid transparent;
+    background: var(--md-sys-color-outline);
+    border: 3px solid transparent;
     background-clip: padding-box;
   }
 
   *::-webkit-scrollbar-thumb:active {
-    background: var(--rfz-scrollbar-thumb-active);
-    border: var(--rfz-scrollbar-inset) solid transparent;
+    background: var(--md-sys-color-on-surface-variant);
+    border: 3px solid transparent;
     background-clip: padding-box;
   }
 
@@ -79,132 +81,7 @@ html {
   }
 }
 
-/* Panel Surface (custom --rfz-* tokens) */
-.rfz-panel {
-  background-color: var(--rfz-surface-primary);
-  border: 1px solid var(--rfz-border);
-  border-radius: var(--rfz-radius-panel);
-  padding: var(--rfz-panel-padding);
-  transition:
-    background-color var(--rfz-duration-base) var(--rfz-ease-standard),
-    border-color var(--rfz-duration-base) var(--rfz-ease-standard),
-    border-radius var(--rfz-duration-layout) var(--rfz-ease-standard),
-    padding var(--rfz-duration-layout) var(--rfz-ease-standard);
-}
-
-/* Mica / Translucent Surface Helpers */
-.rfz-mica-workspace {
-  background-color: var(--rfz-surface-workspace);
-}
-
-.rfz-mica-floating {
-  background-color: var(--rfz-surface-floating);
-}
-
-.rfz-mica-overlay {
-  background-color: var(--rfz-surface-overlay);
-}
-
-.rfz-slider-track {
-  background-color: var(--rfz-slider-track);
-}
-
-/* Anchor the fill directly to Radix's thumb wrapper without creating a
- * stacking context so: fill (z-0) < step ticks (z-1) < thumb (z-2). */
-[data-slot="slider"] > span:has(> [data-slot="slider-thumb"])::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: calc(var(--rfz-slider-inset) * -1);
-  width: 9999px;
-  height: var(--rfz-slider-track-h, var(--rfz-slider-height));
-  transform: translateY(-50%);
-  border-radius: 0 var(--rfz-slider-radius) var(--rfz-slider-radius) 0;
-  background: var(--rfz-slider-active-fill, var(--rfz-slider-fill));
-  transition: border-radius var(--rfz-duration-layout) var(--rfz-ease-standard);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.rfz-slider-thumb {
-  background: var(--rfz-slider-thumb);
-  box-shadow: var(--rfz-slider-thumb-shadow);
-}
-
-/* Pure CSS magnetic detent smoothing for stepped sliders */
-[data-slot="slider"][data-stepped="true"] > span:has(> [data-slot="slider-thumb"]) {
-  transition: left var(--rfz-slider-snap-duration) var(--rfz-slider-magnet-ease);
-  will-change: left;
-}
-
-[data-slot="slider"][data-stepped="true"]:has([data-slot="slider-thumb"]:active)
-  > span:has(> [data-slot="slider-thumb"]) {
-  transition-duration: 150ms;
-}
-
-/* Step markers inside stepped slider track */
-[data-slot="slider-ticks"] .rfz-slider-tick {
-  width: 2px;
-  height: 36%;
-  border-radius: var(--rfz-radius-pill);
-  background-color: var(--rfz-slider-tick-bg);
-  mix-blend-mode: var(--rfz-slider-tick-blend);
-  opacity: 0.85;
-  transform: translate(-50%, -50%);
-}
-
-[data-slot="slider"][data-disabled] .rfz-slider-tick {
-  opacity: 0.35;
-}
-
-/* Reduced motion: remove magnetic step snapping, keep default slider transitions */
-[data-reduced-motion="true"] [data-slot="slider"][data-stepped="true"] [data-slot="slider-range"],
-[data-reduced-motion="true"]
-  [data-slot="slider"][data-stepped="true"]
-  > span:has(> [data-slot="slider-thumb"]) {
-  transition: none;
-  will-change: auto;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root:not([data-reduced-motion="false"])
-    [data-slot="slider"][data-stepped="true"]
-    [data-slot="slider-range"],
-  :root:not([data-reduced-motion="false"])
-    [data-slot="slider"][data-stepped="true"]
-    > span:has(> [data-slot="slider-thumb"]) {
-    transition: none;
-    will-change: auto;
-  }
-}
-
-@supports (backdrop-filter: blur(1px)) {
-  [data-transparency="true"] .rfz-mica-workspace {
-    background-color: var(--rfz-mica-workspace);
-    backdrop-filter: blur(var(--rfz-blur-md));
-    -webkit-backdrop-filter: blur(var(--rfz-blur-md));
-  }
-
-  [data-transparency="true"] .rfz-mica-floating {
-    background-color: var(--rfz-mica-floating);
-    backdrop-filter: blur(var(--rfz-blur-md));
-    -webkit-backdrop-filter: blur(var(--rfz-blur-md));
-  }
-
-  [data-transparency="true"] .rfz-mica-overlay {
-    background-color: var(--rfz-mica-overlay);
-    backdrop-filter: blur(var(--rfz-blur-lg));
-    -webkit-backdrop-filter: blur(var(--rfz-blur-lg));
-  }
-
-  [data-transparency="true"] .rfz-slider-track {
-    background-color: var(--rfz-slider-track-translucent);
-    backdrop-filter: blur(var(--rfz-blur-md));
-    -webkit-backdrop-filter: blur(var(--rfz-blur-md));
-  }
-}
-
-/* Mini Agent Avatar fallback animations (from mini-agent-avatar.zip) */
+/* Mini Agent Avatar fallback animations */
 @keyframes aa-blink {
   0%, 92%, 100% { transform: scaleY(1); }
   96% { transform: scaleY(0.08); }

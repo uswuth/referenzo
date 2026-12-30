@@ -137,19 +137,23 @@ export function DesktopConsentPage({
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--rfz-surface-app)] p-4 sm:p-6">
+    <main className="flex min-h-screen items-center justify-center bg-[var(--md-sys-color-surface)] p-4 sm:p-6">
       <div className="w-full max-w-md space-y-6">
         <header className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div
               aria-hidden="true"
-              className="flex h-8 w-8 items-center justify-center rounded-[var(--rfz-radius-md)] bg-[var(--rfz-primary)] text-sm font-bold text-[var(--rfz-primary-fg)]"
+              className="flex h-9 w-9 items-center justify-center rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-primary)] text-sm font-bold text-[var(--md-sys-color-on-primary)]"
             >
               R
             </div>
             <div>
-              <p className="text-sm font-semibold leading-tight text-[var(--rfz-fg)]">Referenzo</p>
-              <p className="text-xs text-[var(--rfz-fg-muted)]">Desktop Authorization</p>
+              <p className="text-sm font-semibold leading-tight text-[var(--md-sys-color-on-surface)]">
+                Referenzo
+              </p>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                Desktop Authorization
+              </p>
             </div>
           </div>
           {accountLabel ? (
@@ -176,11 +180,11 @@ export function DesktopConsentPage({
               aria-live="polite"
               className="flex flex-col items-center gap-3 py-10 text-center"
             >
-              <Loader2 className="h-5 w-5 animate-spin text-[var(--rfz-fg-muted)]" aria-hidden="true" />
-              <p className="text-sm font-medium text-[var(--rfz-fg)]">
+              <Loader2 className="h-5 w-5 animate-spin text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true" />
+              <p className="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
                 Checking authorization request…
               </p>
-              <p className="text-xs text-[var(--rfz-fg-muted)]">
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                 Verifying request status with Referenzo.
               </p>
             </CardContent>
@@ -240,13 +244,13 @@ function TransactionView({
         className="flex flex-col items-center gap-3 py-10 text-center"
       >
         <CheckCircle2
-          className="h-6 w-6 text-[var(--rfz-success)]"
+          className="h-6 w-6 text-[var(--md-sys-color-success)]"
           aria-hidden="true"
         />
-        <h1 className="text-base font-semibold text-[var(--rfz-fg)]">
+        <h1 className="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
           {redirecting === "approve" ? "Access approved" : "Request denied"}
         </h1>
-        <p className="text-xs text-[var(--rfz-fg-muted)]">
+        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
           Returning to {clientLabel}. You can close this tab if the application does not open automatically.
         </p>
       </CardContent>
@@ -315,13 +319,13 @@ function TransactionView({
     <>
       <CardHeader className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--rfz-radius-md)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-secondary)]">
-            <Laptop className="h-5 w-5 text-[var(--rfz-fg)]" aria-hidden="true" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]">
+            <Laptop className="h-5 w-5 text-[var(--md-sys-color-on-surface)]" aria-hidden="true" />
           </div>
           <Badge variant="info">Pending approval</Badge>
         </div>
         <div className="space-y-1">
-          <h1 className="text-lg font-semibold leading-snug tracking-tight text-[var(--rfz-fg)]">
+          <h1 className="text-lg font-semibold leading-snug tracking-tight text-[var(--md-sys-color-on-surface)]">
             Authorize {clientLabel}
           </h1>
           <CardDescription className="text-xs leading-relaxed">
@@ -331,26 +335,26 @@ function TransactionView({
       </CardHeader>
 
       <CardContent className="space-y-5">
-        <dl className="space-y-2 rounded-[var(--rfz-radius-md)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-secondary)] p-3 text-xs">
+        <dl className="space-y-2 rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <dt className="text-[var(--rfz-fg-muted)]">Application</dt>
-            <dd className="font-medium text-[var(--rfz-fg)]">{clientLabel}</dd>
+            <dt className="text-[var(--md-sys-color-on-surface-variant)]">Application</dt>
+            <dd className="font-medium text-[var(--md-sys-color-on-surface)]">{clientLabel}</dd>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <dt className="text-[var(--rfz-fg-muted)]">Client ID</dt>
-            <dd className="font-mono text-[11px] text-[var(--rfz-fg-secondary)]">
+            <dt className="text-[var(--md-sys-color-on-surface-variant)]">Client ID</dt>
+            <dd className="font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
               {transaction.client_id}
             </dd>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <dt className="text-[var(--rfz-fg-muted)]">Expires</dt>
-            <dd className="text-[var(--rfz-fg-secondary)]">
+            <dt className="text-[var(--md-sys-color-on-surface-variant)]">Expires</dt>
+            <dd className="text-[var(--md-sys-color-on-surface-variant)]">
               {formatExpiration(transaction.expires_at)}
             </dd>
           </div>
         </dl>
 
-        <p className="text-xs leading-relaxed text-[var(--rfz-fg-muted)]">
+        <p className="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
           Approving creates a desktop session for your account. Denying cancels this request and
           returns you to the desktop app without signing in.
         </p>
@@ -358,7 +362,7 @@ function TransactionView({
         {actionError ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-[var(--rfz-radius-sm)] border border-[var(--rfz-destructive)]/40 bg-[var(--rfz-destructive-subtle)] px-3 py-2 text-xs text-[var(--rfz-destructive)]"
+            className="flex items-start gap-2 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-error)]/30 bg-[var(--md-sys-color-error-container)] px-3 py-2 text-xs text-[var(--md-sys-color-on-error-container)]"
           >
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{actionError}</span>
@@ -418,15 +422,15 @@ function ErrorState({ error, isRetrying, onRetry, onNavigateHome }: ErrorStatePr
     <CardContent role="alert" className="space-y-4 py-6">
       <div className="flex items-start gap-3">
         <AlertCircle
-          className="mt-0.5 h-5 w-5 shrink-0 text-[var(--rfz-destructive)]"
+          className="mt-0.5 h-5 w-5 shrink-0 text-[var(--md-sys-color-error)]"
           aria-hidden="true"
         />
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-base font-semibold text-[var(--rfz-fg)]">{title}</h1>
+            <h1 className="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{title}</h1>
             <Badge variant="destructive">{isNotFound ? "Not found" : "Error"}</Badge>
           </div>
-          <p className="text-xs leading-relaxed text-[var(--rfz-fg-muted)]">{description}</p>
+          <p className="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{description}</p>
         </div>
       </div>
 
@@ -465,10 +469,10 @@ function TerminalState({
 }: TerminalStateProps) {
   const iconColor =
     tone === "destructive"
-      ? "text-[var(--rfz-destructive)]"
+      ? "text-[var(--md-sys-color-error)]"
       : tone === "warning"
-        ? "text-[var(--rfz-warning)]"
-        : "text-[var(--rfz-info)]";
+        ? "text-[var(--md-sys-color-warning)]"
+        : "text-[var(--md-sys-color-info)]";
 
   return (
     <>
@@ -478,7 +482,7 @@ function TerminalState({
           <Badge variant={tone}>{badge}</Badge>
         </div>
         <div className="space-y-1">
-          <h1 className="text-base font-semibold leading-none tracking-tight text-[var(--rfz-fg)]">
+          <h1 className="text-base font-semibold leading-none tracking-tight text-[var(--md-sys-color-on-surface)]">
             {title}
           </h1>
           <CardDescription className="text-xs leading-relaxed">{description}</CardDescription>

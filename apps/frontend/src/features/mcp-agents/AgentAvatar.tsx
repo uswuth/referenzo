@@ -26,12 +26,12 @@ const sizeClasses: Record<NonNullable<AgentAvatarProps["size"]>, string> = {
 };
 
 const statusDotClasses: Record<AgentConnectionStatus, string> = {
-  active: "bg-[var(--rfz-success)]",
-  processing: "bg-[var(--rfz-info)] animate-pulse",
-  idle: "bg-[var(--rfz-fg-subtle)]",
-  disconnected: "bg-[var(--rfz-fg-subtle)] opacity-60",
-  error: "bg-[var(--rfz-destructive)]",
-  revoked: "bg-[var(--rfz-destructive)] opacity-70",
+  active: "bg-[var(--md-sys-color-success)]",
+  processing: "bg-[var(--md-sys-color-info)] animate-pulse",
+  idle: "bg-[var(--md-sys-color-outline)]",
+  disconnected: "bg-[var(--md-sys-color-outline)] opacity-60",
+  error: "bg-[var(--md-sys-color-error)]",
+  revoked: "bg-[var(--md-sys-color-error)] opacity-70",
 };
 
 function getInitials(name: string): string {
@@ -63,7 +63,7 @@ export function AgentAvatar({
       <Avatar
         className={cn(
           sizeClasses[size],
-          "border border-[var(--rfz-border)] bg-[var(--rfz-surface-elevated)]",
+          "border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)]",
         )}
       >
         {resolvedSrc && (
@@ -74,7 +74,7 @@ export function AgentAvatar({
             loading="lazy"
           />
         )}
-        <AvatarFallback className="bg-[var(--rfz-surface-secondary)] text-[10px] font-medium text-[var(--rfz-fg-secondary)]">
+        <AvatarFallback className="bg-[var(--md-sys-color-primary-container)] text-[10px] font-semibold text-[var(--md-sys-color-on-primary-container)]">
           {getInitials(name)}
         </AvatarFallback>
       </Avatar>
@@ -82,7 +82,7 @@ export function AgentAvatar({
         <span
           aria-label={`Status: ${status}`}
           className={cn(
-            "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-[var(--rfz-surface-primary)]",
+            "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-[var(--md-sys-shape-corner-full)] border-2 border-[var(--md-sys-color-surface)]",
             statusDotClasses[status],
           )}
         />

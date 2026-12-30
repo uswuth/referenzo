@@ -250,8 +250,10 @@ export function ProfilePage({ account }: { account: PersonalAccount }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-[var(--rfz-fg)]">Account Profile</h2>
-          <p className="text-sm text-[var(--rfz-fg-muted)]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--md-sys-color-on-surface)]">
+            Account Profile
+          </h1>
+          <p className="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
             Private account details isolated from team-member APIs.
           </p>
         </div>
@@ -261,12 +263,18 @@ export function ProfilePage({ account }: { account: PersonalAccount }) {
       </div>
 
       {statusMessage ? (
-        <p className="rounded-[var(--rfz-radius-sm)] border border-[var(--rfz-success)]/40 bg-[var(--rfz-success-subtle)] px-3 py-2 text-xs text-[var(--rfz-success)]">
+        <p
+          role="status"
+          className="rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-success)]/30 bg-[var(--md-sys-color-success-container)] px-3 py-2 text-xs text-[var(--md-sys-color-on-success-container)]"
+        >
           {statusMessage}
         </p>
       ) : null}
       {errorMessage ? (
-        <p className="rounded-[var(--rfz-radius-sm)] border border-[var(--rfz-destructive)]/40 bg-[var(--rfz-destructive-subtle)] px-3 py-2 text-xs text-[var(--rfz-destructive)]">
+        <p
+          role="alert"
+          className="rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-error)]/30 bg-[var(--md-sys-color-error-container)] px-3 py-2 text-xs text-[var(--md-sys-color-on-error-container)]"
+        >
           {errorMessage}
         </p>
       ) : null}
@@ -284,7 +292,7 @@ export function ProfilePage({ account }: { account: PersonalAccount }) {
             <div>
               <Input placeholder="Full name" {...profileForm.register("full_name")} />
               {profileForm.formState.errors.full_name ? (
-                <p className="mt-1 text-xs text-[var(--rfz-destructive)]">
+                <p className="mt-1 text-xs text-[var(--md-sys-color-error)]">
                   {profileForm.formState.errors.full_name.message}
                 </p>
               ) : null}
@@ -292,7 +300,7 @@ export function ProfilePage({ account }: { account: PersonalAccount }) {
             <div>
               <Input placeholder="Display name" {...profileForm.register("display_name")} />
               {profileForm.formState.errors.display_name ? (
-                <p className="mt-1 text-xs text-[var(--rfz-destructive)]">
+                <p className="mt-1 text-xs text-[var(--md-sys-color-error)]">
                   {profileForm.formState.errors.display_name.message}
                 </p>
               ) : null}
@@ -300,7 +308,7 @@ export function ProfilePage({ account }: { account: PersonalAccount }) {
             <div>
               <Input placeholder="Username (optional)" {...profileForm.register("username")} />
               {profileForm.formState.errors.username ? (
-                <p className="mt-1 text-xs text-[var(--rfz-destructive)]">
+                <p className="mt-1 text-xs text-[var(--md-sys-color-error)]">
                   {profileForm.formState.errors.username.message}
                 </p>
               ) : null}
@@ -308,7 +316,7 @@ export function ProfilePage({ account }: { account: PersonalAccount }) {
             <div>
               <Input placeholder="Phone E.164 (e.g. +14155552671)" {...profileForm.register("phone_number")} />
               {profileForm.formState.errors.phone_number ? (
-                <p className="mt-1 text-xs text-[var(--rfz-destructive)]">
+                <p className="mt-1 text-xs text-[var(--md-sys-color-error)]">
                   {profileForm.formState.errors.phone_number.message}
                 </p>
               ) : null}
@@ -316,7 +324,7 @@ export function ProfilePage({ account }: { account: PersonalAccount }) {
             <div className="sm:col-span-2">
               <Input placeholder="Profile image URL (https://...)" {...profileForm.register("profile_image")} />
               {profileForm.formState.errors.profile_image ? (
-                <p className="mt-1 text-xs text-[var(--rfz-destructive)]">
+                <p className="mt-1 text-xs text-[var(--md-sys-color-error)]">
                   {profileForm.formState.errors.profile_image.message}
                 </p>
               ) : null}
@@ -444,21 +452,21 @@ export function ProfilePage({ account }: { account: PersonalAccount }) {
         </CardContent>
       </Card>
 
-      <Card className="border-[var(--rfz-destructive)]/35">
+      <Card className="border-[var(--md-sys-color-error)]/35">
         <CardHeader className="flex flex-row items-center justify-between gap-4">
           <div>
-            <CardTitle className="text-[var(--rfz-destructive)]">Deactivate Account</CardTitle>
+            <CardTitle className="text-[var(--md-sys-color-error)]">Deactivate Account</CardTitle>
             <CardDescription>Suspends login and revokes all active sessions immediately.</CardDescription>
           </div>
           <Dialog open={deactivateOpen} onOpenChange={setDeactivateOpen}>
             <DialogTrigger asChild>
               <Button variant="destructive" size="sm" disabled={deactivateMutation.isPending}>
-                <ShieldAlert className="h-4 w-4" /> Deactivate
+                <ShieldAlert className="h-4 w-4" aria-hidden="true" /> Deactivate
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-md">
               <DialogHeader>
-                <DialogTitle className="text-[var(--rfz-destructive)]">
+                <DialogTitle className="text-[var(--md-sys-color-error)]">
                   Deactivate your account?
                 </DialogTitle>
                 <DialogDescription>

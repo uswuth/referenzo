@@ -6,7 +6,7 @@ export function Input({ className, type = "text", ...props }: InputHTMLAttribute
     <input
       type={type}
       className={cn(
-        "flex h-[var(--rfz-control-height)] w-full rounded-[var(--rfz-radius-md)] border border-[var(--rfz-border)] bg-[var(--rfz-input-bg)] px-[var(--rfz-control-px)] py-1 text-sm text-[var(--rfz-fg)] placeholder:text-[var(--rfz-fg-subtle)] transition-colors duration-[var(--rfz-duration-fast)] focus-visible:border-[var(--rfz-ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rfz-ring)]/30 disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-10 w-full rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 py-1.5 text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/70 transition-colors duration-[var(--md-sys-motion-duration-short)] focus-visible:border-[var(--md-sys-color-primary)] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--md-sys-color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-45",
         className,
       )}
       {...props}

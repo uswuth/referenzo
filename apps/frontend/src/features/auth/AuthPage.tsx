@@ -61,16 +61,23 @@ export function AuthPage() {
   });
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--rfz-surface-app)] p-6">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--md-sys-color-surface)] p-6">
       <div className="w-full max-w-md space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[var(--rfz-radius-md)] bg-[var(--rfz-primary)] text-sm font-bold text-[var(--rfz-primary-fg)]">
+            <div
+              aria-hidden="true"
+              className="flex h-9 w-9 items-center justify-center rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-primary)] text-sm font-bold text-[var(--md-sys-color-on-primary)]"
+            >
               R
             </div>
             <div>
-              <h1 className="text-base font-semibold text-[var(--rfz-fg)]">Referenzo</h1>
-              <p className="text-xs text-[var(--rfz-fg-muted)]">Identity &amp; Context Platform</p>
+              <h1 className="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+                Referenzo
+              </h1>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                Identity &amp; Context Platform
+              </p>
             </div>
           </div>
           <Badge variant="info">HttpOnly Cookie + CSRF</Badge>
@@ -100,9 +107,14 @@ export function AuthPage() {
                   className="space-y-3 pt-2"
                 >
                   <div>
-                    <Input type="email" placeholder="you@company.dev" {...loginForm.register("email")} />
+                    <Input
+                      type="email"
+                      aria-label="Email address"
+                      placeholder="you@company.dev"
+                      {...loginForm.register("email")}
+                    />
                     {loginForm.formState.errors.email ? (
-                      <p className="mt-1 text-xs text-[var(--rfz-destructive)]">
+                      <p className="mt-1 text-xs text-[var(--md-sys-color-error)]">
                         {loginForm.formState.errors.email.message}
                       </p>
                     ) : null}
@@ -110,11 +122,12 @@ export function AuthPage() {
                   <div>
                     <Input
                       type="password"
+                      aria-label="Password"
                       placeholder="Password"
                       {...loginForm.register("password")}
                     />
                     {loginForm.formState.errors.password ? (
-                      <p className="mt-1 text-xs text-[var(--rfz-destructive)]">
+                      <p className="mt-1 text-xs text-[var(--md-sys-color-error)]">
                         {loginForm.formState.errors.password.message}
                       </p>
                     ) : null}
@@ -132,25 +145,31 @@ export function AuthPage() {
                   className="space-y-3 pt-2"
                 >
                   <div>
-                    <Input placeholder="Full name" {...registerForm.register("full_name")} />
+                    <Input
+                      aria-label="Full name"
+                      placeholder="Full name"
+                      {...registerForm.register("full_name")}
+                    />
                     {registerForm.formState.errors.full_name ? (
-                      <p className="mt-1 text-xs text-[var(--rfz-destructive)]">
+                      <p className="mt-1 text-xs text-[var(--md-sys-color-error)]">
                         {registerForm.formState.errors.full_name.message}
                       </p>
                     ) : null}
                   </div>
                   <Input
+                    aria-label="Display name"
                     placeholder="Display name (optional)"
                     {...registerForm.register("display_name")}
                   />
                   <div>
                     <Input
                       type="email"
+                      aria-label="Email address"
                       placeholder="Email address"
                       {...registerForm.register("email")}
                     />
                     {registerForm.formState.errors.email ? (
-                      <p className="mt-1 text-xs text-[var(--rfz-destructive)]">
+                      <p className="mt-1 text-xs text-[var(--md-sys-color-error)]">
                         {registerForm.formState.errors.email.message}
                       </p>
                     ) : null}
@@ -158,11 +177,12 @@ export function AuthPage() {
                   <div>
                     <Input
                       type="password"
+                      aria-label="Password"
                       placeholder="Password (min 8 chars)"
                       {...registerForm.register("password")}
                     />
                     {registerForm.formState.errors.password ? (
-                      <p className="mt-1 text-xs text-[var(--rfz-destructive)]">
+                      <p className="mt-1 text-xs text-[var(--md-sys-color-error)]">
                         {registerForm.formState.errors.password.message}
                       </p>
                     ) : null}
@@ -176,12 +196,18 @@ export function AuthPage() {
             </Tabs>
 
             {errorMessage ? (
-              <p className="mt-4 rounded-[var(--rfz-radius-sm)] border border-[var(--rfz-destructive)]/40 bg-[var(--rfz-destructive-subtle)] px-3 py-2 text-xs text-[var(--rfz-destructive)]">
+              <p
+                role="alert"
+                className="mt-4 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-error)]/30 bg-[var(--md-sys-color-error-container)] px-3 py-2 text-xs text-[var(--md-sys-color-on-error-container)]"
+              >
                 {errorMessage}
               </p>
             ) : null}
             {infoMessage ? (
-              <p className="mt-4 rounded-[var(--rfz-radius-sm)] border border-[var(--rfz-info)]/40 bg-[var(--rfz-info-subtle)] px-3 py-2 font-mono text-xs text-[var(--rfz-info)]">
+              <p
+                role="status"
+                className="mt-4 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-info)]/30 bg-[var(--md-sys-color-info-container)] px-3 py-2 font-mono text-xs text-[var(--md-sys-color-on-info-container)]"
+              >
                 {infoMessage}
               </p>
             ) : null}

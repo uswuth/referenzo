@@ -14,14 +14,14 @@ export function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        "flex h-[var(--rfz-control-height)] w-full items-center justify-between gap-2 rounded-[var(--rfz-radius-md)] border border-[var(--rfz-border)] bg-[var(--rfz-input-bg)] px-[var(--rfz-control-px)] text-sm text-[var(--rfz-fg)] placeholder:text-[var(--rfz-fg-subtle)] focus:outline-none focus:ring-2 focus:ring-[var(--rfz-ring)] disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-10 w-full items-center justify-between gap-2 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/70 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--md-sys-color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-45",
         className,
       )}
       {...props}
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDown className="h-4 w-4 text-[var(--rfz-fg-muted)]" />
+        <ChevronDown className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -38,7 +38,7 @@ export function SelectContent({
       <SelectPrimitive.Content
         position={position}
         className={cn(
-          "rfz-mica-floating relative z-50 min-w-[8rem] overflow-hidden rounded-[var(--rfz-radius-popover)] border border-[var(--rfz-border-strong)] text-[var(--rfz-fg)] shadow-[var(--rfz-shadow-lg)]",
+          "m3-surface-glass m3-surface-glass--high relative z-50 min-w-[8rem] overflow-hidden rounded-[var(--md-sys-shape-corner-small)] border text-[var(--md-sys-color-on-surface)] shadow-[var(--md-sys-elevation-level-3)]",
           position === "popper" && "mt-1",
           className,
         )}
@@ -58,14 +58,14 @@ export function SelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        "relative flex w-full cursor-pointer select-none items-center rounded-[var(--rfz-radius-sm)] py-1.5 pl-8 pr-3 text-xs outline-none focus:bg-[var(--rfz-selection)] focus:text-[var(--rfz-fg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        "relative flex w-full cursor-pointer select-none items-center rounded-[var(--md-sys-shape-corner-extra-small)] py-1.5 pl-8 pr-3 text-xs outline-none focus:bg-[var(--md-sys-color-secondary-container)] focus:text-[var(--md-sys-color-on-secondary-container)] data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
         className,
       )}
       {...props}
     >
       <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
-          <Check className="h-3.5 w-3.5 text-[var(--rfz-primary)]" />
+          <Check className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)]" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

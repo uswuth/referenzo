@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 const avatarVariants = cva(
-  "group/avatar relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-[var(--rfz-radius-pill)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-elevated)] transition-[border-radius] duration-[var(--rfz-duration-layout)] ease-[var(--rfz-ease-standard)]",
+  "group/avatar relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-[var(--md-sys-shape-corner-full)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)]",
   {
     variants: {
       size: {
@@ -22,7 +22,7 @@ const avatarVariants = cva(
 );
 
 const avatarGroupCountVariants = cva(
-  "relative flex shrink-0 items-center justify-center rounded-[var(--rfz-radius-pill)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-secondary)] font-medium text-[var(--rfz-fg-secondary)] ring-2 ring-[var(--rfz-surface-primary)] transition-[border-radius] duration-[var(--rfz-duration-layout)] ease-[var(--rfz-ease-standard)]",
+  "relative flex shrink-0 items-center justify-center rounded-[var(--md-sys-shape-corner-full)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] font-semibold text-[var(--md-sys-color-on-surface-variant)] ring-2 ring-[var(--md-sys-color-surface)]",
   {
     variants: {
       size: {
@@ -42,7 +42,8 @@ const avatarGroupCountVariants = cva(
 export type AvatarSize = NonNullable<VariantProps<typeof avatarVariants>["size"]>;
 
 export interface AvatarProps
-  extends ComponentProps<typeof AvatarPrimitive.Root>, VariantProps<typeof avatarVariants> {}
+  extends ComponentProps<typeof AvatarPrimitive.Root>,
+    VariantProps<typeof avatarVariants> {}
 
 export function Avatar({ className, size = "md", ...props }: AvatarProps) {
   return (
@@ -76,7 +77,7 @@ export function AvatarFallback({
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={cn(
-        "flex size-full items-center justify-center rounded-[var(--rfz-radius-pill)] bg-[var(--rfz-surface-elevated)] text-xs font-medium text-[var(--rfz-fg-secondary)] transition-[border-radius] duration-[var(--rfz-duration-layout)] ease-[var(--rfz-ease-standard)]",
+        "flex size-full items-center justify-center rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-primary-container)] text-xs font-semibold text-[var(--md-sys-color-on-primary-container)]",
         className,
       )}
       {...props}
@@ -89,7 +90,7 @@ export function AvatarGroup({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="avatar-group"
       className={cn(
-        "group/avatar-group flex items-center -space-x-2 *:ring-2 *:ring-[var(--rfz-surface-primary)]",
+        "group/avatar-group flex items-center -space-x-2 *:ring-2 *:ring-[var(--md-sys-color-surface)]",
         className,
       )}
       {...props}
@@ -98,7 +99,8 @@ export function AvatarGroup({ className, ...props }: ComponentProps<"div">) {
 }
 
 export interface AvatarGroupCountProps
-  extends ComponentProps<"div">, VariantProps<typeof avatarGroupCountVariants> {}
+  extends ComponentProps<"div">,
+    VariantProps<typeof avatarGroupCountVariants> {}
 
 export function AvatarGroupCount({ className, size = "md", ...props }: AvatarGroupCountProps) {
   return (

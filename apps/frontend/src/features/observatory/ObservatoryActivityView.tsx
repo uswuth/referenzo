@@ -114,7 +114,7 @@ export function ObservatoryActivityView({
               true,
             );
           }}
-          className="h-8 rounded-[var(--rfz-radius-control)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-primary)] px-2 text-xs text-[var(--rfz-fg)]"
+          className="h-8 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2 text-xs text-[var(--md-sys-color-on-surface)]"
         >
           <option value="">All agents</option>
           {agents.map((a) => (
@@ -186,22 +186,22 @@ export function ObservatoryActivityView({
       </div>
 
       {isLoading ? (
-        <div className="rounded-[var(--rfz-radius-panel)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-primary)] p-6 font-mono text-xs text-[var(--rfz-fg-muted)]">
+        <div className="rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-6 font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
           Loading activity stream…
         </div>
       ) : error ? (
-        <div className="rounded-[var(--rfz-radius-panel)] border border-[var(--rfz-destructive)] bg-[var(--rfz-surface-primary)] p-4 text-xs text-[var(--rfz-destructive)]">
+        <div className="rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-surface-container-low)] p-4 text-xs text-[var(--md-sys-color-error)]">
           Failed to load activity: {error.message}
         </div>
       ) : mergedEvents.length === 0 ? (
-        <div className="rounded-[var(--rfz-radius-panel)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-primary)] p-8 text-center">
-          <p className="text-sm font-medium text-[var(--rfz-fg)]">No activity recorded yet</p>
-          <p className="mt-1 text-xs text-[var(--rfz-fg-muted)]">
+        <div className="rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-8 text-center">
+          <p className="text-sm font-medium text-[var(--md-sys-color-on-surface)]">No activity recorded yet</p>
+          <p className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
             Connect an MCP client to <span className="font-mono">/mcp</span> and invoke a tool to see live events.
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-[var(--rfz-border-subtle)] rounded-[var(--rfz-radius-panel)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-primary)]">
+        <div className="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
           {mergedEvents.map((evt) => {
             const agent = evt.agent_id ? agentById.get(evt.agent_id) : undefined;
             return (
@@ -213,23 +213,23 @@ export function ObservatoryActivityView({
                   {agent ? (
                     <MCPAgentAvatar client={toClientIdentity(agent)} size="xs" className="mt-0.5" />
                   ) : (
-                    <span className="mt-1 inline-block size-5 shrink-0 rounded-[var(--rfz-radius-pill)] bg-[var(--rfz-surface-elevated)]" />
+                    <span className="mt-1 inline-block size-5 shrink-0 rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-surface-container-high)]" />
                   )}
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-[var(--rfz-fg)]">
+                      <span className="font-medium text-[var(--md-sys-color-on-surface)]">
                         {agent?.name ?? (evt.agent_id ? evt.agent_id.slice(0, 8) : "Unauthenticated")}
                       </span>
-                      <span className="font-mono text-[11px] text-[var(--rfz-primary)]">
+                      <span className="font-mono text-[11px] text-[var(--md-sys-color-primary)]">
                         {evt.tool_name || evt.method}
                       </span>
                       <Badge variant={outcomeBadgeVariant(evt.outcome)}>{evt.outcome}</Badge>
-                      <span className="font-mono text-[10px] text-[var(--rfz-fg-subtle)]">
+                      <span className="font-mono text-[10px] text-[var(--md-sys-color-on-surface-variant)]">
                         {evt.event_type}
                       </span>
                     </div>
                     {evt.error_message ? (
-                      <p className="font-mono text-[11px] text-[var(--rfz-destructive)]">
+                      <p className="font-mono text-[11px] text-[var(--md-sys-color-error)]">
                         {evt.error_code ? `${evt.error_code}: ` : ""}
                         {evt.error_message}
                       </p>
@@ -237,7 +237,7 @@ export function ObservatoryActivityView({
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-3 font-mono text-[11px] text-[var(--rfz-fg-subtle)]">
+                <div className="flex shrink-0 items-center gap-3 font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                   {evt.duration_ms > 0 ? <span>{evt.duration_ms}ms</span> : null}
                   <span>{formatTimestamp(evt.started_at)}</span>
                 </div>

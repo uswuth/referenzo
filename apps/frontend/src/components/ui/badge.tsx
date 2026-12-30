@@ -3,19 +3,21 @@ import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-[var(--rfz-radius-pill)] border px-2.5 py-0.5 text-[11px] font-medium tracking-wide",
+  "inline-flex items-center gap-1 rounded-[var(--md-sys-shape-corner-full)] border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide",
   {
     variants: {
       variant: {
         default:
-          "border-[var(--rfz-border)] bg-[var(--rfz-surface-secondary)] text-[var(--rfz-fg-secondary)]",
+          "border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)]",
+        primary:
+          "border-transparent bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]",
         success:
-          "border-[var(--rfz-success)]/30 bg-[var(--rfz-success-subtle)] text-[var(--rfz-success)]",
+          "border-transparent bg-[var(--md-sys-color-success-container)] text-[var(--md-sys-color-on-success-container)]",
         warning:
-          "border-[var(--rfz-warning)]/30 bg-[var(--rfz-warning-subtle)] text-[var(--rfz-warning)]",
+          "border-transparent bg-[var(--md-sys-color-warning-container)] text-[var(--md-sys-color-on-warning-container)]",
         destructive:
-          "border-[var(--rfz-destructive)]/30 bg-[var(--rfz-destructive-subtle)] text-[var(--rfz-destructive)]",
-        info: "border-[var(--rfz-info)]/30 bg-[var(--rfz-info-subtle)] text-[var(--rfz-info)]",
+          "border-transparent bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]",
+        info: "border-transparent bg-[var(--md-sys-color-info-container)] text-[var(--md-sys-color-on-info-container)]",
       },
     },
     defaultVariants: {
@@ -25,7 +27,8 @@ const badgeVariants = cva(
 );
 
 export interface BadgeProps
-  extends HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
+  extends HTMLAttributes<HTMLDivElement>,
+    VariantProps<typeof badgeVariants> {}
 
 export function Badge({ className, variant, ...props }: BadgeProps) {
   return <div className={cn(badgeVariants({ variant }), className)} {...props} />;

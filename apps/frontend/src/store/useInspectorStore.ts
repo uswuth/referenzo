@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 export type DashboardTab =
+  | "context-spaces"
   | "overview"
   | "observatory"
   | "profile"

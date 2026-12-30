@@ -16,13 +16,13 @@ export function RadioGroupItem({
   return (
     <RadioGroupPrimitive.Item
       className={cn(
-        "aspect-square h-4 w-4 rounded-full border border-[var(--rfz-border-strong)] bg-[var(--rfz-input-bg)] text-[var(--rfz-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rfz-ring)] disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-[var(--rfz-primary)]",
+        "aspect-square h-5 w-5 rounded-[var(--md-sys-shape-corner-full)] border-2 border-[var(--md-sys-color-on-surface-variant)] bg-transparent text-[var(--md-sys-color-primary)] transition-colors duration-[var(--md-sys-motion-duration-short)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-40 data-[state=checked]:border-[var(--md-sys-color-primary)]",
         className,
       )}
       {...props}
     >
       <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
-        <span className="h-2 w-2 rounded-full bg-[var(--rfz-primary)]" />
+        <span className="h-2.5 w-2.5 rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-primary)]" />
       </RadioGroupPrimitive.Indicator>
     </RadioGroupPrimitive.Item>
   );

@@ -11,10 +11,10 @@ export interface MiniAgentColors {
 }
 
 const defaultColors: MiniAgentColors = {
-  primary: "var(--rfz-primary)",
-  secondary: "var(--rfz-fg-subtle)",
-  accent: "var(--rfz-surface-elevated)",
-  background: "var(--rfz-surface-secondary)",
+  primary: "var(--md-sys-color-primary)",
+  secondary: "var(--md-sys-color-on-surface-variant)",
+  accent: "var(--md-sys-color-surface-container-high)",
+  background: "var(--md-sys-color-surface-container)",
 };
 
 export interface MiniAgentAvatarProps {

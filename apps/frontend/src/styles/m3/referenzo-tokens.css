@@ -1,0 +1,73 @@
+/* ==========================================================================
+   Referenzo Semantic Extensions (Stage 1 Foundation)
+   Namespace: --rfz-* (strictly for product-specific concepts M3 does not define)
+   Canonical visual tokens (color, type, shape, elevation, motion) live in
+   ./m3-expressive-tokens.css (--md-sys-*).
+   ========================================================================== */
+
+:root {
+  /* ---------- Context Graph Canvas ---------- */
+  --rfz-canvas-bg: var(--md-sys-color-surface);
+  --rfz-canvas-grid-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+  --rfz-canvas-grid-gap: 24px;
+  --rfz-canvas-grid-dot-size: 1.25px;
+
+  /* ---------- Graph Nodes & Relationships ---------- */
+  --rfz-node-surface: var(--md-sys-color-surface-container-low);
+  --rfz-node-surface-hover: var(--md-sys-color-surface-container);
+  --rfz-node-border: var(--md-sys-color-outline-variant);
+  --rfz-node-selected-outline: var(--md-sys-color-primary);
+  --rfz-node-selected-ring: color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent);
+  --rfz-node-directive-accent: var(--md-sys-color-tertiary);
+  --rfz-graph-relationship-color: var(--md-sys-color-outline);
+  --rfz-graph-relationship-active: var(--md-sys-color-primary);
+
+  /* ---------- Adaptive Workspace & Inspector Sizing ---------- */
+  --rfz-rail-width: 80px;
+  --rfz-sidebar-width: 240px;
+  --rfz-inspector-width: 340px;
+  --rfz-inspector-min-width: 280px;
+  --rfz-inspector-max-width: 520px;
+
+  /* ---------- Global Translucent / Glass Surface Layer (Solid Fallback by Default) ---------- */
+  --rfz-glass-surface-low: var(--md-sys-color-surface-container-low);
+  --rfz-glass-surface: var(--md-sys-color-surface-container);
+  --rfz-glass-surface-high: var(--md-sys-color-surface-container-highest);
+  --rfz-glass-border: var(--md-sys-color-outline-variant);
+  --rfz-glass-blur: 0px;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  [data-transparency="true"] {
+    --rfz-glass-surface-low: color-mix(in srgb, var(--md-sys-color-surface-container-low) 82%, transparent);
+    --rfz-glass-surface: color-mix(in srgb, var(--md-sys-color-surface-container) 84%, transparent);
+    --rfz-glass-surface-high: color-mix(in srgb, var(--md-sys-color-surface-container-highest) 88%, transparent);
+    --rfz-glass-border: color-mix(in srgb, var(--md-sys-color-outline-variant) 78%, transparent);
+    --rfz-glass-blur: 18px;
+  }
+}
+
+/* Explicit solid-surface fallback when user turns transparency off */
+[data-transparency="false"] {
+  --rfz-glass-surface-low: var(--md-sys-color-surface-container-low);
+  --rfz-glass-surface: var(--md-sys-color-surface-container);
+  --rfz-glass-surface-high: var(--md-sys-color-surface-container-highest);
+  --rfz-glass-border: var(--md-sys-color-outline-variant);
+  --rfz-glass-blur: 0px;
+}
+
+/* Shared translucent surface utility for floating bars, inspectors, and menus */
+.m3-surface-glass {
+  background-color: var(--rfz-glass-surface);
+  border-color: var(--rfz-glass-border);
+  -webkit-backdrop-filter: blur(var(--rfz-glass-blur));
+  backdrop-filter: blur(var(--rfz-glass-blur));
+}
+
+.m3-surface-glass--low {
+  background-color: var(--rfz-glass-surface-low);
+}
+
+.m3-surface-glass--high {
+  background-color: var(--rfz-glass-surface-high);
+}

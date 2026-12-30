@@ -10,13 +10,13 @@ export function Progress({
   return (
     <ProgressPrimitive.Root
       className={cn(
-        "relative h-2 w-full overflow-hidden rounded-[var(--rfz-radius-pill)] bg-[var(--rfz-surface-elevated)]",
+        "relative h-2 w-full overflow-hidden rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-surface-container-highest)]",
         className,
       )}
       {...props}
     >
       <ProgressPrimitive.Indicator
-        className="h-full w-full flex-1 bg-[var(--rfz-primary)] transition-transform duration-[var(--rfz-duration-base)] ease-[var(--rfz-ease-standard)]"
+        className="h-full w-full flex-1 rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-primary)] transition-transform duration-[var(--md-sys-motion-duration-medium)] ease-[var(--md-sys-spring-effects)]"
         style={{ transform: `translateX(-${100 - (value ?? 0)}%)` }}
       />
     </ProgressPrimitive.Root>

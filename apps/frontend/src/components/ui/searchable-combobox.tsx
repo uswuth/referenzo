@@ -38,9 +38,9 @@ export interface SearchableComboboxProps {
 }
 
 /**
- * Reusable server-side searchable combobox built on shadcn Popover + Command.
- * Uses custom Referenzo --rfz-* tokens and never filters client-side so
- * large datasets (states, cities) stay bounded by server search.
+ * Reusable server-side searchable combobox built on Popover + Command.
+ * Uses canonical M3 Expressive --md-sys-* tokens and never filters client-side
+ * so large datasets (states, cities) stay bounded by server search.
  */
 export function SearchableCombobox({
   id,
@@ -87,16 +87,18 @@ export function SearchableCombobox({
             aria-label={ariaLabel ?? placeholder}
             disabled={disabled}
             className={cn(
-              "flex h-[var(--rfz-control-height)] w-full select-none caret-transparent items-center justify-between gap-2 rounded-[var(--rfz-radius-control)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-primary)] px-3 text-left text-xs transition-colors outline-none",
-              "hover:border-[var(--rfz-border-strong)] focus-visible:border-[var(--rfz-border-focus)] focus-visible:ring-2 focus-visible:ring-[var(--rfz-focus-ring)]",
-              "disabled:cursor-not-allowed disabled:opacity-50",
+              "flex h-10 w-full select-none caret-transparent items-center justify-between gap-2 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 text-left text-xs transition-colors outline-none",
+              "hover:border-[var(--md-sys-color-on-surface)] focus-visible:border-[var(--md-sys-color-primary)] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--md-sys-color-focus-ring)]",
+              "disabled:cursor-not-allowed disabled:opacity-45",
               allowClear && value ? "pr-14" : "pr-8",
             )}
           >
             <span
               className={cn(
                 "truncate",
-                value ? "text-[var(--rfz-fg)]" : "text-[var(--rfz-fg-subtle)]",
+                value
+                  ? "text-[var(--md-sys-color-on-surface)]"
+                  : "text-[var(--md-sys-color-on-surface-variant)]/70",
               )}
             >
               {value ? selectedLabel : placeholder}
@@ -115,12 +117,12 @@ export function SearchableCombobox({
                 onSearchChange("");
                 setOpen(false);
               }}
-              className="pointer-events-auto rounded-[var(--rfz-radius-sm)] p-0.5 text-[var(--rfz-fg-subtle)] transition-colors hover:bg-[var(--rfz-surface-elevated)] hover:text-[var(--rfz-fg)]"
+              className="pointer-events-auto rounded-[var(--md-sys-shape-corner-full)] p-0.5 text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           ) : null}
-          <ChevronsUpDown className="h-3.5 w-3.5 text-[var(--rfz-fg-subtle)]" />
+          <ChevronsUpDown className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
         </div>
       </div>
 
@@ -136,7 +138,7 @@ export function SearchableCombobox({
           />
           <CommandList>
             {isLoading ? (
-              <div className="flex items-center justify-center gap-2 py-4 text-xs text-[var(--rfz-fg-muted)]">
+              <div className="flex items-center justify-center gap-2 py-4 text-xs text-[var(--md-sys-color-on-surface-variant)]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
                 Searching…
               </div>
@@ -157,20 +159,20 @@ export function SearchableCombobox({
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         {opt.meta ? (
-                          <span className="shrink-0 font-mono text-[11px] text-[var(--rfz-fg-subtle)]">
+                          <span className="shrink-0 font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                             {opt.meta}
                           </span>
                         ) : null}
                         <span className="truncate">{opt.label}</span>
                         {opt.sublabel ? (
-                          <span className="truncate text-[11px] text-[var(--rfz-fg-subtle)]">
+                          <span className="truncate text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                             {opt.sublabel}
                           </span>
                         ) : null}
                       </span>
                       <Check
                         className={cn(
-                          "ml-2 h-3.5 w-3.5 shrink-0 text-[var(--rfz-primary)]",
+                          "ml-2 h-3.5 w-3.5 shrink-0 text-[var(--md-sys-color-primary)]",
                           selected ? "opacity-100" : "opacity-0",
                         )}
                       />

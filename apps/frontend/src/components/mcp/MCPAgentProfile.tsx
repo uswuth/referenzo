@@ -44,16 +44,16 @@ export function MCPAgentProfile({
         <MCPAgentAvatar client={client} size={size} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-medium text-[var(--rfz-fg)]">
+            <span className="truncate text-sm font-medium text-[var(--md-sys-color-on-surface)]">
               {resolved.displayName}
             </span>
             {resolved.version && (
-              <span className="shrink-0 font-mono text-[11px] text-[var(--rfz-fg-subtle)]">
+              <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                 v{resolved.version}
               </span>
             )}
           </div>
-          <div className="truncate text-xs text-[var(--rfz-fg-muted)]">
+          <div className="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
             {activity ?? resolved.vendor ?? "Self-reported client"}
           </div>
         </div>
@@ -66,7 +66,7 @@ export function MCPAgentProfile({
       data-slot="mcp-agent-profile"
       data-variant="expanded"
       className={cn(
-        "flex flex-col gap-3 rounded-[var(--rfz-radius-panel)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-primary)] p-[var(--rfz-panel-padding)]",
+        "flex flex-col gap-3 rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-[var(--md-sys-space-4)]",
         className,
       )}
     >
@@ -75,7 +75,7 @@ export function MCPAgentProfile({
           <MCPAgentAvatar client={client} size={size} />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate text-sm font-semibold text-[var(--rfz-fg)]">
+              <h3 className="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
                 {resolved.displayName}
               </h3>
               {resolved.version && (
@@ -84,7 +84,7 @@ export function MCPAgentProfile({
                 </Badge>
               )}
             </div>
-            <p className="mt-0.5 truncate text-xs text-[var(--rfz-fg-muted)]">
+            <p className="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
               {resolved.vendor ? `${resolved.vendor} · ` : ""}
               {resolved.identitySource === "fallback" ? "Generic MCP client" : "Declared client"}
             </p>
@@ -94,7 +94,7 @@ export function MCPAgentProfile({
       </div>
 
       {activity && (
-        <div className="rounded-[var(--rfz-radius-md)] border border-[var(--rfz-border-subtle)] bg-[var(--rfz-surface-secondary)] px-3 py-2 text-xs text-[var(--rfz-fg-secondary)]">
+        <div className="rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-surface-container)] px-3 py-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
           {activity}
         </div>
       )}

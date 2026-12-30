@@ -13,28 +13,28 @@ const statusConfig: Record<
 > = {
   connected: {
     label: "Connected",
-    dotClass: "bg-[var(--rfz-success)]",
-    textClass: "text-[var(--rfz-success)]",
+    dotClass: "bg-[var(--md-sys-color-success)]",
+    textClass: "text-[var(--md-sys-color-success)]",
   },
   connecting: {
     label: "Connecting",
-    dotClass: "bg-[var(--rfz-info)] animate-pulse",
-    textClass: "text-[var(--rfz-info)]",
+    dotClass: "bg-[var(--md-sys-color-info)] animate-pulse",
+    textClass: "text-[var(--md-sys-color-info)]",
   },
   disconnected: {
     label: "Disconnected",
-    dotClass: "bg-[var(--rfz-fg-subtle)]",
-    textClass: "text-[var(--rfz-fg-muted)]",
+    dotClass: "bg-[var(--md-sys-color-outline)]",
+    textClass: "text-[var(--md-sys-color-on-surface-variant)]",
   },
   error: {
     label: "Error",
-    dotClass: "bg-[var(--rfz-destructive)]",
-    textClass: "text-[var(--rfz-destructive)]",
+    dotClass: "bg-[var(--md-sys-color-error)]",
+    textClass: "text-[var(--md-sys-color-error)]",
   },
   unknown: {
     label: "Unknown",
-    dotClass: "bg-[var(--rfz-fg-subtle)] opacity-60",
-    textClass: "text-[var(--rfz-fg-muted)]",
+    dotClass: "bg-[var(--md-sys-color-outline)] opacity-60",
+    textClass: "text-[var(--md-sys-color-on-surface-variant)]",
   },
 };
 
@@ -53,7 +53,7 @@ export function MCPAgentStatus({
     >
       <span
         aria-hidden="true"
-        className={cn("size-2 shrink-0 rounded-full", cfg.dotClass)}
+        className={cn("size-2 shrink-0 rounded-[var(--md-sys-shape-corner-full)]", cfg.dotClass)}
       />
       {showLabel ? (
         <span className={cfg.textClass}>{cfg.label}</span>

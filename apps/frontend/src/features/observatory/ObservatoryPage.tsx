@@ -101,8 +101,8 @@ export function ObservatoryPage() {
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-[var(--rfz-fg)]">MCP Observatory</h2>
-          <p className="text-sm text-[var(--rfz-fg-muted)]">
+          <h2 className="text-xl font-semibold text-[var(--md-sys-color-on-surface)]">MCP Observatory</h2>
+          <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
             Live MCP connections, persisted request history, and verified agent identity.
           </p>
         </div>
@@ -116,7 +116,7 @@ export function ObservatoryPage() {
                 setSelectedWorkspaceId(e.target.value);
                 setSelectedAgentId("");
               }}
-              className="h-8 rounded-[var(--rfz-radius-control)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-primary)] px-2.5 text-xs text-[var(--rfz-fg)]"
+              className="h-8 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 text-xs text-[var(--md-sys-color-on-surface)]"
             >
               {workspaces.map((ws) => (
                 <option key={ws.id} value={ws.id}>
@@ -139,24 +139,24 @@ export function ObservatoryPage() {
       </div>
 
       {workspacesQuery.error ? (
-        <div className="rounded-[var(--rfz-radius-panel)] border border-[var(--rfz-destructive)]/40 bg-[var(--rfz-surface-primary)] p-6 text-center">
-          <p className="text-sm font-medium text-[var(--rfz-destructive)]">
+        <div className="rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-error)]/40 bg-[var(--md-sys-color-surface-container-low)] p-6 text-center">
+          <p className="text-sm font-medium text-[var(--md-sys-color-error)]">
             Failed to load workspaces
           </p>
-          <p className="mt-1 font-mono text-xs text-[var(--rfz-fg-muted)]">
+          <p className="mt-1 font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
             {workspacesQuery.error instanceof Error
               ? workspacesQuery.error.message
               : "Unexpected error"}
           </p>
         </div>
       ) : workspacesQuery.isLoading ? (
-        <div className="rounded-[var(--rfz-radius-panel)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-primary)] p-8 text-center font-mono text-xs text-[var(--rfz-fg-muted)]">
+        <div className="rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-8 text-center font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
           Loading workspaces…
         </div>
       ) : workspaces.length === 0 ? (
-        <div className="rounded-[var(--rfz-radius-panel)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-primary)] p-8 text-center">
-          <p className="text-sm font-medium text-[var(--rfz-fg)]">No workspaces yet</p>
-          <p className="mt-1 text-xs text-[var(--rfz-fg-muted)]">
+        <div className="rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-8 text-center">
+          <p className="text-sm font-medium text-[var(--md-sys-color-on-surface)]">No workspaces yet</p>
+          <p className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
             Create a workspace to register MCP agents and monitor live connections.
           </p>
         </div>
@@ -172,10 +172,10 @@ export function ObservatoryPage() {
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-[var(--rfz-radius-panel)] border border-[var(--rfz-border)] bg-[var(--rfz-surface-primary)] px-3 py-2.5"
+                className="rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-2.5"
               >
-                <p className="text-[11px] text-[var(--rfz-fg-subtle)]">{stat.label}</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold text-[var(--rfz-fg)]">
+                <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">{stat.label}</p>
+                <p className="mt-0.5 font-mono text-lg font-semibold text-[var(--md-sys-color-on-surface)]">
                   {stat.value}
                 </p>
               </div>

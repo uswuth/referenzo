@@ -17,7 +17,7 @@ export interface MCPAgentAvatarGroupProps {
   className?: string;
 }
 
-/** Displays multiple overlapping MCP agent avatars using the shadcn AvatarGroup primitive. */
+/** Displays multiple overlapping MCP agent avatars using the M3 AvatarGroup primitive. */
 export function MCPAgentAvatarGroup({
   agents,
   max = 4,
@@ -30,7 +30,7 @@ export function MCPAgentAvatarGroup({
     return (
       <span
         data-slot="mcp-agent-avatar-group"
-        className={cn("text-xs text-[var(--rfz-fg-muted)]", className)}
+        className={cn("text-xs text-[var(--md-sys-color-on-surface-variant)]", className)}
       >
         No agents connected
       </span>
@@ -53,12 +53,12 @@ export function MCPAgentAvatarGroup({
                   client={client}
                   size={size}
                   tabIndex={0}
-                  className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rfz-ring)]"
+                  className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
                 />
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs">
                 <span className="font-medium">{resolved.displayName}</span>
-                <span className="ml-1.5 text-[var(--rfz-fg-muted)]">({status})</span>
+                <span className="ml-1.5 opacity-80">({status})</span>
               </TooltipContent>
             </Tooltip>
           );

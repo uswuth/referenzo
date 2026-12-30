@@ -723,11 +723,13 @@
 /* Compact non-overlapping layout on mobile */
 @media (max-width: 960px) {
   .rfz-hn-anchor {
-    left: 50%;
-    right: auto;
+    left: 1rem;
+    right: 1rem;
     bottom: 5.5rem;
-    transform: translateX(-50%);
-    width: min(340px, calc(100vw - 2rem));
+    transform: none;
+    width: auto;
+    max-width: 340px;
+    margin-inline: auto;
   }
 
   .rfz-hn--n3 {

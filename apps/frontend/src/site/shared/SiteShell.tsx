@@ -1,14 +1,14 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { Moon, Sun } from "lucide-react";
+import { LogIn, Moon, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { scrollToTopInstant } from "@/hooks/useSmoothScroll";
+import { useAppearanceStore } from "@/store/useAppearanceStore";
 import { WavyProgressRail } from "./m3/M3Primitives";
 import "../../styles/m3/m3-expressive-tokens.css";
+import "../../styles/m3/referenzo-tokens.css";
 import "../../styles/m3/m3-shared.css";
-
-type M3ThemeMode = "light" | "dark";
 import { REFERENZO_GITHUB_URL } from "../data/productContent";
 import { SiteFooter } from "../components/SiteFooter";
 import { syncDynamicFavicon } from "../brand/dynamicFavicon";
@@ -57,7 +57,11 @@ function buildSitePath(page: SiteSubPage): string {
 
 export function SiteShell({ pathname, onNavigate }: SiteShellProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [theme, setTheme] = useState<M3ThemeMode>("light");
+  const theme = useAppearanceStore((state) => state.theme);
+  const m3Seed = useAppearanceStore((state) => state.m3Seed);
+  const transparency = useAppearanceStore((state) => state.transparency);
+  const reducedMotion = useAppearanceStore((state) => state.reducedMotion);
+  const setTheme = useAppearanceStore((state) => state.setTheme);
   const [scrolled, setScrolled] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [railOnPrimary, setRailOnPrimary] = useState(false);
@@ -66,6 +70,7 @@ export function SiteShell({ pathname, onNavigate }: SiteShellProps) {
 
   useGSAP(
     () => {
+      if (reducedMotion) return;
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         gsap.fromTo(
@@ -82,7 +87,7 @@ export function SiteShell({ pathname, onNavigate }: SiteShellProps) {
       });
       return () => mm.revert();
     },
-    { scope: rootRef },
+    { scope: rootRef, dependencies: [reducedMotion] },
   );
 
   useEffect(() => {
@@ -95,7 +100,7 @@ export function SiteShell({ pathname, onNavigate }: SiteShellProps) {
     // Sync browser tab favicon with live M3 Expressive primary/on-primary tokens
     const raf = requestAnimationFrame(() => syncDynamicFavicon(rootRef.current));
     return () => cancelAnimationFrame(raf);
-  }, [theme]);
+  }, [theme, m3Seed]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -132,7 +137,14 @@ export function SiteShell({ pathname, onNavigate }: SiteShellProps) {
   const openApp = () => onNavigate("/app");
 
   return (
-    <div ref={rootRef} className="m3-root rfz-site" data-m3-theme={theme} data-m3-seed="violet">
+    <div
+      ref={rootRef}
+      className="m3-root rfz-site"
+      data-m3-theme={theme}
+      data-m3-seed={m3Seed}
+      data-transparency={String(transparency)}
+      data-reduced-motion={String(reducedMotion)}
+    >
       {/* Collapsing Floating Tonal Pill Header */}
       <div className="rfz-site-nav-wrap">
         <header className="rfz-site-nav" data-scrolled={scrolled}>
@@ -166,16 +178,29 @@ export function SiteShell({ pathname, onNavigate }: SiteShellProps) {
             ))}
           </nav>
 
-          <a
-            href={REFERENZO_GITHUB_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="rfz-site-github-btn"
-            aria-label="Open Referenzo on GitHub"
-          >
-            <GitHubIcon size={15} />
-            <span>GitHub</span>
-          </a>
+          <div className="rfz-site-actions">
+            <a
+              href="/app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rfz-site-login-btn"
+              aria-label="Log in to Referenzo (opens in a new tab)"
+            >
+              <LogIn size={15} aria-hidden="true" />
+              <span>Log in</span>
+            </a>
+
+            <a
+              href={REFERENZO_GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="rfz-site-github-btn"
+              aria-label="Open Referenzo on GitHub"
+            >
+              <GitHubIcon size={15} />
+              <span>GitHub</span>
+            </a>
+          </div>
         </header>
 
         <div className="rfz-site-rail-wrap" data-visible={scrolled}>
@@ -211,7 +236,7 @@ export function SiteShell({ pathname, onNavigate }: SiteShellProps) {
         <button
           type="button"
           className="m3-switcher__icon-btn"
-          onClick={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
+          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
           aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
         >
           {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}

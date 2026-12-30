@@ -1,205 +1,109 @@
-# Design System Reset
+# Referenzo Design System — Material 3 Expressive
 
-**Status:** Phase 0 specification — revised after review; implementation starts in Phase 2 after approval.
-**Direction:** Swiss editorial + modern creative software + quiet premium.
-**Identity rule:** shadcn is implementation mechanics only; Referenzo tokens own the visual identity.
-**Related:** [`phase-0-audit.md`](./phase-0-audit.md) · [`architecture.md`](./architecture.md) · [`routing.md`](./routing.md)
+**Status:** Active — M3 Expressive is the single design language for both the marketing site (`apps/frontend/src/site/`) and the app shell (`apps/frontend/src/features/`).
+**Authoritative tokens:** [`apps/frontend/src/styles/m3/m3-expressive-tokens.css`](../../apps/frontend/src/styles/m3/m3-expressive-tokens.css)
+**App token bridge:** [`apps/frontend/src/styles/tokens.css`](../../apps/frontend/src/styles/tokens.css)
+**Shared primitives:** [`apps/frontend/src/styles/m3/m3-shared.css`](../../apps/frontend/src/styles/m3/m3-shared.css)
+**Design direction:** [`DESIGN.md`](../../DESIGN.md)
 
-## 1. Design intent
+## 1. Architecture & stylesheets
 
-Referenzo should read as an authored workspace tool, not a themed component demo.
-
-- **Swiss editorial:** disciplined grid, strong left alignment, clear typographic hierarchy, hairline rules, generous whitespace, metadata set in small mono capitals. Asymmetry and scale create rhythm instead of decorative cards.
-- **Modern creative software:** compact, precise controls around the canvas; clear iconography; stable layout; panels feel engineered and predictable.
-- **Quiet premium:** restrained grayscale surfaces, no neon glow, no gradient decoration, no glass everywhere, no rounded-everything. Depth comes from surface steps, 1px borders, and a small number of soft floating shadows.
-- **Canvas first:** the design system must stay out of the canvas's way. Floating chrome is minimal, controls are discoverable, and nothing intercepts canvas pan/zoom.
-
-The previous blue-on-slate, mica/glass, pill-slider, Mira/Lyra density look is replaced entirely.
-
-## 2. Token architecture
-
-Five stylesheet roles, each with one responsibility:
-
-| File | Owns | Must not contain |
-| --- | --- | --- |
-| `src/styles/tokens.css` | Primitive scales: raw palette, spacing, control sizes, type sizes, fixed radii, durations/easings, z-index, blur | Theme-specific semantic aliases, component selectors |
-| `src/styles/themes.css` | Light/dark semantic aliases (`--rfz-surface-*`, `--rfz-fg-*`, `--rfz-border-*`, `--rfz-action-*`, status, focus, shadow) under `[data-theme="dark"]` / `[data-theme="light"]` | Raw one-off component colors |
-| `src/styles/foundations.css` | Reset/base elements, typography defaults, selection, focus-visible base, scrollbar treatment, utility primitives that cannot be expressed by tokens | Feature-specific CSS, density blocks |
-| `src/styles/motion.css` | Keyframes (including preserved `aa-*` avatar animations), reduced-motion overrides, shared enter/exit classes | Layout/geometry tokens |
-| `src/styles/global.css` | Tailwind 4 import and layer composition; imports the four files above | Feature overrides |
-
-Rules:
-
-- Components consume **semantic tokens only**. No `slate-*`, `blue-*`, or hex values in feature components.
-- No component defines a new radius or shadow literal. Allowed radius values come from the two fixed geometry tokens below.
-- Tailwind utility usage is fine, but arbitrary color values and arbitrary `rounded-[...]` are not.
-- Existing `--rfz-*` naming can be retained for continuity. Files must not reference `mira`, `lyra`, `density`, `data-density`, or `data-shadcn-style`.
-
-## 3. Color: restrained grayscale semantic system
-
-Proposed starting values (to be checked for WCAG AA contrast in Phase 2, not treated as immutable):
-
-| Semantic role | Light | Dark |
-| --- | --- | --- |
-| `--rfz-surface-app` | `#F3F3F1` | `#0B0B0C` |
-| `--rfz-surface-workspace` | `#EBEBE8` | `#111112` |
-| `--rfz-surface-primary` | `#FAFAF8` | `#171718` |
-| `--rfz-surface-secondary` | `#F0F0ED` | `#1E1E20` |
-| `--rfz-surface-elevated` | `#FFFFFF` | `#242426` |
-| `--rfz-surface-floating` | `rgba(255, 255, 255, 0.86)` | `rgba(23, 23, 24, 0.86)` |
-| `--rfz-surface-overlay` | `#FFFFFF` | `#1B1B1D` |
-| `--rfz-fg` | `#141414` | `#F4F4F1` |
-| `--rfz-fg-secondary` | `#333333` | `#D4D4CF` |
-| `--rfz-fg-muted` | `#595956` | `#A5A5A0` |
-| `--rfz-fg-subtle` | `#73736F` | `#858580` |
-| `--rfz-border` | `rgba(20, 20, 20, 0.16)` | `rgba(255, 255, 255, 0.14)` |
-| `--rfz-border-strong` | `rgba(20, 20, 20, 0.30)` | `rgba(255, 255, 255, 0.28)` |
-| `--rfz-primary` (solid action) | `#161616` | `#F1F1EE` |
-| `--rfz-primary-hover` | `#2B2B2B` | `#FFFFFF` |
-| `--rfz-primary-fg` | `#FAFAF8` | `#111112` |
-| `--rfz-selection` | `rgba(20, 20, 20, 0.10)` | `rgba(244, 244, 241, 0.12)` |
-| `--rfz-focus-ring` | `#1D4ED8` | `#8AB4FF` |
-
-Status colors are functional only, never decorative:
-
-| Status | Light foreground | Dark foreground | Usage |
-| --- | --- | --- | --- |
-| Success | `#16794A` | `#57C98A` | connected/verified/saved |
-| Warning | `#9A6200` | `#E3AC4B` | expiry soon/pending |
-| Danger | `#B42318` | `#F2786E` | destructive/error/failed |
-| Info | `#1D5F9F` | `#7EB7F2` | neutral operational notices |
-
-Each status gets a low-alpha subtle background token. Status must always be paired with text/icon, never color alone. Text contrast target: 4.5:1 normal text, 3:1 large text/UI boundaries; focus ring target ≥ 3:1 against both adjacent surfaces. Final contrast audit is a Phase 2/7 gate.
-
-## 4. Geometry: one fixed system, zero-radius standard
-
-No density modes. Spacing and control sizes are fixed for all users at all times.
-
-### Radius contract
-
-| Element | Radius |
+| File | Responsibility |
 | --- | --- |
-| Standard cards, panels, frames, dialogs, popovers, menus, inputs, selects, buttons, tabs, badges, tables, node frames, inspector panel, banners, toasts | **`0px`** |
-| Floating profile trigger/control and its circular avatar | **`9999px` (full)** |
-| Floating dock shell (left/bottom) and selected/active item highlight inside a floating dock | **`9999px` (full)** |
-| Avatars/status dots as circles where already circular | **`9999px`** |
-| Everything else | **`0px`** |
+| `apps/frontend/src/styles/m3/m3-expressive-tokens.css` | Authoritative `--md-ref-*` & `--md-sys-*` tokens: color schemes (light/dark), dynamic seeds (`violet`, `terracotta`, `cobalt`, `emerald`), status roles, typescale + emphasized weights, shapes, 8dp spacing, state layers, dual-spring motion, elevation levels, reduced-motion overrides |
+| `apps/frontend/src/styles/tokens.css` | Bridges legacy `--rfz-*` variables used by the app shell directly onto `--md-sys-*` so one token system governs the entire app |
+| `apps/frontend/src/styles/m3/m3-shared.css` | Shared M3 Expressive CSS primitives (`.m3-root`, `.m3-state-layer`, `.m3-magnetic-btn`, `.m3-btn-group`, `.m3-odometer`, `.m3-slider`, `.m3-wavy-rail`, `.m3-switcher`) |
+| `apps/frontend/src/styles/site/*.css` | Marketing site layout and section styles — strictly `--md-sys-*` tokens, zero hardcoded hex colors |
+| `apps/frontend/src/index.css` | Imports Tailwind CSS v4, Lenis CSS, `m3-expressive-tokens.css`, then `tokens.css` |
 
-Rules:
+## 2. Token contract
 
-- Only two radius tokens are exposed: `--rfz-radius-none: 0px` and `--rfz-radius-full: 9999px`. Intermediate radius tokens are removed.
-- "Floating dock" means the canvas floating chrome containers. Standard page cards that happen to have a shadow are still zero-radius.
-- A pull request adding `rounded-md`, `rounded-lg`, or an arbitrary radius must be rejected unless it is one of the listed exceptions.
-- The old "big pill slider" language is removed. If a slider primitive is still needed, it is restyled as a square/zero-radius control; otherwise it is deleted from `components/ui` after checking usage and stories.
+### Themes & dynamic seeds
 
-### Spacing, sizing, layout
+Both theme attributes activate the same M3 Expressive schemes so the marketing site and app shell stay synchronized:
 
-- 4px base spacing scale (`space-1/2/3/4/5/6/8/12`) unchanged where useful; avoid ad-hoc margins to simulate density.
-- Control sizes: `--rfz-control-sm: 32px`, `--rfz-control-md: 36px`, `--rfz-control-lg: 44px`. Primary form controls and touch surfaces use the 44px size on coarse pointers; invisible hit area must meet 44×44px on touch.
-- Content widths: narrow `44rem` (forms, auth, focused reading), standard `72rem` (account, agents, observatory), wide `84rem` (workspace/context-space listings). All centered. The canvas has no max-width shell and fills the viewport.
-- Borders are 1px hairlines. Rows/tables use horizontal rules rather than nested boxes.
-- Breakpoints verified at 360, 768, 1280, and 1600px widths.
+- Light mode: `:root`, `[data-m3-theme="light"]`, `[data-theme="light"]`
+- Dark mode: `[data-m3-theme="dark"]`, `[data-theme="dark"]`
+- Dynamic seed presets:
+  - Default: **Violet** (`#6750a4` light / `#d0bcff` dark)
+  - `[data-m3-seed="terracotta"]` (`#a63d28` light / `#ffb4a3` dark)
+  - `[data-m3-seed="cobalt"]` (`#2756a8` light / `#aec6ff` dark)
+  - `[data-m3-seed="emerald"]` (`#146c43` light / `#86d8a7` dark)
 
-## 5. Typography: clamped editorial hierarchy
+Every seed preset now defines complete tonal surfaces (`surface-dim`, `surface-bright`, `surface-container-lowest..highest`) and `inverse-surface`, `inverse-on-surface`, `inverse-primary`.
 
-No new font network dependency is introduced in Phase 2. Keep the local grotesk stack (`"Inter", "Segoe UI", -apple-system, ...`) and mono stack (`"JetBrains Mono", "Cascadia Code", ui-monospace, ...`), both already declared. If a licensed display face is desired later, it is a separate approved decision with its own loading/performance plan.
+### Extended status tokens
 
-| Token | Scale | Use |
+All functional statuses are defined for both light and dark modes with paired `on-*` and `*-container` / `on-*-container` tokens:
+
+- `--md-sys-color-error*`
+- `--md-sys-color-success*`
+- `--md-sys-color-warning*`
+- `--md-sys-color-info*`
+
+### Shape tokens
+
+| Token | Value | Typical use |
 | --- | --- | --- |
-| `--rfz-type-display` | `clamp(2.5rem, 5.5vw, 4.75rem)` / line 0.96 / tracking -0.04em | Public/editorial hero only (Phase 8); not dashboard pages |
-| `--rfz-type-page-title` | `clamp(1.75rem, 1.2rem + 1.8vw, 2.75rem)` / line 1.05 / tracking -0.03em | Page titles |
-| `--rfz-type-section` | `clamp(1.125rem, 1rem + 0.6vw, 1.375rem)` / line 1.2 | Section headings |
-| `--rfz-type-body` | `clamp(0.9375rem, 0.9rem + 0.15vw, 1rem)` / line 1.55 | Body copy, forms |
-| `--rfz-type-small` | `0.8125rem` / line 1.45 | Helper text, captions |
-| `--rfz-type-meta` | `0.6875rem–0.75rem`, mono, uppercase, tracking `0.08em` | Kickers, labels, status metadata |
+| `--md-sys-shape-corner-none` | `0px` | Reset / flush edges |
+| `--md-sys-shape-corner-extra-small` | `4px` | Chips, snackbars |
+| `--md-sys-shape-corner-small` | `8px` | Text fields, menus, inner group items |
+| `--md-sys-shape-corner-medium` | `12px` | Cards, popovers |
+| `--md-sys-shape-corner-large` | `16px` | Panels, drawers, FABs |
+| `--md-sys-shape-corner-large-increased` | `20px` | Expressive cards |
+| `--md-sys-shape-corner-extra-large` | `28px` | Dialogs, bottom sheets |
+| `--md-sys-shape-corner-extra-large-increased` | `32px` | Expressive feature containers |
+| `--md-sys-shape-corner-extra-extra-large` | `48px` | Hero sections/media frames |
+| `--md-sys-shape-corner-full` | `9999px` | Buttons, pills, badges, switches, avatars, floating nav |
 
-Rules:
+### Elevation tokens
 
-- Measure capped near `65ch` for prose. Numbers/IDs use tabular figures.
-- Weight contrast is restrained: 400 body, 500/600 headings and controls; avoid faux-bold everywhere.
-- Titles break naturally on small screens; no fixed-height title containers that clip fluid text.
-- Form labels remain visible (not placeholder-only). Error text sits below the field with stable space to avoid layout shift.
+- `--md-sys-elevation-level-0` (`none`)
+- `--md-sys-elevation-level-1` → `--md-sys-elevation-level-5`
+- `--md-sys-elevation-floating` (floating pill nav / FABs / switcher)
 
-## 6. Surface depth and materials
+### Motion tokens
 
-Depth comes from an intentional surface ladder:
+- Spatial springs: `--md-sys-spring-spatial`, `--md-sys-spring-spatial-fast`, `--md-sys-spring-spatial-slow`
+- Radius deceleration (no clamp overshoot): `--md-sys-ease-shape`
+- Effects spring (zero bounce): `--md-sys-spring-effects`
+- Exit easing: `--md-sys-ease-exit`
+- Durations: `short` (`180ms`), `medium` (`360ms`), `spatial` (`480ms`), `long` (`540ms`)
+- Reduced motion collapses durations under both `@media (prefers-reduced-motion: reduce)` and `[data-reduced-motion="true"]`.
 
-```text
-app → workspace → primary → secondary → elevated → floating → overlay
-```
+## 3. Code & Type-Check Audit (2026-12-30)
 
-- Standard cards sit on `surface-primary` with a 1px border and no shadow (or at most a one-pixel inset/outer separation). Avoid stacking cards inside bordered cards when spacing and rules suffice.
-- Shadows are reserved for floating chrome, popovers, menus, dialogs, and the canvas inspector. Proposed tokens: `--rfz-shadow-float` (low opacity, large blur, hairline ring via border), `--rfz-shadow-popover`, `--rfz-shadow-dialog`.
-- No gradients, glow, mica texture, or blurred workspace backgrounds. The previous `rfz-mica-*` helpers are removed.
-- Transparency preference: when enabled, only floating docks, popovers, menus, and overlays use `backdrop-filter: blur(18px)` over the `surface-floating` alpha value. Standard surfaces remain opaque. Without `@supports (backdrop-filter: blur(1px))` or with transparency off, the floating surface uses an opaque token. Canvas performance must be tested with blur enabled; if blur harms pan/zoom frame rate, canvas chrome uses the opaque variant.
-- Scrollbars are thin neutral indicators; no custom scrollbar shapes/rounded caps beyond simple token color.
+### Automated checks
 
-## 7. Motion system
-
-| Token | Value | Use |
+| Check | Result | Notes |
 | --- | --- | --- |
-| `--rfz-duration-fast` | `120ms` | Hover/press/focus feedback |
-| `--rfz-duration-base` | `180ms` | Menus/popovers/toggles |
-| `--rfz-duration-slow` | `240ms` | Panel/inspector enter/exit, route-level fades |
-| `--rfz-duration-editorial` | `320ms` | Public/editorial reveals only |
-| `--rfz-ease-standard` | `cubic-bezier(0.22, 1, 0.36, 1)` | Enter/move |
-| `--rfz-ease-exit` | `cubic-bezier(0.4, 0, 1, 1)` | Exit |
+| TypeScript (`pnpm exec tsc -b --noEmit`) | **Pass** (0 errors) | Clean across `apps/frontend` |
+| Lint (`pnpm run lint`) | **Pass** (0 errors, 14 warnings) | Pre-existing React Compiler/hooks warnings listed below |
+| Unit tests (`pnpm exec vitest run --project unit`) | **Pass** (12/12 files, 88/88 tests) | All passing |
+| Hardcoded hex audit (`src/styles/site/`, `src/site/**/*.css`, `m3-shared.css`) | **Pass** (0 hits) | Strict `--md-sys-*` compliance in landing page CSS |
 
-Rules:
+### Issues fixed in this pass
 
-- UI motion is opacity/transform only where possible; never animate layout properties in a loop.
-- GSAP and Lenis are used only on approved non-canvas surfaces (editorial/public pages and optional long readable pages). They are never mounted on the canvas layout.
-- No magnetic sliders, auto-playing decorative marquees, scroll-jacking, or animated page transitions that delay interaction.
-- Canvas pan/zoom is user-controlled and immediate; animated fit-view is short and skipped under reduced motion.
-- Reduced-motion contract: `reducedMotion` store preference OR `prefers-reduced-motion: reduce` removes non-essential animation/transition durations, disables Lenis, disables avatar animations (`aa-*`), and skips GSAP timelines. Content must never depend on animation completion to become visible or usable.
-- Avatar keyframes (`aa-blink`, `aa-antenna`, `aa-mouth`, `aa-ring-spin`, `aa-orbit`, `aa-trace`) move from `index.css` to `motion.css` unchanged in behavior, still disabled under reduced motion.
+1. **Unified token source:** `index.css` now imports `m3-expressive-tokens.css` before `tokens.css`, and `tokens.css` bridges all `--rfz-*` variables onto `--md-sys-*` instead of hardcoding the legacy blue-on-slate palette.
+2. **Duplicate `--rfz-radius-*` bug fixed:** `tokens.css` previously defined `--rfz-radius-sm/md/lg/dialog/popover` twice, silently overwriting the first block. Consolidated into a single block mapped to `--md-sys-shape-corner-*`.
+3. **Completed M3 Expressive token set:** Added `--md-sys-color-success*`, `--md-sys-color-warning*`, `--md-sys-color-info*`, `--md-sys-color-focus-ring`, complete typescale line-height/tracking + emphasized weights, elevation levels `0–5`, state layer opacities, `inverse-*` / `surface-dim` / `surface-bright` on all dynamic seed presets, and `[data-reduced-motion="true"]` support.
+4. **Cross-surface theme compatibility:** Added `[data-theme="light"]` and `[data-theme="dark"]` selectors to `m3-expressive-tokens.css` alongside `[data-m3-theme]`.
 
-## 8. Component standards
+### Remaining follow-ups (tracked for next pass)
 
-- **shadcn is implementation mechanics only.** shadcn/Radix supplies accessible primitives, composition, and state mechanics; Referenzo tokens and stylesheets own every visual decision (color, radius, spacing, typography, depth, motion). Never let a shadcn preset, theme, or generated class set define the look. Do not copy preset visual tokens into components.
-- `components.json` currently sets `"style": "base-mira"` with slate base. That conflicts with density removal. In Phase 2, update `components.json` to a non-density shadcn style/base (neutral grayscale base) supported by the installed shadcn version, regenerate/review primitives, and override radius to `0`. Do not blindly regenerate and accept rounded defaults.
-- Preserve accessible Radix/shadcn mechanics and public prop APIs where practical; restyle tokens/classes rather than rewriting behavior.
-- Standard state matrix for interactive controls: default, hover, active/pressed, focus-visible, disabled, selected/current, invalid. Destructive and loading states where relevant.
-- Focus-visible is always visible: 2px `--rfz-focus-ring` outline with 2px offset (or equivalent ring) on both light/dark surfaces. Never `outline: none` without replacement.
-- Buttons: primary is the solid inverse grayscale action; secondary is bordered surface; ghost is text/icon only; destructive uses danger role. All zero-radius except inside floating docks (pill highlight) and the profile control.
-- Icon buttons require accessible names and 44px touch hit area on coarse pointers. Icons use Lucide at 16/18/20px, stroke consistent.
-- Dialogs/popovers/menus use `surface-overlay`, 1px border, zero radius, `--rfz-shadow-dialog`, and focus trapping/restoration from the primitive.
-- Toasts/notifications are not yet an installed dependency; do not add a toast library unless required. Use inline status/error regions first.
-- MCP avatar/profile/status components keep their behavior and stories, with colors adapted to semantics and no new radius exceptions beyond circular avatars/status dots.
-
-## 9. Density removal contract (complete)
-
-Phase 2 is complete only when all of the following are gone from source, styles, stories, and persistence:
-
-| Area | Required end state |
-| --- | --- |
-| `src/store/useAppearanceStore.ts` | Only `theme`, `transparency`, `reducedMotion`; no `DensityMode`, `density`, `setDensity`, `normalizeDensity`, legacy values, density merge logic, `data-density`, or `data-shadcn-style` |
-| Persistence | Versioned storage key (e.g., `referenzo-appearance-v2`) with only supported fields. Old key/value is not migrated into any density field; remove the legacy key during bootstrap if present. No hidden compatibility shim |
-| `src/features/settings/AppearanceSettingsPanel.tsx` | No Layout Density section, imports, icons, or copy; appearance controls only |
-| `src/styles/tokens.css` / `themes.css` | No `[data-density]`, `[data-shadcn-style]`, Mira/Lyra values, panel/control/row/slider overrides tied to density |
-| `src/index.css` → split files | No density-driven selectors, mica helpers, pill-slider/step-snap CSS |
-| `src/features/style-guide/**` | Removed in Phase 2 (Storybook is removed; real app + RTL/Playwright verify components) |
-| `components.json` | No `base-mira` style; no density assumption |
-| Tests/docs | No density fixtures; appearance store tests assert stripped/migrated store shape and DOM attributes |
-
-Verification greps (case-insensitive, excluding `docs/` and historical docs): `data-density`, `data-shadcn-style`, `setDensity`, `DensityMode`, `base-mira`, `\bmira\b`, `\blyra\b` must return no source/test hits under `apps/frontend/src`.
-
-## 10. Component QA and design verification (Storybook removed)
-
-Storybook is **removed** from Referenzo (no `.storybook/`, no stories, no Storybook dependencies, no replacement component-docs platform). Component and design-system verification uses:
-
-- **Vitest + React Testing Library (RTL):** component behavior, state matrices, and accessibility-related assertions.
-- **Playwright:** real-browser interaction, visual inspection at 360/768/1280/1600px widths in light and dark themes, responsive behavior, keyboard focus checks, reduced-motion behavior, and end-to-end workflows.
-- **Actual running application:** canonical visual design verification.
-- **Centralized design tokens + real component implementations:** single source of truth.
-
-## 11. Phase 2 implementation order
-
-1. Freeze/record baseline lint/type/test results.
-2. Create new token/theme/foundation/motion/global stylesheets and switch imports; leave old tokens until references migrate, then delete.
-3. Rewrite appearance store (remove density; new persisted key) + update tests and bootstrap.
-4. Rewrite appearance settings UI without density.
-5. Update `components.json`; regenerate/rewrite primitives to zero-radius tokens; remove custom slider/mica CSS.
-6. Rewrite hardcoded slate colors and old `.rfz-panel`/mica usages in surviving components; remove style guide.
-7. Verify primitives and shared states via RTL, Playwright, and running-app visual inspection (light/dark, reduced motion, 360/768/1280/1600px); run grep gate, `tsc -b`, `vp lint`, Vitest unit/component tests, and Playwright checks.
-8. Report actual results and remaining warnings before Phase 3.
+- **Hardcoded Tailwind palette colors in app panels:**
+  - `apps/frontend/src/features/OverviewPanel.tsx` (17 `slate`/`blue`/`gray`/`zinc` utility hits)
+  - `apps/frontend/src/features/InspectorPanel.tsx` (6 hits)
+- **Legacy `rfz-mica-*` helper usage** (still backed by translucent M3 tonal surface tokens via `tokens.css`):
+  - `App.tsx`, `index.css`, `dialog.tsx`, `popover.tsx`, `select.tsx`, `command.tsx`, `dropdown-menu.tsx`, `tooltip.tsx`, `StyleGuide*.tsx`
+- **Hardcoded hex colors in brand TSX files** (expected fallbacks for SVG/favicon rendering):
+  - `dynamicFavicon.ts`, `ExpressiveWordmarks.tsx`, `ReferenzoLogo.tsx`, `WarmWordmark.tsx`
+- **Sync `SiteShell` theme state with `useAppearanceStore`:** Currently `SiteShell.tsx` keeps a local `useState<M3ThemeMode>("light")` disconnected from the app store; unify them and optionally expose `m3Seed` (`violet` / `terracotta` / `cobalt` / `emerald`) in `AppearanceSettingsPanel.tsx`.
+- **Update `apps/frontend/components.json`:** Still lists `"style": "base-mira"` and `"baseColor": "slate"`.
+- **Lint warnings to clean up (14 warnings, 0 errors):**
+  - `react(refs)` in `src/hooks/useDebouncedValue.ts` and `src/features/observatory/useObservatoryStream.ts`
+  - `react(set-state-in-effect)` in `src/features/observatory/useObservatoryStream.ts`
+  - `react-hooks(exhaustive-deps)` in `src/features/observatory/ObservatoryPage.tsx` and `ObservatoryConnectionSection.tsx`
+  - `react(only-export-components)` in `ExpressiveWordmarks.tsx`, `SiteShell.tsx`, `M3Shapes.tsx`
+  - `react(incompatible-library)` in `src/features/profiles/ProfilePage.tsx`
+  - `typescript(no-floating-promises)` in `src/components/ui/switch.stories.tsx`

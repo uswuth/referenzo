@@ -109,17 +109,17 @@ export function DesktopAuthControl({
 
   if (compact) {
     return (
-      <div className="space-y-2 border-t border-[var(--rfz-border)] pt-3 text-xs">
+      <div className="space-y-2 border-t border-[var(--md-sys-color-outline-variant)] pt-3 text-xs">
         <div className="flex items-center justify-between px-2">
-          <span className="flex items-center gap-1 text-[var(--rfz-fg-muted)]">
-            <Laptop className="h-3 w-3" /> Desktop Auth
+          <span className="flex items-center gap-1 text-[var(--md-sys-color-on-surface-variant)]">
+            <Laptop className="h-3 w-3" aria-hidden="true" /> Desktop Auth
           </span>
           <Badge variant={meta.variant} role="status">
             {initializing ? "Restoring…" : meta.label}
           </Badge>
         </div>
         {status.error ? (
-          <p role="alert" className="px-2 text-[11px] text-[var(--rfz-destructive)]">
+          <p role="alert" className="px-2 text-[11px] text-[var(--md-sys-color-error)]">
             {status.error}
           </p>
         ) : null}
@@ -192,7 +192,7 @@ export function DesktopAuthControl({
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-sm">
-            <Laptop className="h-4 w-4 text-[var(--rfz-primary)]" />
+            <Laptop className="h-4 w-4 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
             Desktop Session (OAuth PKCE)
           </CardTitle>
           <Badge variant={meta.variant} role="status">
@@ -205,13 +205,16 @@ export function DesktopAuthControl({
       </CardHeader>
       <CardContent className="space-y-3">
         {status.state === "signed_in" && status.user_id ? (
-          <p className="text-xs text-[var(--rfz-fg-muted)]">
-            Connected as <span className="font-mono text-[var(--rfz-fg)]">{status.user_id}</span>
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            Connected as{" "}
+            <span className="font-mono text-[var(--md-sys-color-on-surface)]">
+              {status.user_id}
+            </span>
           </p>
         ) : null}
 
         {status.error ? (
-          <p role="alert" className="text-xs text-[var(--rfz-destructive)]">
+          <p role="alert" className="text-xs text-[var(--md-sys-color-error)]">
             {status.error}
           </p>
         ) : null}

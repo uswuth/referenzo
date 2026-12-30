@@ -17,7 +17,7 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "rfz-mica-floating z-50 w-72 rounded-[var(--rfz-radius-popover)] border border-[var(--rfz-border-strong)] p-[var(--rfz-panel-padding)] text-[var(--rfz-fg)] shadow-[var(--rfz-shadow-lg)] outline-none",
+          "m3-surface-glass m3-surface-glass--high z-50 w-72 rounded-[var(--md-sys-shape-corner-medium)] border p-[var(--md-sys-space-4)] text-[var(--md-sys-color-on-surface)] shadow-[var(--md-sys-elevation-level-3)] outline-none",
           className,
         )}
         {...props}

@@ -4,26 +4,28 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--rfz-radius-md)] text-sm font-medium transition-[background-color,border-color,color,transform] duration-[var(--rfz-duration-fast)] ease-[var(--rfz-ease-standard)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rfz-ring)] disabled:pointer-events-none disabled:opacity-45 active:scale-[0.98]",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--md-sys-shape-corner-full)] font-medium transition-[background-color,border-color,color,transform,border-radius] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-spring-effects)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] disabled:pointer-events-none disabled:opacity-40 active:scale-[0.97] active:rounded-[var(--md-sys-shape-corner-medium)]",
   {
     variants: {
       variant: {
         default:
-          "bg-[var(--rfz-primary)] text-[var(--rfz-primary-fg)] hover:bg-[var(--rfz-primary-hover)] shadow-[var(--rfz-shadow-sm)]",
+          "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-92",
+        tonal:
+          "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] hover:opacity-92",
         secondary:
-          "bg-[var(--rfz-surface-elevated)] text-[var(--rfz-fg)] border border-[var(--rfz-border)] hover:border-[var(--rfz-border-strong)] hover:bg-[var(--rfz-surface-secondary)]",
+          "border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]",
         destructive:
-          "bg-[var(--rfz-destructive)] text-white hover:opacity-90",
+          "bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] hover:opacity-92",
         ghost:
-          "text-[var(--rfz-fg-secondary)] hover:bg-[var(--rfz-surface-elevated)] hover:text-[var(--rfz-fg)]",
+          "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]",
         outline:
-          "border border-[var(--rfz-border-strong)] bg-transparent text-[var(--rfz-fg)] hover:bg-[var(--rfz-surface-elevated)]",
+          "border border-[var(--md-sys-color-outline)] bg-transparent text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-low)]",
       },
       size: {
-        default: "h-[var(--rfz-control-height)] px-[var(--rfz-control-px)]",
-        sm: "h-7 px-2.5 text-xs",
-        lg: "h-10 px-5 text-sm",
-        icon: "h-[var(--rfz-control-height)] w-[var(--rfz-control-height)] p-0",
+        default: "h-9 px-4 text-sm",
+        sm: "h-8 px-3 text-xs",
+        lg: "h-11 px-6 text-sm",
+        icon: "h-9 w-9 p-0",
       },
     },
     defaultVariants: {
@@ -34,7 +36,8 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
+  extends ButtonHTMLAttributes<HTMLButtonElement>,
+    VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 

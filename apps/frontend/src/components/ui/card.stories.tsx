@@ -14,7 +14,7 @@ const meta = {
           <CardDescription>Everything you collected this week.</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-xs text-[var(--rfz-fg-secondary)]">
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
             12 references across 3 collections.
           </p>
         </CardContent>
