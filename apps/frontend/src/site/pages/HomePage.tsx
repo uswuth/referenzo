@@ -11,11 +11,11 @@ import type { SiteSubPage } from "../pages/pageTypes";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-interface Site1HomeProps {
+interface HomePageProps {
   onGoPage: (page: SiteSubPage) => void;
 }
 
-export function Site1Home({ onGoPage }: Site1HomeProps) {
+export function HomePage({ onGoPage }: HomePageProps) {
   const pageRef = useRef<HTMLElement>(null);
   const [connected, setConnected] = useState(false);
 

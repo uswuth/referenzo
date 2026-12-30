@@ -9,7 +9,7 @@ import type { M3ThemeMode } from "./m3/PrototypeSwitcher";
 import "./m3/m3-expressive-tokens.css";
 import "./m3/m3-shared.css";
 import { REFERENZO_GITHUB_URL } from "../data/productContent";
-import { FooterVariants } from "../components/FooterVariants";
+import { SiteFooter } from "../components/SiteFooter";
 import { syncDynamicFavicon } from "../brand/dynamicFavicon";
 import { ReferenzoWarmLogo } from "../brand/WarmWordmark";
 import { DocsPage } from "../pages/DocsPage";
@@ -17,7 +17,7 @@ import { DownloadPage } from "../pages/DownloadPage";
 import { FeaturesPage } from "../pages/FeaturesPage";
 import { PricingPage } from "../pages/PricingPage";
 import type { SiteSubPage } from "../pages/pageTypes";
-import { Site1Home } from "../variants/Site1Home";
+import { HomePage } from "../pages/HomePage";
 import { GitHubIcon } from "./GitHubIcon";
 import "./site-shared.css";
 import "./site-motion.css";
@@ -196,14 +196,14 @@ export function SiteShell({ pathname, onNavigate }: SiteShellProps) {
       </div>
 
       {/* Page Body — Atlas is the single primary product site */}
-      {page === "home" ? <Site1Home onGoPage={goPage} /> : null}
+      {page === "home" ? <HomePage onGoPage={goPage} /> : null}
       {page === "features" ? <FeaturesPage onGoPage={goPage} /> : null}
       {page === "pricing" ? <PricingPage onGoPage={goPage} /> : null}
       {page === "download" ? <DownloadPage onGoPage={goPage} onOpenApp={openApp} /> : null}
       {page === "docs" ? <DocsPage onGoPage={goPage} /> : null}
 
       {/* Locked F1 Bento Trio Footer */}
-      <FooterVariants currentPage={page} onGoPage={goPage} />
+      <SiteFooter currentPage={page} onGoPage={goPage} />
 
       {/* Discreet Floating Theme Toggle */}
       <nav className="m3-switcher" aria-label="Theme switcher">

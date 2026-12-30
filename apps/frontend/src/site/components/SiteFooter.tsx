@@ -8,11 +8,11 @@ import { OriginalWarmWordmark } from "../brand/WarmWordmark";
 import { REFERENZO_GITHUB_URL } from "../data/productContent";
 import type { SiteSubPage } from "../pages/pageTypes";
 import { GitHubIcon } from "../shared/GitHubIcon";
-import "./footer-variants.css";
+import "./site-footer.css";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-interface FooterVariantsProps {
+interface SiteFooterProps {
   currentPage: SiteSubPage;
   onGoPage: (page: SiteSubPage) => void;
 }
@@ -42,7 +42,7 @@ function scrollToTopSmooth() {
  * click-to-pop burst, tap-to-morph corner shape, unique route chips, single
  * GitHub CTA, and tactile Back-to-Top button.
  */
-export function FooterVariants({ currentPage, onGoPage }: FooterVariantsProps) {
+export function SiteFooter({ currentPage, onGoPage }: SiteFooterProps) {
   const rootRef = useRef<HTMLElement>(null);
   const [shapeIdx, setShapeIdx] = useState(0);
   const [spinCount, setSpinCount] = useState(0);
