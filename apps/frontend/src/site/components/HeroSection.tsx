@@ -10,7 +10,7 @@ import { HeroBackgroundArt } from "./HeroBackgroundArt";
 import { HeroNoteCard } from "./HeroNoteCard";
 import { HeroRevealContinuity, type ContextMode } from "./HeroRevealVariants";
 import { ThinkingShape } from "./ThinkingShapeLab";
-import "./hero-section.css";
+import "../../styles/site/hero.css";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 

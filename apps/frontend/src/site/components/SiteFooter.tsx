@@ -8,7 +8,7 @@ import { OriginalWarmWordmark } from "../brand/WarmWordmark";
 import { REFERENZO_GITHUB_URL } from "../data/productContent";
 import type { SiteSubPage } from "../pages/pageTypes";
 import { GitHubIcon } from "../shared/GitHubIcon";
-import "./site-footer.css";
+import "../../styles/site/site-footer.css";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 

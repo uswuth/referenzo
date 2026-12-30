@@ -2,7 +2,6 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { forwardRef, useRef } from "react";
 import { M3_SHAPE_PATHS } from "../shared/m3/M3Shapes";
-import "./hero-background-art.css";
 
 gsap.registerPlugin(useGSAP);
 

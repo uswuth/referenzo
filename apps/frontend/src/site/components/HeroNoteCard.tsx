@@ -2,7 +2,6 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { forwardRef, useRef, useState } from "react";
 import { M3Shape } from "../shared/m3/M3Shapes";
-import "./hero-note-card.css";
 
 gsap.registerPlugin(useGSAP);
 

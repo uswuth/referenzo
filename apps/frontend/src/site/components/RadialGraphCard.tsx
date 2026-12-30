@@ -4,7 +4,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ConnectedButtonGroup } from "../shared/m3/M3Primitives";
 import { M3_SHAPE_PATHS, type M3ShapeKind } from "../shared/m3/M3Shapes";
-import "./radial-graph-card.css";
+import "../../styles/site/radial-graph-card.css";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 

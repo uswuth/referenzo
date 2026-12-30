@@ -20,8 +20,8 @@ import { PricingPage } from "../pages/PricingPage";
 import type { SiteSubPage } from "../pages/pageTypes";
 import { HomePage } from "../pages/HomePage";
 import { GitHubIcon } from "./GitHubIcon";
-import "./site-shared.css";
-import "./site-motion.css";
+import "../../styles/site/site-shared.css";
+import "../../styles/site/site-motion.css";
 
 interface SiteShellProps {
   pathname: string;
