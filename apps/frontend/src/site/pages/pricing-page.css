@@ -1,0 +1,408 @@
+/* ==========================================================================
+   Referenzo Pricing Page — Brutal Material 3 Expressive Design Language
+   Strict --md-sys-* tonal tokens. Zero hardcoded hex colors.
+   ========================================================================== */
+
+.rfz-pricing {
+  position: relative;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: clamp(6.5rem, 11vw, 8.5rem) clamp(1.25rem, 4vw, 3rem) clamp(4rem, 7vw, 6.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2.5rem, 5vw, 4rem);
+  overflow-x: clip;
+}
+
+/* ── Hero ─────────────────────────────────────────────────────────────────── */
+.rfz-pricing-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.rfz-pricing-hero__title {
+  margin: 0;
+  font-family: var(--md-ref-typeface-brand);
+  font-size: clamp(3.1rem, 8.4vw, 7.1rem);
+  font-weight: 860;
+  line-height: 0.89;
+  letter-spacing: -0.055em;
+  color: var(--md-sys-color-on-surface);
+  max-width: 14ch;
+}
+
+.rfz-pricing-hero__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  width: 100%;
+}
+
+.rfz-pricing-hero__lede {
+  margin: 0;
+  max-width: 48ch;
+  font-size: clamp(0.98rem, 1.35vw, 1.14rem);
+  line-height: 1.55;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.rfz-pricing-toggle-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.rfz-pricing-save-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.36rem 0.8rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  font-family: var(--md-ref-typeface-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rfz-pricing-hero__blob {
+  position: absolute;
+  top: -12%;
+  right: -6%;
+  width: clamp(180px, 24vw, 310px);
+  height: clamp(180px, 24vw, 310px);
+  fill: var(--md-sys-color-primary-container);
+  opacity: 0.42;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* ── Plan Grid (3 Differentiated Brutal M3 Cards) ─────────────────────────── */
+.rfz-pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1.25rem, 2.5vw, 2rem);
+  align-items: stretch;
+}
+
+@media (max-width: 1020px) {
+  .rfz-pricing-grid {
+    grid-template-columns: 1fr;
+    max-width: 560px;
+    width: 100%;
+    margin-inline: auto;
+  }
+}
+
+.rfz-plan-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.75rem;
+  padding: clamp(1.75rem, 3vw, 2.4rem);
+  border-radius: var(--md-sys-shape-corner-extra-large) var(--md-sys-shape-corner-extra-large)
+    var(--md-sys-shape-corner-extra-extra-large) 12px;
+  transition:
+    transform 320ms var(--md-sys-spring-spatial),
+    background-color 240ms var(--md-sys-spring-effects);
+  overflow: visible;
+}
+
+.rfz-plan-card:hover {
+  transform: translateY(-6px);
+}
+
+/* Starter: clean low-tonal card with brutal asymmetric corner */
+.rfz-plan-card--starter {
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  border: 2px solid var(--md-sys-color-outline-variant);
+}
+
+/* Pro: flagship high-contrast primary monolith with offset tonal block */
+.rfz-plan-card--pro {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  border-radius: 14px var(--md-sys-shape-corner-extra-extra-large) 14px
+    var(--md-sys-shape-corner-extra-extra-large);
+  border: 3px solid var(--md-sys-color-on-surface);
+  box-shadow: 10px 10px 0 var(--md-sys-color-tertiary-container);
+  transform: translateY(-10px);
+}
+
+.rfz-plan-card--pro:hover {
+  transform: translateY(-16px);
+}
+
+@media (max-width: 1020px) {
+  .rfz-plan-card--pro,
+  .rfz-plan-card--pro:hover {
+    transform: none;
+  }
+}
+
+/* Custom: secondary container interactive builder card */
+.rfz-plan-card--custom {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border: 2px solid var(--md-sys-color-on-secondary-container);
+  border-radius: var(--md-sys-shape-corner-extra-extra-large) 12px
+    var(--md-sys-shape-corner-extra-large) var(--md-sys-shape-corner-extra-large);
+}
+
+/* ── Expressive Offer Bookmark Ribbon (pinned to top-right of Pro card) ──── */
+.rfz-offer-bookmark {
+  position: absolute;
+  top: -10px;
+  right: 22px;
+  z-index: 4;
+  min-width: 88px;
+  padding: 0.72rem 0.85rem 1.35rem;
+  background-color: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  border: 2.5px solid var(--md-sys-color-on-surface);
+  border-top: none;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.12rem;
+  transform-origin: top center;
+  transition: transform 320ms var(--md-sys-spring-spatial);
+  pointer-events: none;
+}
+
+.rfz-plan-card--pro:hover .rfz-offer-bookmark {
+  transform: rotate(-4deg) translateY(3px);
+}
+
+.rfz-offer-bookmark__label {
+  font-family: var(--md-ref-typeface-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.rfz-offer-bookmark__value {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 0.96rem;
+  font-weight: 880;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+/* Decorative corner sunburst on Pro card */
+.rfz-plan-card__deco {
+  position: absolute;
+  right: -28px;
+  bottom: -28px;
+  width: 140px;
+  height: 140px;
+  fill: var(--md-sys-color-on-primary);
+  opacity: 0.08;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* ── Card Internals ───────────────────────────────────────────────────────── */
+.rfz-plan-card__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.rfz-plan-card__name {
+  margin: 0;
+  font-family: var(--md-ref-typeface-brand);
+  font-size: clamp(1.65rem, 2.5vw, 2.15rem);
+  font-weight: 840;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.rfz-plan-card__desc {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.48;
+  opacity: 0.84;
+  max-width: 28ch;
+}
+
+.rfz-plan-price {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding-block: 0.5rem 1rem;
+  border-bottom: 2px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.rfz-plan-price__sym {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 1.7rem;
+  font-weight: 800;
+}
+
+.rfz-plan-price__num {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: clamp(3rem, 5vw, 4.1rem);
+  font-weight: 880;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+}
+
+.rfz-plan-price__unit {
+  font-family: var(--md-ref-typeface-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  opacity: 0.76;
+  margin-left: 0.25rem;
+}
+
+.rfz-plan-features {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rfz-plan-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  font-size: 0.93rem;
+  line-height: 1.4;
+}
+
+.rfz-plan-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* Custom builder slider box */
+.rfz-custom-dial {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1rem 1.1rem;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: color-mix(in srgb, var(--md-sys-color-surface) 62%, transparent);
+}
+
+.rfz-custom-dial__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--md-ref-typeface-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.rfz-custom-dial__tier {
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-on-secondary-container);
+  color: var(--md-sys-color-secondary-container);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rfz-plan-cta {
+  width: 100%;
+  justify-content: center;
+}
+
+.rfz-plan-card--pro .rfz-plan-cta {
+  background-color: var(--md-sys-color-on-primary);
+  color: var(--md-sys-color-primary);
+}
+
+/* ── Brutal Comparison Matrix ─────────────────────────────────────────────── */
+.rfz-compare-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.rfz-compare-title {
+  margin: 0;
+  font-family: var(--md-ref-typeface-brand);
+  font-size: clamp(1.85rem, 3.6vw, 2.7rem);
+  font-weight: 840;
+  letter-spacing: -0.04em;
+  color: var(--md-sys-color-on-surface);
+}
+
+.rfz-compare-board {
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 2px solid var(--md-sys-color-outline-variant);
+  overflow-x: auto;
+}
+
+.rfz-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 580px;
+}
+
+.rfz-compare-table th,
+.rfz-compare-table td {
+  padding: 1rem 1.25rem;
+  text-align: left;
+  border-bottom: 1.5px solid var(--md-sys-color-outline-variant);
+  font-size: 0.92rem;
+}
+
+.rfz-compare-table tr:last-child td {
+  border-bottom: none;
+}
+
+.rfz-compare-table thead th {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 0.98rem;
+  font-weight: 820;
+  color: var(--md-sys-color-on-surface);
+  background-color: var(--md-sys-color-surface-container);
+}
+
+.rfz-compare-table thead th:nth-child(3) {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.rfz-compare-table tbody td:nth-child(3) {
+  background-color: color-mix(in srgb, var(--md-sys-color-primary-container) 34%, transparent);
+  font-weight: 700;
+}
+
+.rfz-pricing-note {
+  margin: 0;
+  padding: 1.15rem 1.5rem;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}

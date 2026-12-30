@@ -1,0 +1,164 @@
+/* ==========================================================================
+   Referenzo — Five Reasons Context Breaks (Pure M3 Expressive Bento)
+   Zero borders, zero harsh shadows. Balanced 6-tile tonal composition.
+   ========================================================================== */
+
+.rfz-pb {
+  max-width: 1180px;
+  margin: clamp(3rem, 6vw, 4.75rem) auto 0;
+  padding: 0 clamp(1.25rem, 4vw, 3rem);
+}
+
+.rfz-pb__head {
+  margin-bottom: clamp(1.75rem, 3.5vw, 2.5rem);
+}
+
+.rfz-pb__title {
+  margin: 0;
+  font-family: var(--md-ref-typeface-brand);
+  font-size: clamp(2.15rem, 4.4vw, 3.5rem);
+  font-weight: 840;
+  line-height: 0.96;
+  letter-spacing: -0.042em;
+  color: var(--md-sys-color-on-surface);
+}
+
+.rfz-pb__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.9rem, 1.8vw, 1.2rem);
+}
+
+.rfz-pb-card {
+  position: relative;
+  min-height: clamp(195px, 21vw, 232px);
+  padding: clamp(1.35rem, 2.4vw, 1.75rem);
+  border: none;
+  border-radius: 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  text-align: left;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform 340ms var(--md-sys-spring-spatial),
+    border-radius 360ms var(--md-sys-ease-shape),
+    background-color 240ms var(--md-sys-spring-effects);
+}
+
+.rfz-pb-card:hover {
+  transform: translateY(-5px);
+  border-radius: 22px;
+}
+
+/* M3 Expressive tonal palette rhythm across the 6 tiles */
+.rfz-pb-card[data-tone="surface"] {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+.rfz-pb-card[data-tone="primary-soft"] {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.rfz-pb-card[data-tone="tertiary-soft"] {
+  background-color: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.rfz-pb-card[data-tone="secondary-soft"] {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.rfz-pb-card[data-tone="primary"] {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.rfz-pb-card--cta {
+  cursor: pointer;
+  justify-content: space-between;
+}
+
+.rfz-pb-card--cta:hover {
+  border-radius: 44px;
+}
+
+/* Oversized subtle M3 shape watermark that turns on hover */
+.rfz-pb-card__shape {
+  position: absolute;
+  right: -34px;
+  bottom: -36px;
+  width: 148px;
+  height: 148px;
+  fill: currentColor;
+  opacity: 0.085;
+  pointer-events: none;
+  z-index: -1;
+  transition:
+    transform 520ms var(--md-sys-spring-spatial),
+    opacity 280ms var(--md-sys-spring-effects);
+}
+
+.rfz-pb-card:hover .rfz-pb-card__shape {
+  transform: rotate(16deg) scale(1.1);
+  opacity: 0.14;
+}
+
+.rfz-pb-card__icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: color-mix(in srgb, currentColor 16%, transparent);
+  transition: transform 340ms var(--md-sys-spring-spatial);
+}
+
+.rfz-pb-card--cta:hover .rfz-pb-card__icon {
+  transform: translate(3px, -3px) scale(1.06);
+}
+
+.rfz-pb-card__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 28ch;
+}
+
+.rfz-pb-card__title {
+  margin: 0;
+  font-family: var(--md-ref-typeface-brand);
+  font-size: clamp(1.22rem, 1.8vw, 1.48rem);
+  font-weight: 820;
+  line-height: 1.12;
+  letter-spacing: -0.028em;
+}
+
+.rfz-pb-card__line {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.45;
+  opacity: 0.8;
+}
+
+@media (max-width: 900px) {
+  .rfz-pb__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 580px) {
+  .rfz-pb__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rfz-pb-card {
+    min-height: 170px;
+  }
+}

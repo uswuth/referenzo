@@ -1,0 +1,403 @@
+/* ==========================================================================
+   Material 3 Expressive — Shared Primitives & Switcher Styles
+   Strictly uses --md-sys-* tokens. Zero hardcoded hex colors.
+   ========================================================================== */
+
+.m3-root {
+  min-height: 100vh;
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--md-ref-typeface-plain);
+  transition:
+    background-color var(--md-sys-motion-duration-long) var(--md-sys-spring-effects),
+    color var(--md-sys-motion-duration-medium) var(--md-sys-spring-effects);
+  overflow-x: clip;
+  position: relative;
+}
+
+.m3-root ::selection {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+/* State Layer Utility */
+.m3-state-layer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.m3-state-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--md-sys-motion-duration-short) var(--md-sys-spring-effects);
+  z-index: 0;
+}
+
+.m3-state-layer:hover::after {
+  opacity: var(--md-sys-state-hover-opacity);
+}
+
+.m3-state-layer:focus-visible::after {
+  opacity: var(--md-sys-state-focus-opacity);
+}
+
+.m3-state-layer:active::after {
+  opacity: var(--md-sys-state-pressed-opacity);
+}
+
+/* Magnetic Pill Button */
+.m3-magnetic-btn {
+  --mx: 50%;
+  --my: 50%;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  border: none;
+  cursor: pointer;
+  font-family: var(--md-ref-typeface-plain);
+  font-weight: 600;
+  font-size: var(--md-sys-typescale-label-large-size);
+  letter-spacing: 0.01em;
+  padding: 1rem 1.875rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform var(--md-sys-motion-duration-spatial) var(--md-sys-spring-spatial),
+    border-radius var(--md-sys-motion-duration-medium) var(--md-sys-ease-shape),
+    background-color var(--md-sys-motion-duration-medium) var(--md-sys-spring-effects),
+    color var(--md-sys-motion-duration-medium) var(--md-sys-spring-effects);
+  will-change: transform;
+}
+
+.m3-magnetic-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle 120px at var(--mx) var(--my),
+    color-mix(in srgb, currentColor 20%, transparent),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity var(--md-sys-motion-duration-short) var(--md-sys-spring-effects);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.m3-magnetic-btn:hover::before {
+  opacity: 1;
+}
+
+.m3-magnetic-btn:active {
+  border-radius: var(--md-sys-shape-corner-large);
+  transform: scale(0.95);
+}
+
+.m3-magnetic-btn > * {
+  position: relative;
+  z-index: 1;
+}
+
+.m3-magnetic-btn--primary {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.m3-magnetic-btn--tonal {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.m3-magnetic-btn--tertiary {
+  background-color: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.m3-magnetic-btn--outlined {
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  box-shadow: inset 0 0 0 1.5px var(--md-sys-color-outline);
+}
+
+/* Connected Button Group (Neighbor Push / Squeeze) */
+.m3-btn-group {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-surface-container-highest);
+}
+
+.m3-btn-group__item {
+  position: relative;
+  border: none;
+  cursor: pointer;
+  padding: 0.75rem 1.25rem;
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+  background-color: var(--md-sys-color-surface-container-low);
+  border-radius: var(--md-sys-shape-corner-small);
+  flex: 1 1 0;
+  white-space: nowrap;
+  transition:
+    flex-grow var(--md-sys-motion-duration-spatial) var(--md-sys-spring-spatial),
+    padding var(--md-sys-motion-duration-spatial) var(--md-sys-spring-spatial),
+    border-radius var(--md-sys-motion-duration-spatial) var(--md-sys-ease-shape),
+    background-color var(--md-sys-motion-duration-medium) var(--md-sys-spring-effects),
+    color var(--md-sys-motion-duration-medium) var(--md-sys-spring-effects);
+}
+
+.m3-btn-group__item:first-child {
+  border-top-left-radius: var(--md-sys-shape-corner-full);
+  border-bottom-left-radius: var(--md-sys-shape-corner-full);
+}
+
+.m3-btn-group__item:last-child {
+  border-top-right-radius: var(--md-sys-shape-corner-full);
+  border-bottom-right-radius: var(--md-sys-shape-corner-full);
+}
+
+.m3-btn-group__item[data-active="true"] {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  border-radius: var(--md-sys-shape-corner-full);
+  flex-grow: 1.55;
+  padding-inline: 1.75rem;
+}
+
+.m3-btn-group__item:active {
+  flex-grow: 1.8;
+  border-radius: var(--md-sys-shape-corner-full);
+}
+
+.m3-btn-group__item:not([data-active="true"]):hover {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+/* Rolling Odometer Digits */
+.m3-odometer {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.m3-odometer__col {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+  position: relative;
+}
+
+.m3-odometer__reel {
+  display: flex;
+  flex-direction: column;
+  transition: transform var(--md-sys-motion-duration-long) var(--md-sys-spring-spatial);
+  will-change: transform;
+}
+
+.m3-odometer__digit {
+  height: 1em;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Thick Expressive Rounded Slider */
+.m3-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 48px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.m3-slider__track {
+  position: relative;
+  width: 100%;
+  height: 22px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-surface-container-highest);
+  overflow: hidden;
+}
+
+.m3-slider__active {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background-color: var(--md-sys-color-primary);
+  border-radius: var(--md-sys-shape-corner-full);
+  transition: width 80ms var(--md-sys-spring-effects);
+}
+
+.m3-slider__detents {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 10px;
+  pointer-events: none;
+}
+
+.m3-slider__detent {
+  width: 4px;
+  height: 4px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.4;
+}
+
+.m3-slider__detent[data-filled="true"] {
+  background-color: var(--md-sys-color-on-primary);
+  opacity: 0.7;
+}
+
+.m3-slider__thumb {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 40px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 4px var(--md-sys-color-surface);
+  transform: translate(-50%, -50%);
+  transition:
+    width var(--md-sys-motion-duration-short) var(--md-sys-spring-spatial),
+    height var(--md-sys-motion-duration-short) var(--md-sys-spring-spatial);
+  pointer-events: none;
+}
+
+.m3-slider:hover .m3-slider__thumb,
+.m3-slider[data-dragging="true"] .m3-slider__thumb {
+  width: 8px;
+  height: 46px;
+}
+
+.m3-slider__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+}
+
+/* Wavy Progress Rail */
+.m3-wavy-rail {
+  width: 100%;
+  height: 20px;
+  display: block;
+}
+
+/* Floating Bottom Prototype Switcher Pill */
+.m3-switcher {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: color-mix(in srgb, var(--md-sys-color-surface-container-highest) 90%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--md-sys-elevation-floating);
+  max-width: calc(100vw - 1.5rem);
+}
+
+.m3-switcher__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border: none;
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  font-weight: 600;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--md-sys-motion-duration-medium) var(--md-sys-spring-effects),
+    color var(--md-sys-motion-duration-medium) var(--md-sys-spring-effects),
+    transform var(--md-sys-motion-duration-spatial) var(--md-sys-spring-spatial);
+}
+
+.m3-switcher__tab:hover {
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-switcher__tab[data-active="true"] {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.m3-switcher__divider {
+  width: 1px;
+  height: 20px;
+  background-color: var(--md-sys-color-outline-variant);
+  margin-inline: 0.2rem;
+}
+
+.m3-switcher__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+  transition:
+    transform var(--md-sys-motion-duration-spatial) var(--md-sys-spring-spatial),
+    background-color var(--md-sys-motion-duration-medium) var(--md-sys-spring-effects);
+}
+
+.m3-switcher__icon-btn:hover {
+  transform: scale(1.08);
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.m3-switcher__icon-btn:active {
+  transform: scale(0.92);
+}
+
+@media (max-width: 560px) {
+  .m3-switcher {
+    bottom: 0.75rem;
+    padding: 0.3rem;
+  }
+  .m3-switcher__tab {
+    padding: 0.45rem 0.65rem;
+    font-size: 0.7rem;
+  }
+  .m3-switcher__label-long {
+    display: none;
+  }
+}

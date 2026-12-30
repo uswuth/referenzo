@@ -1,0 +1,328 @@
+/* ==========================================================================
+   Referenzo — Directives & Review Deck (Locked D3 + GSAP ScrollTrigger)
+   Pure Material 3 Expressive tonal deck. Smooth scroll stepping across rules.
+   ========================================================================== */
+
+.rfz-dr {
+  max-width: 1180px;
+  margin: clamp(3.5rem, 6.5vw, 5.5rem) auto 0;
+  padding: clamp(2.5rem, 4.5svh, 4rem) clamp(1.25rem, 4vw, 3rem) clamp(2rem, 4svh, 3.25rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.25rem, 2.5vw, 1.85rem);
+}
+
+.rfz-dr__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.rfz-dr__heading {
+  margin: 0;
+  font-family: var(--md-ref-typeface-brand);
+  font-size: clamp(2rem, 4.1vw, 3.3rem);
+  font-weight: 840;
+  line-height: 0.96;
+  letter-spacing: -0.042em;
+  color: var(--md-sys-color-on-surface);
+}
+
+/* Unified Control Deck */
+.rfz-dr-deck {
+  border-radius: 40px;
+  padding: clamp(1.05rem, 2vw, 1.4rem);
+  background-color: var(--md-sys-color-surface-container-low);
+  display: grid;
+  grid-template-columns: minmax(168px, 0.22fr) minmax(0, 0.45fr) minmax(248px, 0.33fr);
+  gap: clamp(0.9rem, 1.8vw, 1.25rem);
+  align-items: stretch;
+  min-height: clamp(320px, 44svh, 390px);
+}
+
+/* Left nav + vertical scroll progress rail */
+.rfz-dr-deck__nav-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.rfz-dr-rail {
+  position: relative;
+  width: 4px;
+  height: 76%;
+  border-radius: 999px;
+  background-color: var(--md-sys-color-surface-container-highest);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.rfz-dr-rail__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background-color: var(--md-sys-color-primary);
+  transform-origin: top center;
+  transform: scaleY(0.16);
+  will-change: transform;
+}
+
+.rfz-dr-deck__nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.36rem;
+  justify-content: center;
+}
+
+.rfz-dr-deck__item {
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.62rem;
+  padding: 0.68rem 1rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 0.9rem;
+  font-weight: 760;
+  text-align: left;
+  transition:
+    background-color 240ms var(--md-sys-spring-effects),
+    color 240ms var(--md-sys-spring-effects),
+    transform 300ms var(--md-sys-spring-spatial),
+    border-radius 320ms var(--md-sys-ease-shape);
+}
+
+.rfz-dr-deck__item:hover {
+  background-color: var(--md-sys-color-surface-container-highest);
+  transform: translateX(4px);
+}
+
+.rfz-dr-deck__item[data-active="true"] {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  border-radius: 16px;
+  transform: translateX(5px);
+}
+
+.rfz-dr-deck__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: currentColor;
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+
+.rfz-dr-deck__item[data-active="true"] .rfz-dr-deck__dot {
+  opacity: 1;
+}
+
+/* Center live rule spotlight */
+.rfz-dr-deck__center {
+  position: relative;
+  border-radius: 30px;
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  padding: clamp(1.6rem, 3vw, 2.35rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.rfz-dr-shape-wrap {
+  position: absolute;
+  right: -34px;
+  bottom: -36px;
+  width: 175px;
+  height: 175px;
+  pointer-events: none;
+  z-index: -1;
+  will-change: transform, opacity;
+}
+
+.rfz-dr-preview__shape {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  opacity: 0.09;
+}
+
+.rfz-dr-deck__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  will-change: transform, opacity;
+}
+
+.rfz-dr-chip {
+  width: fit-content;
+  padding: 0.36rem 0.88rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 0.74rem;
+  font-weight: 780;
+  letter-spacing: -0.01em;
+}
+
+.rfz-dr-deck__title {
+  margin: 0;
+  font-family: var(--md-ref-typeface-brand);
+  font-size: clamp(1.38rem, 2.2vw, 1.85rem);
+  font-weight: 840;
+  line-height: 1.12;
+  letter-spacing: -0.028em;
+}
+
+.rfz-dr-deck__quote {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.52;
+  opacity: 0.88;
+  max-width: 38ch;
+}
+
+/* Right Review Queue card */
+.rfz-dr-deck__review {
+  border-radius: 30px;
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  padding: clamp(1.4rem, 2.4vw, 1.85rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.15rem;
+  transition:
+    background-color 280ms var(--md-sys-spring-effects),
+    color 280ms var(--md-sys-spring-effects);
+}
+
+.rfz-dr-deck__review[data-state="approved"] {
+  background-color: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.rfz-dr-deck__review[data-state="declined"] {
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.rfz-dr-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.34rem 0.82rem 0.34rem 0.48rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 0.74rem;
+  font-weight: 780;
+  width: fit-content;
+  transition: background-color 260ms var(--md-sys-spring-effects);
+}
+
+.rfz-dr-status[data-state="approved"] {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.rfz-dr-status[data-state="declined"] {
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.rfz-dr-status__shape {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+.rfz-dr-deck__proposal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  will-change: transform, opacity;
+}
+
+.rfz-dr-deck__tag {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 0.72rem;
+  font-weight: 760;
+  opacity: 0.65;
+}
+
+.rfz-dr-deck__proposal strong {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 1.12rem;
+  font-weight: 820;
+  line-height: 1.28;
+  letter-spacing: -0.02em;
+}
+
+.rfz-dr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  width: 100%;
+}
+
+.rfz-dr-btn {
+  flex: 1;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  padding: 0.68rem 1.05rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 0.86rem;
+  font-weight: 780;
+  transition:
+    transform 280ms var(--md-sys-spring-spatial),
+    border-radius 300ms var(--md-sys-ease-shape),
+    background-color 220ms var(--md-sys-spring-effects);
+}
+
+.rfz-dr-btn:hover {
+  transform: translateY(-2px);
+  border-radius: 16px;
+}
+
+.rfz-dr-btn--approve {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.rfz-dr-btn--decline {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+@media (max-width: 960px) {
+  .rfz-dr-deck {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+
+  .rfz-dr-rail {
+    display: none;
+  }
+
+  .rfz-dr-deck__nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}

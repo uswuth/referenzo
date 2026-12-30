@@ -1,0 +1,151 @@
+/* ==========================================================================
+   HeroBackgroundArt — Locked H3: Sculpted Ribbon Horizon
+   Strict --md-sys-* tonal tokens. Zero hardcoded colors. Zero clutter.
+   ========================================================================== */
+
+.rfz-hba {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.rfz-hba__inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.rfz-hba__layer {
+  position: absolute;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
+  will-change: transform;
+}
+
+.rfz-hba__svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rfz-hba__vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 44% 38% at 50% 46%,
+    color-mix(in srgb, var(--md-sys-color-surface) 76%, transparent) 0%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.rfz-hba-mass {
+  transform-origin: center;
+}
+
+.rfz-h3-ribbon--top {
+  fill: var(--md-sys-color-primary-container);
+  opacity: 0.34;
+}
+
+.rfz-h3-ribbon--bot {
+  fill: var(--md-sys-color-tertiary-container);
+  opacity: 0.28;
+}
+
+.rfz-h3-ribbon--mid {
+  fill: var(--md-sys-color-secondary-container);
+  opacity: 0.3;
+}
+
+.rfz-h3-crest {
+  fill: none;
+  stroke: color-mix(in srgb, var(--md-sys-color-primary) 26%, transparent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 8 10;
+}
+
+.rfz-h3-ring {
+  fill: none;
+  stroke-width: 1.35;
+}
+
+.rfz-h3-ring--a {
+  stroke: color-mix(in srgb, var(--md-sys-color-primary) 20%, transparent);
+  stroke-dasharray: 6 9;
+}
+
+.rfz-h3-ring--b {
+  stroke: color-mix(in srgb, var(--md-sys-color-tertiary) 24%, transparent);
+}
+
+.rfz-h3-sat {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rfz-h3-sat--a {
+  fill: var(--md-sys-color-primary-container);
+  opacity: 0.85;
+}
+
+.rfz-h3-sat--b {
+  fill: var(--md-sys-color-tertiary-container);
+  opacity: 0.85;
+}
+
+.rfz-h3-sat--c {
+  fill: var(--md-sys-color-primary);
+  opacity: 0.28;
+}
+
+.rfz-h3-sat--d {
+  fill: var(--md-sys-color-secondary);
+  opacity: 0.28;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rfz-h3-sat--a {
+    animation: rfz-hba-spin 38s linear infinite;
+  }
+  .rfz-h3-sat--b {
+    animation: rfz-hba-spin-rev 46s linear infinite;
+  }
+  .rfz-h3-sat--c {
+    animation: rfz-hba-bob 8s ease-in-out infinite;
+  }
+}
+
+@keyframes rfz-hba-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rfz-hba-spin-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes rfz-hba-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-9px); }
+}
+
+@media (max-width: 959px) {
+  .rfz-hba-tier--desktop {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .rfz-hba-tier--tablet,
+  .rfz-h3-ring--b {
+    display: none;
+  }
+}

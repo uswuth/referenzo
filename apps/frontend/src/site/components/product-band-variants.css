@@ -1,0 +1,265 @@
+/* ==========================================================================
+   Referenzo Graph Band — Poster Theater with Full-Headroom Story Notes
+   Strict --md-sys-* tonal tokens. Fits cleanly in a single viewport screen.
+   ========================================================================== */
+
+.rfz-pt {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  min-height: clamp(580px, 86svh, 790px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1rem, 2.5svh, 1.75rem);
+}
+
+.rfz-pt__head {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+}
+
+.rfz-pt__title {
+  margin: 0;
+  font-family: var(--md-ref-typeface-brand);
+  font-size: clamp(2.15rem, 4.6vw, 3.9rem);
+  font-weight: 860;
+  line-height: 0.96;
+  letter-spacing: -0.048em;
+  color: var(--md-sys-color-on-primary);
+}
+
+/* Open spatial canvas so floating notes use the entire width & headroom */
+.rfz-pt__canvas {
+  position: relative;
+  width: 100%;
+  min-height: clamp(410px, 60svh, 540px);
+  display: grid;
+  place-items: center;
+}
+
+.rfz-pt__graph-wrap {
+  position: relative;
+  width: min(100%, 700px);
+  isolation: isolate;
+  z-index: 1;
+}
+
+.rfz-pt__graph-wrap .rfz-rg__stage {
+  aspect-ratio: 16 / 9.5;
+  max-height: clamp(280px, 48svh, 420px);
+  min-height: 265px;
+}
+
+.rfz-pt-aura {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  fill: var(--md-sys-color-tertiary-container);
+  opacity: 0.28;
+}
+
+.rfz-pt-aura--1 {
+  width: 210px;
+  height: 210px;
+  top: -42px;
+  left: -38px;
+}
+
+.rfz-pt-aura--2 {
+  width: 176px;
+  height: 176px;
+  bottom: -36px;
+  right: -34px;
+  fill: var(--md-sys-color-primary-container);
+  opacity: 0.26;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rfz-pt-aura--1 {
+    animation: rfz-pt-spin 22s linear infinite;
+  }
+  .rfz-pt-aura--2 {
+    animation: rfz-pt-spin-rev 28s linear infinite;
+  }
+}
+
+@keyframes rfz-pt-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rfz-pt-spin-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+/* Absolute overlay layer spanning full headroom around the graph */
+.rfz-pt__notes {
+  position: absolute;
+  inset: -1.5rem 0 -0.5rem;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.rfz-pt-note {
+  position: absolute;
+  pointer-events: auto;
+  width: clamp(205px, 18.5vw, 255px);
+  border: none;
+  cursor: pointer;
+  padding: 1.05rem 1.2rem;
+  border-radius: 28px;
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.34rem;
+  text-align: left;
+  overflow: hidden;
+  isolation: isolate;
+  will-change: transform;
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--md-sys-color-on-surface) 16%, transparent);
+  transition:
+    border-radius 320ms var(--md-sys-ease-shape),
+    background-color 240ms var(--md-sys-spring-effects),
+    color 240ms var(--md-sys-spring-effects);
+}
+
+/* Four corners with generous spatial headroom */
+.rfz-pt-note--1 {
+  top: 2%;
+  left: 0.5%;
+  transform: rotate(-3.2deg);
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.rfz-pt-note--2 {
+  bottom: 4%;
+  left: 2.5%;
+  transform: rotate(2.4deg);
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+
+.rfz-pt-note--3 {
+  top: 6%;
+  right: 1%;
+  transform: rotate(2.8deg);
+  background-color: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.rfz-pt-note--4 {
+  bottom: 3%;
+  right: 3%;
+  transform: rotate(-2.2deg);
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.rfz-pt-note:hover {
+  border-radius: 18px;
+}
+
+.rfz-pt-note[data-active="true"] {
+  background-color: var(--md-sys-color-on-primary);
+  color: var(--md-sys-color-primary);
+}
+
+.rfz-pt-note__shape {
+  position: absolute;
+  right: -24px;
+  bottom: -24px;
+  width: 92px;
+  height: 92px;
+  fill: currentColor;
+  opacity: 0.09;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.rfz-pt-note__step {
+  font-family: var(--md-ref-typeface-mono);
+  font-size: 0.61rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.72;
+}
+
+.rfz-pt-note strong {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 0.96rem;
+  font-weight: 820;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+}
+
+.rfz-pt-note p {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 520;
+  line-height: 1.44;
+  opacity: 0.86;
+}
+
+/* Stack cleanly on smaller viewports where side headroom narrows */
+@media (max-width: 1120px) {
+  .rfz-pt {
+    min-height: auto;
+    padding-block: 1rem;
+  }
+
+  .rfz-pt__canvas {
+    min-height: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .rfz-pt__graph-wrap {
+    width: 100%;
+    max-width: 760px;
+  }
+
+  .rfz-pt__notes {
+    position: static;
+    inset: auto;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+
+  .rfz-pt-note,
+  .rfz-pt-note--1,
+  .rfz-pt-note--2,
+  .rfz-pt-note--3,
+  .rfz-pt-note--4 {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: 100%;
+    transform: none;
+  }
+
+  .rfz-pt__graph-wrap .rfz-rg__stage {
+    aspect-ratio: 4 / 3;
+    max-height: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .rfz-pt__notes {
+    grid-template-columns: 1fr;
+  }
+}
