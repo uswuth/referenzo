@@ -21,6 +21,8 @@ type ServiceInterface interface {
 	Get(ctx context.Context, workspaceID, spaceID uuid.UUID, actor secid.Actor) (*DTO, error)
 	Update(ctx context.Context, workspaceID, spaceID uuid.UUID, actor secid.Actor, req UpdateRequest) (*DTO, error)
 	Archive(ctx context.Context, workspaceID, spaceID uuid.UUID, actor secid.Actor) (*DTO, error)
+	Restore(ctx context.Context, workspaceID, spaceID uuid.UUID, actor secid.Actor) (*DTO, error)
+	SetGlobalContext(ctx context.Context, workspaceID, spaceID uuid.UUID, actor secid.Actor, req SetGlobalContextRequest) (*DTO, error)
 }
 
 type Service struct {
@@ -91,6 +93,7 @@ func (s *Service) Create(ctx context.Context, workspaceID uuid.UUID, actor secid
 	cs := &ContextSpace{
 		ID:            spaceID,
 		WorkspaceID:   workspaceID,
+		SpaceVersion:  1,
 		Name:          name,
 		Slug:          slug,
 		Description:   strings.TrimSpace(req.Description),
@@ -187,6 +190,9 @@ func (s *Service) Update(ctx context.Context, workspaceID, spaceID uuid.UUID, ac
 	if err != nil {
 		return nil, shared.MapRepoError(err, ErrNotFound, "Context space not found")
 	}
+	if cs.Status == StatusArchived {
+		return nil, shared.NewConflictError("Context space is archived")
+	}
 
 	updates := make(map[string]any)
 	if req.Name != nil {
@@ -251,6 +257,50 @@ func (s *Service) Archive(ctx context.Context, workspaceID, spaceID uuid.UUID, a
 	cs, graph, err := s.Repository.Archive(ctx, workspaceID, spaceID, now)
 	if err != nil {
 		return nil, shared.MapRepoError(err, ErrNotFound, "Context space not found")
+	}
+
+	dto := toDTO(cs, graph)
+	return &dto, nil
+}
+
+func (s *Service) Restore(ctx context.Context, workspaceID, spaceID uuid.UUID, actor secid.Actor) (*DTO, error) {
+	if err := s.Authz.Authorize(actor, secauthz.ResourceScope{WorkspaceID: workspaceID, SpaceID: &spaceID}, CapSpaceRestore); err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	cs, graph, err := s.Repository.Restore(ctx, workspaceID, spaceID, now)
+	if err != nil {
+		return nil, shared.MapRepoError(err, ErrNotFound, "Context space not found")
+	}
+
+	dto := toDTO(cs, graph)
+	return &dto, nil
+}
+
+func (s *Service) SetGlobalContext(ctx context.Context, workspaceID, spaceID uuid.UUID, actor secid.Actor, req SetGlobalContextRequest) (*DTO, error) {
+	if err := s.Authz.Authorize(actor, secauthz.ResourceScope{WorkspaceID: workspaceID, SpaceID: &spaceID}, CapSpaceUpdate); err != nil {
+		return nil, err
+	}
+
+	var nodeID *uuid.UUID
+	if req.GlobalContextNodeID != nil && strings.TrimSpace(*req.GlobalContextNodeID) != "" {
+		parsed, err := uuid.Parse(strings.TrimSpace(*req.GlobalContextNodeID))
+		if err != nil {
+			return nil, shared.NewBadRequestError("Invalid global_context_node_id")
+		}
+		nodeID = &parsed
+	}
+
+	cs, graph, err := s.Repository.SetGlobalContext(ctx, workspaceID, spaceID, nodeID, time.Now().UTC())
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, shared.NewNotFoundError("Context space not found")
+		}
+		if errors.Is(err, ErrArchived) {
+			return nil, shared.NewConflictError("Context space is archived")
+		}
+		return nil, shared.NewBadRequestError(err.Error())
 	}
 
 	dto := toDTO(cs, graph)

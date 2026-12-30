@@ -14,14 +14,21 @@ import (
 )
 
 var (
-	ErrNotFound         = errors.New("context node not found")
-	ErrHasChildren      = errors.New("context node has child nodes")
-	ErrCyclicHierarchy  = errors.New("cannot move node into itself or its descendant")
-	ErrMaxDepthExceeded = errors.New("maximum node hierarchy depth exceeded")
-	ErrCrossGraphNode   = errors.New("one or more nodes do not belong to this graph")
-	ErrParentArchived   = errors.New("cannot attach or restore an active node under an archived parent")
-	ErrParentMissing    = errors.New("cannot restore node because its parent no longer exists")
-	ErrInvalidNodeID    = errors.New("invalid node id format")
+	ErrNotFound                  = errors.New("context node not found")
+	ErrHasChildren               = errors.New("context node has child nodes")
+	ErrCyclicHierarchy           = errors.New("cannot move node into itself or its descendant")
+	ErrMaxDepthExceeded          = errors.New("maximum node hierarchy depth exceeded")
+	ErrCrossGraphNode            = errors.New("one or more nodes do not belong to this graph")
+	ErrParentArchived            = errors.New("cannot attach or restore an active node under an archived parent")
+	ErrParentMissing             = errors.New("cannot restore node because its parent no longer exists")
+	ErrInvalidNodeID             = errors.New("invalid node id format")
+	ErrNodeArchived              = errors.New("context node is archived")
+	ErrMasterNodeLifecycleLocked = errors.New("master node lifecycle is managed by its owning directive")
+	ErrCrossDirectiveMove        = errors.New("cannot move node across directive boundaries")
+	ErrDirectiveNotFound         = errors.New("context directive not found")
+	ErrDirectiveArchived         = errors.New("context directive is archived")
+	ErrVersionConflict           = errors.New("node version conflict")
+	ErrDuplicateNodeID           = errors.New("duplicate node id in request")
 )
 
 type RepositoryInterface interface {
@@ -38,6 +45,8 @@ type RepositoryInterface interface {
 	ArchiveSubtree(ctx context.Context, graphID, nodeID uuid.UUID, cascade bool, now time.Time) (*ContextNode, error)
 	DeleteSubtree(ctx context.Context, graphID, nodeID uuid.UUID, cascade bool) error
 	Restore(ctx context.Context, graphID, nodeID uuid.UUID, now time.Time) (*ContextNode, error)
+	ListRevisions(ctx context.Context, graphID, nodeID uuid.UUID) ([]RevisionDTO, error)
+	GetRevision(ctx context.Context, graphID, nodeID uuid.UUID, version int64) (*RevisionDTO, error)
 }
 
 type Repository struct {
@@ -82,6 +91,9 @@ func (r *Repository) CreateWithParentCheck(ctx context.Context, node *ContextNod
 		if err := lockGraphTx(tx, node.GraphID); err != nil {
 			return err
 		}
+		if err := CheckSpaceActiveTx(tx, node.ContextSpaceID); err != nil {
+			return err
+		}
 
 		depth := 0
 		path := "/" + node.ID.String()
@@ -96,11 +108,20 @@ func (r *Repository) CreateWithParentCheck(ctx context.Context, node *ContextNod
 			if parent.Status == spaces.StatusArchived {
 				return ErrParentArchived
 			}
+			if err := CheckDirectiveActiveTx(tx, parent.DirectiveID); err != nil {
+				return err
+			}
 			depth = parent.Depth + 1
 			if depth > maxDepth {
 				return ErrMaxDepthExceeded
 			}
 			path = parent.Path + "/" + node.ID.String()
+			// Inherit owning directive from parent to preserve subtree invariants.
+			node.DirectiveID = parent.DirectiveID
+		} else if node.DirectiveID != nil {
+			if err := CheckDirectiveActiveTx(tx, node.DirectiveID); err != nil {
+				return err
+			}
 		}
 
 		node.ParentID = parentID
@@ -110,7 +131,13 @@ func (r *Repository) CreateWithParentCheck(ctx context.Context, node *ContextNod
 		if err := tx.Create(node).Error; err != nil {
 			return err
 		}
-		return spaces.BumpGraphVersionTx(tx, node.GraphID, node.CreatedAt)
+		if err := spaces.BumpGraphVersionTx(tx, node.GraphID, node.CreatedAt); err != nil {
+			return err
+		}
+		if err := RecordRevisionTx(tx, node, ChangeLifecycle, "Initial node creation", node.CreatedBy, node.CreatedByType, node.CreatedAt); err != nil {
+			return err
+		}
+		return RecordInitialProvenanceTx(tx, node, "", "Node created", node.CreatedBy, node.CreatedByType, node.CreatedAt)
 	})
 }
 
@@ -224,10 +251,32 @@ func (r *Repository) Update(ctx context.Context, graphID, nodeID uuid.UUID, fiel
 			}
 		}
 
+		var current ContextNode
+		if err := tx.Where("id = ? AND graph_id = ?", nodeID.String(), graphID.String()).First(&current).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrNotFound
+			}
+			return err
+		}
+		if err := CheckSpaceActiveTx(tx, current.ContextSpaceID); err != nil {
+			return err
+		}
+		if err := CheckDirectiveActiveTx(tx, current.DirectiveID); err != nil {
+			return err
+		}
+		if current.Status == spaces.StatusArchived {
+			return ErrNodeArchived
+		}
+		if expRaw, ok := fields["expected_node_version"]; ok {
+			if expVer, ok := expRaw.(int64); ok && expVer > 0 && current.NodeVersion != expVer {
+				return ErrVersionConflict
+			}
+		}
+
 		safeFields := make(map[string]any, len(fields)+1)
 		for k, v := range fields {
 			switch k {
-			case "parent_id", "path", "depth", "status", "archived_at":
+			case "parent_id", "path", "depth", "status", "archived_at", "directive_id", "is_master_node", "expected_node_version":
 				continue
 			default:
 				safeFields[k] = v
@@ -236,6 +285,9 @@ func (r *Repository) Update(ctx context.Context, graphID, nodeID uuid.UUID, fiel
 
 		if len(safeFields) > 0 {
 			safeFields["updated_at"] = now
+			if bumpVersion {
+				safeFields["node_version"] = gorm.Expr("node_version + 1")
+			}
 			res := tx.Model(&ContextNode{}).
 				Where("id = ? AND graph_id = ?", nodeID.String(), graphID.String()).
 				Updates(safeFields)
@@ -257,6 +309,24 @@ func (r *Repository) Update(ctx context.Context, graphID, nodeID uuid.UUID, fiel
 				return ErrNotFound
 			}
 			return err
+		}
+		if bumpVersion {
+			if updated.ContentHash != current.ContentHash ||
+				updated.Name != current.Name ||
+				updated.Summary != current.Summary ||
+				updated.NodeType != current.NodeType ||
+				updated.InheritancePolicy != current.InheritancePolicy {
+				if err := RecordRevisionTx(tx, &updated, ChangeSemantic, "Node updated", current.CreatedBy, current.CreatedByType, now); err != nil {
+					return err
+				}
+				if err := AutoInvalidateVerificationTx(tx, &updated, "semantic node change", current.CreatedBy, current.CreatedByType, now); err != nil {
+					return err
+				}
+			} else {
+				if err := RecordRevisionTx(tx, &updated, ChangeStructural, "Node metadata updated", current.CreatedBy, current.CreatedByType, now); err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	})
@@ -286,6 +356,18 @@ func (r *Repository) MoveSubtree(
 			}
 			return err
 		}
+		if err := CheckSpaceActiveTx(tx, moved.ContextSpaceID); err != nil {
+			return err
+		}
+		if err := CheckDirectiveActiveTx(tx, moved.DirectiveID); err != nil {
+			return err
+		}
+		if moved.Status == spaces.StatusArchived {
+			return ErrNodeArchived
+		}
+		if moved.IsMasterNode {
+			return ErrMasterNodeLifecycleLocked
+		}
 
 		oldPath := moved.Path
 		oldDepth := moved.Depth
@@ -293,6 +375,9 @@ func (r *Repository) MoveSubtree(
 		var newPath string
 		var newDepth int
 		if newParentID == nil {
+			if moved.DirectiveID != nil {
+				return ErrCrossDirectiveMove
+			}
 			newPath = "/" + moved.ID.String()
 			newDepth = 0
 		} else {
@@ -308,6 +393,10 @@ func (r *Repository) MoveSubtree(
 			}
 			if dest.Status == spaces.StatusArchived {
 				return ErrParentArchived
+			}
+			if (moved.DirectiveID == nil) != (dest.DirectiveID == nil) ||
+				(moved.DirectiveID != nil && dest.DirectiveID != nil && *moved.DirectiveID != *dest.DirectiveID) {
+				return ErrCrossDirectiveMove
 			}
 			if strings.HasPrefix(dest.Path, oldPath+"/") {
 				return ErrCyclicHierarchy
@@ -402,20 +491,41 @@ func (r *Repository) BulkUpdatePositions(ctx context.Context, graphID uuid.UUID,
 		if err != nil {
 			return 0, 0, ErrInvalidNodeID
 		}
-		if _, seen := byID[id]; !seen {
-			orderedIDs = append(orderedIDs, id.String())
+		if _, seen := byID[id]; seen {
+			return 0, 0, ErrDuplicateNodeID
 		}
+		orderedIDs = append(orderedIDs, id.String())
 		byID[id] = item
 	}
 
 	var updated, skipped int
 	err := r.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockGraphTx(tx, graphID); err != nil {
+			return err
+		}
+		var spaceIDStr string
+		if err := tx.Raw("SELECT context_space_id FROM context_graphs WHERE id = ?", graphID.String()).Scan(&spaceIDStr).Error; err != nil {
+			return err
+		}
+		spaceID, err := uuid.Parse(spaceIDStr)
+		if err != nil {
+			return spaces.ErrNotFound
+		}
+		if err := CheckSpaceActiveTx(tx, spaceID); err != nil {
+			return err
+		}
+
 		var existing []ContextNode
 		if err := tx.Where("graph_id = ? AND id IN ?", graphID.String(), orderedIDs).Find(&existing).Error; err != nil {
 			return err
 		}
 		if len(existing) != len(byID) {
 			return ErrCrossGraphNode
+		}
+		for _, n := range existing {
+			if n.Status == spaces.StatusArchived {
+				return ErrNodeArchived
+			}
 		}
 
 		for _, n := range existing {
@@ -474,6 +584,12 @@ func (r *Repository) ArchiveSubtree(ctx context.Context, graphID, nodeID uuid.UU
 			}
 			return err
 		}
+		if err := CheckSpaceActiveTx(tx, target.ContextSpaceID); err != nil {
+			return err
+		}
+		if target.IsMasterNode {
+			return ErrMasterNodeLifecycleLocked
+		}
 
 		var childCount int64
 		if err := tx.Model(&ContextNode{}).
@@ -486,9 +602,10 @@ func (r *Repository) ArchiveSubtree(ctx context.Context, graphID, nodeID uuid.UU
 		}
 
 		updates := map[string]any{
-			"status":      spaces.StatusArchived,
-			"archived_at": now,
-			"updated_at":  now,
+			"status":       spaces.StatusArchived,
+			"archived_at":  now,
+			"node_version": gorm.Expr("node_version + 1"),
+			"updated_at":   now,
 		}
 		if err := tx.Model(&ContextNode{}).
 			Where("id = ? AND graph_id = ?", target.ID.String(), graphID.String()).
@@ -505,8 +622,12 @@ func (r *Repository) ArchiveSubtree(ctx context.Context, graphID, nodeID uuid.UU
 
 		target.Status = spaces.StatusArchived
 		target.ArchivedAt = &now
+		target.NodeVersion++
 		target.UpdatedAt = now
-		return spaces.BumpGraphVersionTx(tx, graphID, now)
+		if err := spaces.BumpGraphVersionTx(tx, graphID, now); err != nil {
+			return err
+		}
+		return RecordRevisionTx(tx, &target, ChangeLifecycle, "Node archived", target.CreatedBy, target.CreatedByType, now)
 	})
 	if err != nil {
 		return nil, err
@@ -526,6 +647,9 @@ func (r *Repository) DeleteSubtree(ctx context.Context, graphID, nodeID uuid.UUI
 				return ErrNotFound
 			}
 			return err
+		}
+		if target.IsMasterNode {
+			return ErrMasterNodeLifecycleLocked
 		}
 
 		var childCount int64
@@ -564,6 +688,15 @@ func (r *Repository) Restore(ctx context.Context, graphID, nodeID uuid.UUID, now
 			}
 			return err
 		}
+		if err := CheckSpaceActiveTx(tx, target.ContextSpaceID); err != nil {
+			return err
+		}
+		if target.IsMasterNode {
+			return ErrMasterNodeLifecycleLocked
+		}
+		if err := CheckDirectiveActiveTx(tx, target.DirectiveID); err != nil {
+			return err
+		}
 		if target.ParentID != nil {
 			var parent ContextNode
 			if err := tx.Where("id = ? AND graph_id = ?", target.ParentID.String(), graphID.String()).First(&parent).Error; err != nil {
@@ -579,16 +712,21 @@ func (r *Repository) Restore(ctx context.Context, graphID, nodeID uuid.UUID, now
 		if err := tx.Model(&ContextNode{}).
 			Where("id = ? AND graph_id = ?", target.ID.String(), graphID.String()).
 			Updates(map[string]any{
-				"status":      spaces.StatusActive,
-				"archived_at": nil,
-				"updated_at":  now,
+				"status":       spaces.StatusActive,
+				"archived_at":  nil,
+				"node_version": gorm.Expr("node_version + 1"),
+				"updated_at":   now,
 			}).Error; err != nil {
 			return err
 		}
 		target.Status = spaces.StatusActive
 		target.ArchivedAt = nil
+		target.NodeVersion++
 		target.UpdatedAt = now
-		return spaces.BumpGraphVersionTx(tx, graphID, now)
+		if err := spaces.BumpGraphVersionTx(tx, graphID, now); err != nil {
+			return err
+		}
+		return RecordRevisionTx(tx, &target, ChangeLifecycle, "Node restored", target.CreatedBy, target.CreatedByType, now)
 	})
 	if err != nil {
 		return nil, err

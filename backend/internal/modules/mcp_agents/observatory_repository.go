@@ -11,6 +11,8 @@ import (
 
 var ErrActivityEventNotFound = errors.New("mcp activity event not found")
 
+var protocolLifecycleMethods = []string{"initialize", "session/close"}
+
 // ListConnectionStatsByAgentIDs fetches live connection counts and latest metadata
 // in batched queries to avoid N+1 lookups when listing workspace agents.
 func (r *McpAgentRepository) ListConnectionStatsByAgentIDs(ctx context.Context, workspaceID uuid.UUID, agentIDs []string) (map[string]AgentConnectionStats, error) {
@@ -85,6 +87,9 @@ func (r *McpAgentRepository) QueryActivityEvents(ctx context.Context, filter Act
 	}
 	if filter.ConnectionID != nil {
 		q = q.Where("connection_id = ?", filter.ConnectionID.String())
+	}
+	if filter.ContextSpaceID != nil {
+		q = q.Where("context_space_id = ?", filter.ContextSpaceID.String())
 	}
 	if filter.EventType != "" {
 		q = q.Where("event_type = ?", filter.EventType)
@@ -190,7 +195,7 @@ func (r *McpAgentRepository) GetAgentSummary(ctx context.Context, workspaceID, a
 	var aggs []outcomeAgg
 	if err := r.DB.WithContext(ctx).Model(&McpRequestEvent{}).
 		Select("outcome, COUNT(*) AS cnt, COALESCE(AVG(duration_ms), 0) AS avg_dur").
-		Where("workspace_id = ? AND agent_id = ?", workspaceID.String(), agentID.String()).
+		Where("workspace_id = ? AND agent_id = ? AND method NOT IN ?", workspaceID.String(), agentID.String(), protocolLifecycleMethods).
 		Group("outcome").
 		Scan(&aggs).Error; err != nil {
 		return nil, err
@@ -224,7 +229,7 @@ func (r *McpAgentRepository) GetAgentSummary(ctx context.Context, workspaceID, a
 		summary.LastActivityAt = &ts
 	}
 
-	topTools, err := r.topTools(ctx, workspaceID, &agentID, nil, 10)
+	topTools, err := r.topTools(ctx, workspaceID, &agentID, nil, nil, 10)
 	if err != nil {
 		return nil, err
 	}
@@ -232,10 +237,38 @@ func (r *McpAgentRepository) GetAgentSummary(ctx context.Context, workspaceID, a
 	return summary, nil
 }
 
-func (r *McpAgentRepository) GetObservatorySummary(ctx context.Context, workspaceID uuid.UUID, since time.Time) (*ObservatorySummaryDTO, error) {
+// ContextSpaceExistsInWorkspace reports whether spaceID exists within workspaceID.
+func (r *McpAgentRepository) ContextSpaceExistsInWorkspace(ctx context.Context, workspaceID, spaceID uuid.UUID) (bool, error) {
+	var cnt int64
+	if err := r.DB.WithContext(ctx).Table("context_spaces").
+		Where("workspace_id = ? AND id = ?", workspaceID.String(), spaceID.String()).
+		Count(&cnt).Error; err != nil {
+		return false, err
+	}
+	return cnt > 0, nil
+}
+
+// HasContextSpaceDenyGrant checks for an explicit deny grant at space scope for
+// the given principal and capability (matching canonical deny-wins semantics).
+func (r *McpAgentRepository) HasContextSpaceDenyGrant(ctx context.Context, workspaceID, spaceID uuid.UUID, principalType string, principalID uuid.UUID, capability string) (bool, error) {
+	var cnt int64
+	if err := r.DB.WithContext(ctx).Table("context_access_grants").
+		Where("workspace_id = ? AND context_space_id = ? AND space_id = ? AND principal_type = ? AND principal_id = ? AND capability = ? AND effect = 'deny'",
+			workspaceID.String(), spaceID.String(), spaceID.String(), principalType, principalID.String(), capability).
+		Count(&cnt).Error; err != nil {
+		return false, err
+	}
+	return cnt > 0, nil
+}
+
+func (r *McpAgentRepository) GetObservatorySummary(ctx context.Context, workspaceID uuid.UUID, since time.Time, contextSpaceID *uuid.UUID) (*ObservatorySummaryDTO, error) {
 	summary := &ObservatorySummaryDTO{
-		WorkspaceID: workspaceID.String(),
-		TopTools:    []ToolUsageDTO{},
+		WorkspaceID:            workspaceID.String(),
+		ConnectionMetricsScope: "workspace",
+		TopTools:               []ToolUsageDTO{},
+	}
+	if contextSpaceID != nil {
+		summary.ContextSpaceID = contextSpaceID.String()
 	}
 
 	if err := r.DB.WithContext(ctx).Model(&McpAgent{}).
@@ -261,30 +294,36 @@ func (r *McpAgentRepository) GetObservatorySummary(ctx context.Context, workspac
 	}
 	summary.ConnectedAgents = connectedAgents
 
-	if err := r.DB.WithContext(ctx).Model(&McpRequestEvent{}).
-		Where("workspace_id = ? AND started_at >= ?", workspaceID.String(), since.UTC()).
-		Count(&summary.TotalRequests24h).Error; err != nil {
+	reqQ := r.DB.WithContext(ctx).Model(&McpRequestEvent{}).
+		Where("workspace_id = ? AND started_at >= ? AND method NOT IN ?", workspaceID.String(), since.UTC(), protocolLifecycleMethods)
+	if contextSpaceID != nil {
+		reqQ = reqQ.Where("context_space_id = ?", contextSpaceID.String())
+	}
+	if err := reqQ.Count(&summary.TotalRequests24h).Error; err != nil {
 		return nil, err
 	}
 
-	if err := r.DB.WithContext(ctx).Model(&McpRequestEvent{}).
-		Where("workspace_id = ? AND started_at >= ? AND outcome IN ?",
-			workspaceID.String(), since.UTC(), []RequestOutcome{OutcomeFailed, OutcomeRejected}).
-		Count(&summary.ErrorCount24h).Error; err != nil {
+	errQ := r.DB.WithContext(ctx).Model(&McpRequestEvent{}).
+		Where("workspace_id = ? AND started_at >= ? AND method NOT IN ? AND outcome IN ?",
+			workspaceID.String(), since.UTC(), protocolLifecycleMethods, []RequestOutcome{OutcomeFailed, OutcomeRejected})
+	if contextSpaceID != nil {
+		errQ = errQ.Where("context_space_id = ?", contextSpaceID.String())
+	}
+	if err := errQ.Count(&summary.ErrorCount24h).Error; err != nil {
 		return nil, err
 	}
 
+	latestQ := r.DB.WithContext(ctx).Where("workspace_id = ?", workspaceID.String())
+	if contextSpaceID != nil {
+		latestQ = latestQ.Where("context_space_id = ?", contextSpaceID.String())
+	}
 	var latestEvt McpRequestEvent
-	if res := r.DB.WithContext(ctx).
-		Where("workspace_id = ?", workspaceID.String()).
-		Order("started_at DESC").
-		Limit(1).
-		Find(&latestEvt); res.Error == nil && res.RowsAffected > 0 {
+	if res := latestQ.Order("started_at DESC").Limit(1).Find(&latestEvt); res.Error == nil && res.RowsAffected > 0 {
 		ts := latestEvt.StartedAt
 		summary.LastActivityAt = &ts
 	}
 
-	topTools, err := r.topTools(ctx, workspaceID, nil, &since, 10)
+	topTools, err := r.topTools(ctx, workspaceID, nil, contextSpaceID, &since, 10)
 	if err != nil {
 		return nil, err
 	}
@@ -292,15 +331,18 @@ func (r *McpAgentRepository) GetObservatorySummary(ctx context.Context, workspac
 	return summary, nil
 }
 
-func (r *McpAgentRepository) topTools(ctx context.Context, workspaceID uuid.UUID, agentID *uuid.UUID, since *time.Time, limit int) ([]ToolUsageDTO, error) {
+func (r *McpAgentRepository) topTools(ctx context.Context, workspaceID uuid.UUID, agentID, contextSpaceID *uuid.UUID, since *time.Time, limit int) ([]ToolUsageDTO, error) {
 	if limit <= 0 || limit > 25 {
 		limit = 10
 	}
 	q := r.DB.WithContext(ctx).Model(&McpRequestEvent{}).
 		Select("tool_name, COUNT(*) AS count, SUM(CASE WHEN outcome IN ('failed','rejected') THEN 1 ELSE 0 END) AS errors").
-		Where("workspace_id = ? AND tool_name <> ''", workspaceID.String())
+		Where("workspace_id = ? AND tool_name <> '' AND method NOT IN ?", workspaceID.String(), protocolLifecycleMethods)
 	if agentID != nil {
 		q = q.Where("agent_id = ?", agentID.String())
+	}
+	if contextSpaceID != nil {
+		q = q.Where("context_space_id = ?", contextSpaceID.String())
 	}
 	if since != nil {
 		q = q.Where("started_at >= ?", since.UTC())

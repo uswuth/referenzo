@@ -6,19 +6,52 @@ import (
 
 	"github.com/google/uuid"
 	secauthz "referenzo/backend/internal/security/authorization"
+	secid "referenzo/backend/internal/security/identity"
 	"referenzo/backend/internal/shared"
 )
 
 type ObservatoryQueryParams struct {
-	AgentID      string
-	ConnectionID string
-	EventType    string
-	ToolName     string
-	Outcome      string
-	From         string
-	To           string
-	Cursor       string
-	Limit        int
+	AgentID        string
+	ConnectionID   string
+	ContextSpaceID string
+	EventType      string
+	ToolName       string
+	Outcome        string
+	From           string
+	To             string
+	Cursor         string
+	Limit          int
+}
+
+func (s *McpAgentService) resolveAuthorizedContextSpaceFilter(ctx context.Context, workspaceID uuid.UUID, actor secid.Actor, rawSpaceID string) (*uuid.UUID, error) {
+	if rawSpaceID == "" {
+		return nil, nil
+	}
+	spaceID, err := uuid.Parse(rawSpaceID)
+	if err != nil {
+		return nil, shared.NewValidationError("Invalid context_space_id filter", nil)
+	}
+	// Uniform 404 for nonexistent, cross-workspace, and unauthorized spaces.
+	if err := s.Authz.Authorize(actor, secauthz.ResourceScope{WorkspaceID: workspaceID, SpaceID: &spaceID}, secauthz.Capability("context_space.read")); err != nil {
+		return nil, shared.NewNotFoundError("Context space not found")
+	}
+	exists, err := s.Repository.ContextSpaceExistsInWorkspace(ctx, workspaceID, spaceID)
+	if err != nil {
+		return nil, shared.NewInternalError(err)
+	}
+	if !exists {
+		return nil, shared.NewNotFoundError("Context space not found")
+	}
+	if actor.Type != secid.ActorAdmin {
+		denied, err := s.Repository.HasContextSpaceDenyGrant(ctx, workspaceID, spaceID, string(actor.Type), actor.ID, "context_space.read")
+		if err != nil {
+			return nil, shared.NewInternalError(err)
+		}
+		if denied {
+			return nil, shared.NewNotFoundError("Context space not found")
+		}
+	}
+	return &spaceID, nil
 }
 
 func (s *McpAgentService) ListAgentConnections(ctx context.Context, workspaceID, agentID, actorID uuid.UUID, limit int) ([]AgentConnectionDTO, error) {
@@ -40,17 +73,26 @@ func (s *McpAgentService) ListAgentConnections(ctx context.Context, workspaceID,
 }
 
 func (s *McpAgentService) ListActivity(ctx context.Context, workspaceID uuid.UUID, forcedAgentID *uuid.UUID, actorID uuid.UUID, params ObservatoryQueryParams) (*ActivityPageDTO, error) {
-	if err := s.authorizeHuman(ctx, workspaceID, actorID, secauthz.CapAgentsRead); err != nil {
+	actor, err := s.Workspaces.ResolveHumanActor(ctx, workspaceID, actorID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Authz.Authorize(actor, secauthz.ResourceScope{WorkspaceID: workspaceID}, secauthz.CapAgentsRead); err != nil {
+		return nil, err
+	}
+	spaceFilter, err := s.resolveAuthorizedContextSpaceFilter(ctx, workspaceID, actor, params.ContextSpaceID)
+	if err != nil {
 		return nil, err
 	}
 
 	filter := ActivityFilter{
-		WorkspaceID: workspaceID,
-		AgentID:     forcedAgentID,
-		EventType:   params.EventType,
-		ToolName:    params.ToolName,
-		Outcome:     params.Outcome,
-		Limit:       params.Limit,
+		WorkspaceID:    workspaceID,
+		AgentID:        forcedAgentID,
+		ContextSpaceID: spaceFilter,
+		EventType:      params.EventType,
+		ToolName:       params.ToolName,
+		Outcome:        params.Outcome,
+		Limit:          params.Limit,
 	}
 
 	if forcedAgentID == nil && params.AgentID != "" {
@@ -135,12 +177,20 @@ func (s *McpAgentService) GetAgentSummary(ctx context.Context, workspaceID, agen
 	return summary, nil
 }
 
-func (s *McpAgentService) GetObservatorySummary(ctx context.Context, workspaceID, actorID uuid.UUID) (*ObservatorySummaryDTO, error) {
-	if err := s.authorizeHuman(ctx, workspaceID, actorID, secauthz.CapAgentsRead); err != nil {
+func (s *McpAgentService) GetObservatorySummary(ctx context.Context, workspaceID, actorID uuid.UUID, rawSpaceID string) (*ObservatorySummaryDTO, error) {
+	actor, err := s.Workspaces.ResolveHumanActor(ctx, workspaceID, actorID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Authz.Authorize(actor, secauthz.ResourceScope{WorkspaceID: workspaceID}, secauthz.CapAgentsRead); err != nil {
+		return nil, err
+	}
+	spaceFilter, err := s.resolveAuthorizedContextSpaceFilter(ctx, workspaceID, actor, rawSpaceID)
+	if err != nil {
 		return nil, err
 	}
 	since := time.Now().UTC().Add(-24 * time.Hour)
-	summary, err := s.Repository.GetObservatorySummary(ctx, workspaceID, since)
+	summary, err := s.Repository.GetObservatorySummary(ctx, workspaceID, since, spaceFilter)
 	if err != nil {
 		return nil, shared.NewInternalError(err)
 	}

@@ -135,6 +135,7 @@ type McpAgentConnection struct {
 	AgentID           uuid.UUID        `gorm:"type:uuid;not null;index;index:idx_conn_ws_agent_time,priority:2"`
 	WorkspaceID       uuid.UUID        `gorm:"type:uuid;not null;index;index:idx_conn_ws_agent_time,priority:1"`
 	OwnerUserID       uuid.UUID        `gorm:"type:uuid;not null;index"`
+	ContextSpaceID    *uuid.UUID       `gorm:"type:uuid;index"`
 	ProjectID         *uuid.UUID       `gorm:"type:uuid;index"`
 	Transport         AgentTransport   `gorm:"type:text;not null;default:'http_loopback'"`
 	Status            ConnectionStatus `gorm:"type:text;not null;default:'connecting';index;index:idx_conn_active_stale,priority:2"`
@@ -168,11 +169,13 @@ type McpRequestEvent struct {
 	AgentID       *uuid.UUID     `gorm:"type:uuid;index;index:idx_req_ws_agent_time,priority:2"`
 	WorkspaceID   *uuid.UUID     `gorm:"type:uuid;index;index:idx_req_ws_time,priority:1;index:idx_req_ws_agent_time,priority:1"`
 	OwnerUserID   *uuid.UUID     `gorm:"type:uuid;index"`
+	ContextSpaceID *uuid.UUID    `gorm:"type:uuid;index"`
 	ProjectID     *uuid.UUID     `gorm:"type:uuid;index"`
 	EventType     string         `gorm:"type:text;not null;default:'request';index"`
-	Method        string         `gorm:"type:text;not null;index"`
-	ToolName      string         `gorm:"type:text;not null;default:'';index"`
-	Outcome       RequestOutcome `gorm:"type:text;not null;index"`
+	Method           string         `gorm:"type:text;not null;index"`
+	ToolName         string         `gorm:"type:text;not null;default:'';index"`
+	TransportOutcome string         `gorm:"type:text;not null;default:'succeeded'"`
+	Outcome          RequestOutcome `gorm:"type:text;not null;index"`
 	ErrorCode     string         `gorm:"type:text;not null;default:''"`
 	ErrorMessage  string         `gorm:"type:text;not null;default:''"`
 	MetadataJSON  string         `gorm:"type:text;not null;default:''"`
@@ -206,11 +209,13 @@ type AgentEvent struct {
 	SessionID     string         `json:"session_id,omitempty"`
 	AgentID       string         `json:"agent_id,omitempty"`
 	WorkspaceID   string         `json:"workspace_id,omitempty"`
-	OwnerUserID   string         `json:"owner_user_id,omitempty"`
-	ProjectID     string         `json:"project_id,omitempty"`
-	Method        string         `json:"method,omitempty"`
-	ToolName      string         `json:"tool_name,omitempty"`
-	Outcome       RequestOutcome `json:"outcome,omitempty"`
+	OwnerUserID    string         `json:"owner_user_id,omitempty"`
+	ContextSpaceID string         `json:"context_space_id,omitempty"`
+	ProjectID      string         `json:"project_id,omitempty"`
+	Method           string         `json:"method,omitempty"`
+	ToolName         string         `json:"tool_name,omitempty"`
+	TransportOutcome string         `json:"transport_outcome,omitempty"`
+	Outcome          RequestOutcome `json:"outcome,omitempty"`
 	ClientName    string         `json:"client_name,omitempty"`
 	ClientVersion string         `json:"client_version,omitempty"`
 	DurationMs    int64          `json:"duration_ms,omitempty"`

@@ -72,7 +72,18 @@ func NewTestAppWithPostgres(t *testing.T, cfg config.Config) (*Application, erro
 // testCleanupTables lists all application tables in FK-safe deletion order
 // (children before parents: context_nodes -> context_graphs -> context_spaces -> workspaces).
 var testCleanupTables = []string{
+	"context_retrieval_items",
+	"context_retrieval_decisions",
+	"context_change_proposals",
+	"context_access_grants",
+	"context_verification_records",
+	"context_provenance_records",
+	"context_asset_references",
+	"context_assets",
+	"context_node_revisions",
+	"context_relationships",
 	"context_nodes",
+	"context_directives",
 	"context_graphs",
 	"context_spaces",
 	"workspace_invitations",
@@ -149,12 +160,60 @@ func CleanupTestData(t testing.TB, db *gorm.DB) {
 	if err := testdb.VerifyConnectedTarget(target); err != nil {
 		t.Fatalf("refusing to clean non-test database: %v", err)
 	}
-	for _, table := range testCleanupTables {
-		if !target.Migrator().HasTable(table) {
-			continue
+	err := target.Transaction(func(tx *gorm.DB) error {
+		if tx.Migrator().HasTable("context_spaces") && tx.Migrator().HasColumn("context_spaces", "global_context_node_id") {
+			if err := tx.Exec("UPDATE context_spaces SET global_context_node_id = NULL WHERE global_context_node_id IS NOT NULL").Error; err != nil {
+				return err
+			}
 		}
-		if err := target.Exec("DELETE FROM " + table).Error; err != nil {
-			t.Fatalf("cleanup test table %s: %v", table, err)
+		// Delete child tables before context_nodes/context_directives.
+		preNodeTables := []string{
+			"context_retrieval_items",
+			"context_retrieval_decisions",
+			"context_change_proposals",
+			"context_access_grants",
+			"context_verification_records",
+			"context_provenance_records",
+			"context_asset_references",
+			"context_assets",
+			"context_node_revisions",
+			"context_relationships",
 		}
+		for _, table := range preNodeTables {
+			if !tx.Migrator().HasTable(table) {
+				continue
+			}
+			if err := tx.Exec("DELETE FROM " + table).Error; err != nil {
+				return fmt.Errorf("cleanup test table %s: %w", table, err)
+			}
+		}
+		if tx.Migrator().HasTable("context_nodes") && tx.Migrator().HasTable("context_directives") {
+			// Delete leaf/child nodes first to satisfy ON DELETE RESTRICT parent FK.
+			for i := 0; i < 64; i++ {
+				res := tx.Exec("DELETE FROM context_nodes WHERE id NOT IN (SELECT parent_id FROM context_nodes WHERE parent_id IS NOT NULL) AND is_master_node = false")
+				if res.Error != nil {
+					return res.Error
+				}
+				if res.RowsAffected == 0 {
+					break
+				}
+			}
+			// Delete directives before master nodes inside one transaction (deferred FK).
+			if err := tx.Exec("DELETE FROM context_directives").Error; err != nil {
+				return err
+			}
+		}
+		for _, table := range testCleanupTables {
+			if !tx.Migrator().HasTable(table) {
+				continue
+			}
+			if err := tx.Exec("DELETE FROM " + table).Error; err != nil {
+				return fmt.Errorf("cleanup test table %s: %w", table, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("%v", err)
 	}
 }

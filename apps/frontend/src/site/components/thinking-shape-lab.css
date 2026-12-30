@@ -1,0 +1,231 @@
+/* ==========================================================================
+   Referenzo Hero Thinking Shape Lab — 3 Minimal M3 Expressive Prototypes
+   Strict --md-sys-* tonal tokens. Compositor-only animations.
+   ========================================================================== */
+
+.rfz-ts {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--md-sys-color-on-primary);
+}
+
+.rfz-ts[data-paused="true"] * {
+  animation-play-state: paused !important;
+}
+
+/* Variant 01: Organic M3 Shape Morph (fills slot snugly, pure crisp vector) */
+.rfz-ts-morph {
+  width: 100%;
+  height: 100%;
+  fill: var(--md-sys-color-primary);
+}
+
+.rfz-ts-morph path {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rfz-ts-morph {
+    animation: rfz-ts-morph-spin calc(20s / var(--ts-speed, 1)) linear infinite;
+  }
+
+  .rfz-ts-morph path {
+    animation: rfz-ts-morph-breathe calc(4.4s / var(--ts-speed, 1)) ease-in-out infinite alternate;
+  }
+}
+
+@keyframes rfz-ts-morph-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rfz-ts-morph-breathe {
+  0% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1.03);
+  }
+}
+
+/* Variant 02: Minimal Stadium Pill Harmonic Pulse */
+.rfz-ts-pulse {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--md-sys-color-primary);
+  display: grid;
+  place-items: center;
+  color: var(--md-sys-color-on-primary);
+}
+
+.rfz-ts-pulse__dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rfz-ts-pulse__dot--1 {
+    animation: rfz-ts-dot calc(1.8s / var(--ts-speed, 1)) var(--md-sys-spring-effects) infinite;
+    animation-delay: 0s;
+  }
+  .rfz-ts-pulse__dot--2 {
+    animation: rfz-ts-dot calc(1.8s / var(--ts-speed, 1)) var(--md-sys-spring-effects) infinite;
+    animation-delay: calc(0.24s / var(--ts-speed, 1));
+  }
+  .rfz-ts-pulse__dot--3 {
+    animation: rfz-ts-dot calc(1.8s / var(--ts-speed, 1)) var(--md-sys-spring-effects) infinite;
+    animation-delay: calc(0.48s / var(--ts-speed, 1));
+  }
+  .rfz-ts-pulse__spark {
+    animation: rfz-ts-spark calc(1.8s / var(--ts-speed, 1)) ease-in-out infinite;
+  }
+}
+
+@keyframes rfz-ts-dot {
+  0%, 100% {
+    opacity: 0.42;
+    transform: translateY(0) scale(0.88);
+  }
+  38% {
+    opacity: 1;
+    transform: translateY(-2.5px) scale(1.18);
+  }
+}
+
+@keyframes rfz-ts-spark {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(56px);
+    opacity: 0;
+  }
+}
+
+/* Variant 03: Soft Squircle Minimal Context Orbit */
+.rfz-ts-orbit {
+  width: 100%;
+  height: 100%;
+  border-radius: 26%;
+  background-color: var(--md-sys-color-primary);
+  display: grid;
+  place-items: center;
+  color: var(--md-sys-color-on-primary);
+}
+
+.rfz-ts-orbit__ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rfz-ts-orbit__ring {
+    animation: rfz-ts-morph-spin calc(2.8s / var(--ts-speed, 1)) linear infinite;
+  }
+  .rfz-ts-orbit__core {
+    animation: rfz-ts-core calc(2.2s / var(--ts-speed, 1)) ease-in-out infinite alternate;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+
+@keyframes rfz-ts-core {
+  from {
+    transform: scale(0.82);
+    opacity: 0.75;
+  }
+  to {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+/* Bottom Dock Debug Panel (floats neatly above the app pill switcher) */
+.rfz-debug-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 4.55rem;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 0.5rem 0.4rem 0.7rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: color-mix(in srgb, var(--md-sys-color-surface-container-highest) 94%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--md-sys-elevation-floating);
+  max-width: calc(100vw - 1.5rem);
+  overflow-x: auto;
+}
+
+.rfz-debug-dock__btn {
+  border: none;
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  height: 34px;
+  padding: 0 0.7rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  font-family: var(--md-ref-typeface-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 180ms var(--md-sys-spring-effects),
+    color 180ms var(--md-sys-spring-effects);
+}
+
+.rfz-debug-dock__btn:hover {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.rfz-debug-dock__icon {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
+.rfz-debug-dock__toggle {
+  position: fixed;
+  left: 50%;
+  bottom: 4.55rem;
+  transform: translateX(-50%);
+  z-index: 95;
+  border: none;
+  background-color: color-mix(in srgb, var(--md-sys-color-surface-container-highest) 94%, transparent);
+  color: var(--md-sys-color-on-surface);
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  font-family: var(--md-ref-typeface-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  box-shadow: var(--md-sys-elevation-floating);
+}

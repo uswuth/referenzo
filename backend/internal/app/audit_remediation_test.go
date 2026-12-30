@@ -70,43 +70,49 @@ func TestAuditRemediationContextSpaces(t *testing.T) {
 
 	t.Run("AUD-002 metadata update cannot overwrite protected fields", func(t *testing.T) {
 		now := time.Now().UTC()
-		if _, _, err := spaceRepo.Archive(ctx, wsID, spaceID, now); err != nil {
-			t.Fatalf("archive space: %v", err)
-		}
-		updatedSpace, _, err := spaceRepo.Update(ctx, wsID, spaceID, map[string]any{
-			"description": "updated after archive",
-			"updated_at":  now.Add(time.Second),
-		})
-		if err != nil {
-			t.Fatalf("update space: %v", err)
-		}
-		if updatedSpace.Status != spaces.StatusArchived || updatedSpace.ArchivedAt == nil {
-			t.Fatalf("expected archived space not to be resurrected, got status=%s archived_at=%v", updatedSpace.Status, updatedSpace.ArchivedAt)
-		}
-
-		if _, err := nodeRepo.ArchiveSubtree(ctx, graphID, childID, false, now); err != nil {
-			t.Fatalf("archive child: %v", err)
-		}
+		// Active node metadata update must ignore protected hierarchy/lifecycle fields.
 		bogusParent := uuid.New()
 		updatedNode, err := nodeRepo.Update(ctx, graphID, childID, map[string]any{
 			"description": "new desc",
 			"parent_id":   &bogusParent,
 			"path":        "/tampered",
 			"depth":       99,
-			"status":      spaces.StatusActive,
-			"archived_at": nil,
-		}, true, now.Add(time.Second))
+			"status":      spaces.StatusArchived,
+			"archived_at": now,
+		}, true, now)
 		if err != nil {
 			t.Fatalf("update node: %v", err)
 		}
 		if updatedNode.Description != "new desc" {
 			t.Fatalf("expected description updated, got %q", updatedNode.Description)
 		}
-		if updatedNode.Status != spaces.StatusArchived || updatedNode.ArchivedAt == nil {
+		if updatedNode.Status != spaces.StatusActive || updatedNode.ArchivedAt != nil {
 			t.Fatalf("expected node status/archived_at preserved, got status=%s", updatedNode.Status)
 		}
 		if updatedNode.ParentID == nil || *updatedNode.ParentID != rootID || updatedNode.Path != child.Path || updatedNode.Depth != child.Depth {
 			t.Fatalf("expected hierarchy preserved, got parent=%v path=%s depth=%d", updatedNode.ParentID, updatedNode.Path, updatedNode.Depth)
+		}
+
+		// SEC-05: archived space and archived node must reject mutations.
+		if _, _, err := spaceRepo.Archive(ctx, wsID, spaceID, now); err != nil {
+			t.Fatalf("archive space: %v", err)
+		}
+		if _, _, err := spaceRepo.Update(ctx, wsID, spaceID, map[string]any{
+			"description": "updated after archive",
+			"updated_at":  now.Add(time.Second),
+		}); err == nil {
+			t.Fatalf("expected SEC-05 rejection when updating archived context space")
+		}
+		if _, _, err := spaceRepo.Restore(ctx, wsID, spaceID, now.Add(2*time.Second)); err != nil {
+			t.Fatalf("restore space: %v", err)
+		}
+		if _, err := nodeRepo.ArchiveSubtree(ctx, graphID, childID, false, now.Add(3*time.Second)); err != nil {
+			t.Fatalf("archive child: %v", err)
+		}
+		if _, err := nodeRepo.Update(ctx, graphID, childID, map[string]any{
+			"description": "update archived node",
+		}, true, now.Add(4*time.Second)); !errors.Is(err, nodes.ErrNodeArchived) {
+			t.Fatalf("expected ErrNodeArchived updating archived node, got %v", err)
 		}
 	})
 
@@ -151,17 +157,10 @@ func TestAuditRemediationContextSpaces(t *testing.T) {
 		if _, err := nodeRepo.ArchiveSubtree(ctx, graphID, orphanChildID, false, time.Now().UTC()); err != nil {
 			t.Fatalf("archive orphan child: %v", err)
 		}
-		// Simulate hard-deleted parent directly in DB (no FK on parent_id).
-		if err := application.DB.Where("id = ?", orphanParentID.String()).Delete(&nodes.ContextNode{}).Error; err != nil {
-			t.Fatalf("hard delete parent: %v", err)
-		}
-		_, err = nodeSvc.Restore(ctx, wsID, spaceID, graphID, orphanChildID, actor)
-		if err == nil {
-			t.Fatal("expected 409 Conflict restoring child of hard-deleted parent")
-		}
-		var appErr *shared.AppError
-		if !errors.As(err, &appErr) || appErr.HTTPStatus != http.StatusConflict {
-			t.Fatalf("expected 409 Conflict AppError, got %v", err)
+		// P0 DB invariant: fk_node_parent_graph ON DELETE RESTRICT blocks hard-deleting
+		// a parent node directly in PostgreSQL while children exist.
+		if err := application.DB.Where("id = ?", orphanParentID.String()).Delete(&nodes.ContextNode{}).Error; err == nil {
+			t.Fatal("expected PostgreSQL fk_node_parent_graph ON DELETE RESTRICT to block hard-deleting parent with children")
 		}
 	})
 

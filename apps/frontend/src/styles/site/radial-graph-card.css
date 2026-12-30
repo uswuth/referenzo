@@ -1,0 +1,341 @@
+/* ==========================================================================
+   Referenzo Expressive Context Graph Card — Pure M3 Expressive Space Capsule
+   - Clean 2-state Connected / Scattered control + tonal M3 live status chip
+   - Active AI workflow loop with spinning shape badges & SVG pulse motion
+   - Strict --md-sys-* tonal tokens & --md-sys-ease-shape corner morphing
+   ========================================================================== */
+
+.rfz-rg {
+  width: 100%;
+  border-radius: var(--md-sys-shape-corner-extra-extra-large);
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  padding: 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  transition: background-color 420ms var(--md-sys-spring-effects);
+  box-shadow: 0 22px 54px color-mix(in srgb, var(--md-sys-color-on-surface) 14%, transparent);
+}
+
+.rfz-rg[data-connected="false"] {
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+}
+
+.rfz-rg__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* Native Material 3 Expressive tonal chip with morphing shape icon */
+.rfz-rg__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.52rem;
+  min-width: 164px;
+  padding: 0.4rem 0.92rem 0.4rem 0.44rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  transition:
+    background-color 360ms var(--md-sys-spring-effects),
+    color 360ms var(--md-sys-spring-effects),
+    border-radius 360ms var(--md-sys-ease-shape);
+  white-space: nowrap;
+}
+
+.rfz-rg__chip[data-active="true"] {
+  border-radius: 20px;
+}
+
+.rfz-rg__chip-shape {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.rfz-rg__chip-shape svg {
+  width: 100%;
+  height: 100%;
+}
+
+.rfz-rg__chip-label {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 0.82rem;
+  font-weight: 740;
+  letter-spacing: -0.015em;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rfz-rg__chip-shape[data-spin="true"] {
+    animation: rfz-rg-work-spin 4.2s linear infinite;
+  }
+}
+
+.rfz-rg__stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 290px;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: color-mix(in srgb, var(--md-sys-color-surface) 92%, transparent);
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Single unified organic Context Space boundary capsule */
+.rfz-rg__capsule {
+  position: absolute;
+  top: 10%;
+  bottom: 10%;
+  left: 4%;
+  right: 34%;
+  border-radius: 42px 84px 56px 38px;
+  background-color: color-mix(in srgb, var(--md-sys-color-primary-container) 44%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--md-sys-color-primary) 26%, transparent);
+  padding: 0.75rem 1rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 320ms var(--md-sys-spring-effects);
+}
+
+.rfz-rg__capsule[data-visible="false"] {
+  opacity: 0.22;
+}
+
+.rfz-rg__capsule-tag {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 0.68rem;
+  font-weight: 760;
+  letter-spacing: -0.01em;
+  color: var(--md-sys-color-on-primary-container);
+  opacity: 0.7;
+}
+
+/* Gliding M3 Expressive spotlight shape */
+.rfz-rg__spotlight {
+  position: absolute;
+  width: 132px;
+  height: 132px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.44;
+  transition:
+    left 540ms var(--md-sys-spring-spatial),
+    top 540ms var(--md-sys-spring-spatial),
+    transform 580ms var(--md-sys-spring-spatial),
+    fill 360ms var(--md-sys-spring-effects);
+}
+
+/* Crisp pixel-scaled S-curve relationship edges */
+.rfz-rg__edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.rfz-rg__edge {
+  fill: none;
+  stroke: var(--md-sys-color-outline-variant);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.62;
+  transition: opacity 240ms var(--md-sys-spring-effects);
+}
+
+.rfz-rg__edge[data-dim="true"] {
+  opacity: 0.14;
+}
+
+.rfz-rg__edge-active {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  opacity: 0.42;
+}
+
+/* Live AI workflow trailing beam along the current step edge */
+.rfz-rg__edge-flow {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.24 0.76;
+  stroke-dashoffset: 1;
+  opacity: 0.92;
+  animation: rfz-rg-flow-dash 1.45s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes rfz-rg-flow-dash {
+  from { stroke-dashoffset: 1; opacity: 0.35; }
+  20% { opacity: 0.95; }
+  to { stroke-dashoffset: 0; opacity: 0.85; }
+}
+
+.rfz-rg__pulse-dot {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--md-sys-color-primary) 50%, transparent));
+}
+
+/* Expressive M3 shape-morphing nodes */
+.rfz-rg[data-revealing="true"] .rfz-rg__node,
+.rfz-rg[data-revealing="true"] .rfz-rg__edge,
+.rfz-rg[data-revealing="true"] .rfz-rg__capsule,
+.rfz-rg[data-revealing="true"] .rfz-rg__spotlight {
+  transition: none;
+}
+
+.rfz-rg__node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: none;
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  padding: 0.44rem 0.78rem 0.44rem 0.44rem;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.44rem;
+  cursor: pointer;
+  white-space: nowrap;
+  z-index: 2;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--md-sys-color-on-surface) 9%, transparent);
+  transition:
+    left 580ms var(--md-sys-spring-spatial),
+    top 580ms var(--md-sys-spring-spatial),
+    border-radius 380ms var(--md-sys-ease-shape),
+    transform 300ms var(--md-sys-spring-spatial),
+    opacity 260ms var(--md-sys-spring-effects),
+    background-color 240ms var(--md-sys-spring-effects),
+    color 240ms var(--md-sys-spring-effects),
+    box-shadow 260ms var(--md-sys-spring-effects);
+}
+
+.rfz-rg__node[data-working="true"] {
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--node-active-bg, var(--md-sys-color-primary)) 26%, transparent);
+  z-index: 4;
+}
+
+.rfz-rg__node:hover,
+.rfz-rg__node[data-selected="true"] {
+  border-radius: var(--md-sys-shape-corner-full);
+  transform: translate(-50%, -50%) scale(1.06);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent);
+  z-index: 5;
+}
+
+.rfz-rg__node[data-selected="true"] {
+  background-color: var(--node-active-bg, var(--md-sys-color-primary));
+  color: var(--node-active-fg, var(--md-sys-color-on-primary));
+}
+
+.rfz-rg__node[data-dim="true"] {
+  opacity: 0.34;
+}
+
+.rfz-rg__node--root {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  padding: 0.6rem 1.05rem 0.6rem 0.6rem;
+  border-radius: 22px;
+  z-index: 3;
+  box-shadow: 0 14px 34px color-mix(in srgb, var(--md-sys-color-primary) 32%, transparent);
+}
+
+.rfz-rg__node--root:hover,
+.rfz-rg__node--root[data-selected="true"] {
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.rfz-rg__shape-badge {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  transform-origin: center;
+}
+
+.rfz-rg__node--root .rfz-rg__shape-badge {
+  width: 26px;
+  height: 26px;
+}
+
+.rfz-rg__shape-badge svg {
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rfz-rg__shape-badge[data-spin="true"] {
+    animation: rfz-rg-work-spin 3.2s linear infinite;
+  }
+
+  .rfz-rg__node:hover .rfz-rg__shape-badge:not([data-spin="true"]) {
+    animation: rfz-shape-pop-once 460ms var(--md-sys-spring-spatial) 1;
+  }
+}
+
+@keyframes rfz-rg-work-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rfz-shape-pop-once {
+  0% { transform: scale(1) rotate(0deg); }
+  45% { transform: scale(1.26) rotate(16deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.rfz-rg__label {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 0.76rem;
+  font-weight: 760;
+  letter-spacing: -0.015em;
+  line-height: 1;
+}
+
+.rfz-rg__node--root .rfz-rg__label {
+  font-size: 0.86rem;
+}
+
+@media (max-width: 560px) {
+  .rfz-rg__stage {
+    aspect-ratio: 1 / 1;
+  }
+
+  .rfz-rg__spotlight {
+    width: 96px;
+    height: 96px;
+  }
+
+  .rfz-rg__node {
+    padding: 0.34rem 0.56rem 0.34rem 0.34rem;
+    gap: 0.3rem;
+  }
+
+  .rfz-rg__label {
+    font-size: 0.65rem;
+  }
+
+  .rfz-rg__shape-badge {
+    width: 18px;
+    height: 18px;
+  }
+}

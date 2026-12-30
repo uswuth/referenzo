@@ -1,0 +1,132 @@
+/* ==========================================================================
+   Referenzo Site-Wide Motion Language — Living M3 Expressive Micro-Motion
+   Compositor-only transforms. Strict prefers-reduced-motion compliance.
+   ========================================================================== */
+
+/* Tactile hover & press response on tonal cards & comparison rows */
+.rfz-tonal-card,
+.rfz-arch-row {
+  transition:
+    transform 300ms var(--md-sys-spring-spatial),
+    background-color 220ms var(--md-sys-spring-effects);
+}
+
+.rfz-tonal-card:hover {
+  transform: translateY(-4px);
+}
+
+.rfz-arch-row:hover {
+  transform: translateX(6px);
+}
+
+/* Gentle continuous ambient drift for decorative M3 shapes */
+@media (prefers-reduced-motion: no-preference) {
+  .rfz-hero-ambient--a,
+  .rfz-pricing-hero__blob {
+    animation: rfz-ambient-drift-a 14s ease-in-out infinite alternate;
+  }
+
+  .rfz-hero-ambient--b {
+    animation: rfz-ambient-drift-b 16s ease-in-out infinite alternate;
+  }
+
+  .rfz-offer-bookmark {
+    animation: rfz-bookmark-sway 4.8s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes rfz-ambient-drift-a {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(18px, 24px, 0) rotate(14deg);
+  }
+}
+
+@keyframes rfz-ambient-drift-b {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(-20px, -18px, 0) rotate(-16deg);
+  }
+}
+
+@keyframes rfz-bookmark-sway {
+  0% {
+    transform: rotate(-1.5deg);
+  }
+  100% {
+    transform: rotate(2deg);
+  }
+}
+
+/* Smooth M3 Expressive expandable card morph (works both opening & closing) */
+.rfz-feature-row {
+  transition:
+    transform 320ms var(--md-sys-spring-spatial),
+    border-radius 480ms var(--md-sys-ease-shape),
+    background-color 320ms var(--md-sys-spring-effects);
+}
+
+.rfz-feature-row:hover {
+  transform: translateX(4px);
+}
+
+.rfz-feature-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms var(--md-sys-spring-effects);
+}
+
+.rfz-feature-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.rfz-feature-collapse__inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.rfz-feature-collapse__body {
+  padding: 1.25rem 1.75rem 1.75rem;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  transform: translateY(-10px);
+  transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rfz-feature-collapse[data-open="true"] .rfz-feature-collapse__body {
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rfz-feature-collapse,
+  .rfz-feature-collapse__body,
+  .rfz-feature-row {
+    transition-duration: 0ms;
+  }
+}
+
+.rfz-site-link {
+  transition:
+    background-color 200ms var(--md-sys-spring-effects),
+    color 200ms var(--md-sys-spring-effects),
+    transform 220ms var(--md-sys-spring-spatial);
+}
+
+.rfz-site-link:active {
+  transform: scale(0.95);
+}
+
+/* Smooth animated reveal for active docs article swap */
+.rfz-doc-article {
+  will-change: transform, opacity;
+}

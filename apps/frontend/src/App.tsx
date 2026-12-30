@@ -28,6 +28,7 @@ import { api, cancelPendingRequests } from "@/lib/api";
 import { DESKTOP_CONSENT_PATH } from "@/lib/desktopAuthApi";
 import { isDesktopAuthAvailable } from "@/lib/desktopAuthBridge";
 import { getPlatformInfo } from "@/lib/platform";
+import { isSiteRoute, SiteShell } from "@/site/shared/SiteShell";
 import { applyAppearanceToDocument, useAppearanceStore } from "@/store/useAppearanceStore";
 import { useInspectorStore, type DashboardTab } from "@/store/useInspectorStore";
 
@@ -66,8 +67,10 @@ export default function App() {
   );
 
   useEffect(() => {
-    applyAppearanceToDocument(appearance);
-  }, [appearance]);
+    if (!isSiteRoute(pathname)) {
+      applyAppearanceToDocument(appearance);
+    }
+  }, [appearance, pathname]);
 
   useEffect(() => {
     const onPopState = () => setPathname(window.location.pathname);
@@ -132,6 +135,10 @@ export default function App() {
         </Suspense>
       </div>
     );
+  }
+
+  if (isSiteRoute(pathname)) {
+    return <SiteShell pathname={pathname} onNavigate={navigate} />;
   }
 
   if (meQuery.isLoading) {

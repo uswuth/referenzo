@@ -22,6 +22,7 @@ type AgentConnectionDTO struct {
 	AgentID           string           `json:"agent_id"`
 	WorkspaceID       string           `json:"workspace_id"`
 	OwnerUserID       string           `json:"owner_user_id"`
+	ContextSpaceID    string           `json:"context_space_id,omitempty"`
 	ProjectID         string           `json:"project_id,omitempty"`
 	Transport         AgentTransport   `json:"transport"`
 	Status            ConnectionStatus `json:"status"`
@@ -49,12 +50,14 @@ type ActivityEventDTO struct {
 	SessionID     string         `json:"session_id,omitempty"`
 	AgentID       string         `json:"agent_id,omitempty"`
 	WorkspaceID   string         `json:"workspace_id,omitempty"`
-	OwnerUserID   string         `json:"owner_user_id,omitempty"`
-	ProjectID     string         `json:"project_id,omitempty"`
+	OwnerUserID    string         `json:"owner_user_id,omitempty"`
+	ContextSpaceID string         `json:"context_space_id,omitempty"`
+	ProjectID      string         `json:"project_id,omitempty"`
 	EventType     string         `json:"event_type"`
-	Method        string         `json:"method"`
-	ToolName      string         `json:"tool_name,omitempty"`
-	Outcome       RequestOutcome `json:"outcome"`
+	Method           string         `json:"method"`
+	ToolName         string         `json:"tool_name,omitempty"`
+	TransportOutcome string         `json:"transport_outcome,omitempty"`
+	Outcome          RequestOutcome `json:"outcome"`
 	ErrorCode     string         `json:"error_code,omitempty"`
 	ErrorMessage  string         `json:"error_message,omitempty"`
 	MetadataJSON  string         `json:"metadata_json,omitempty"`
@@ -64,16 +67,17 @@ type ActivityEventDTO struct {
 }
 
 type ActivityFilter struct {
-	WorkspaceID  uuid.UUID
-	AgentID      *uuid.UUID
-	ConnectionID *uuid.UUID
-	EventType    string
-	ToolName     string
-	Outcome      string
-	From         *time.Time
-	To           *time.Time
-	Cursor       *activityCursor
-	Limit        int
+	WorkspaceID    uuid.UUID
+	AgentID        *uuid.UUID
+	ConnectionID   *uuid.UUID
+	ContextSpaceID *uuid.UUID
+	EventType      string
+	ToolName       string
+	Outcome        string
+	From           *time.Time
+	To             *time.Time
+	Cursor         *activityCursor
+	Limit          int
 }
 
 type ActivityPageDTO struct {
@@ -104,14 +108,16 @@ type AgentSummaryDTO struct {
 }
 
 type ObservatorySummaryDTO struct {
-	WorkspaceID       string         `json:"workspace_id"`
-	RegisteredAgents  int64          `json:"registered_agents"`
-	ConnectedAgents   int64          `json:"connected_agents"`
-	ActiveConnections int64          `json:"active_connections"`
-	TotalRequests24h  int64          `json:"total_requests_24h"`
-	ErrorCount24h     int64          `json:"error_count_24h"`
-	LastActivityAt    *time.Time     `json:"last_activity_at,omitempty"`
-	TopTools          []ToolUsageDTO `json:"top_tools"`
+	WorkspaceID            string         `json:"workspace_id"`
+	ContextSpaceID         string         `json:"context_space_id,omitempty"`
+	ConnectionMetricsScope string         `json:"connection_metrics_scope"`
+	RegisteredAgents       int64          `json:"registered_agents"`
+	ConnectedAgents        int64          `json:"connected_agents"`
+	ActiveConnections      int64          `json:"active_connections"`
+	TotalRequests24h       int64          `json:"total_requests_24h"`
+	ErrorCount24h          int64          `json:"error_count_24h"`
+	LastActivityAt         *time.Time     `json:"last_activity_at,omitempty"`
+	TopTools               []ToolUsageDTO `json:"top_tools"`
 }
 
 type AgentConnectionStats struct {
@@ -166,6 +172,7 @@ func toConnectionDTO(c *McpAgentConnection) AgentConnectionDTO {
 		AgentID:           c.AgentID.String(),
 		WorkspaceID:       c.WorkspaceID.String(),
 		OwnerUserID:       c.OwnerUserID.String(),
+		ContextSpaceID:    uuidPtrString(c.ContextSpaceID),
 		ProjectID:         uuidPtrString(c.ProjectID),
 		Transport:         c.Transport,
 		Status:            c.Status,
@@ -199,12 +206,14 @@ func toActivityDTO(e *McpRequestEvent) ActivityEventDTO {
 		SessionID:     e.SessionID,
 		AgentID:       uuidPtrString(e.AgentID),
 		WorkspaceID:   uuidPtrString(e.WorkspaceID),
-		OwnerUserID:   uuidPtrString(e.OwnerUserID),
-		ProjectID:     uuidPtrString(e.ProjectID),
-		EventType:     eventType,
-		Method:        e.Method,
-		ToolName:      e.ToolName,
-		Outcome:       e.Outcome,
+		OwnerUserID:    uuidPtrString(e.OwnerUserID),
+		ContextSpaceID: uuidPtrString(e.ContextSpaceID),
+		ProjectID:      uuidPtrString(e.ProjectID),
+		EventType:      eventType,
+		Method:           e.Method,
+		ToolName:         e.ToolName,
+		TransportOutcome: e.TransportOutcome,
+		Outcome:          e.Outcome,
 		ErrorCode:     e.ErrorCode,
 		ErrorMessage:  e.ErrorMessage,
 		MetadataJSON:  e.MetadataJSON,
@@ -229,11 +238,13 @@ func toAgentEvent(e *McpRequestEvent) AgentEvent {
 		SessionID:     e.SessionID,
 		AgentID:       uuidPtrString(e.AgentID),
 		WorkspaceID:   uuidPtrString(e.WorkspaceID),
-		OwnerUserID:   uuidPtrString(e.OwnerUserID),
-		ProjectID:     uuidPtrString(e.ProjectID),
-		Method:        e.Method,
-		ToolName:      e.ToolName,
-		Outcome:       e.Outcome,
+		OwnerUserID:    uuidPtrString(e.OwnerUserID),
+		ContextSpaceID: uuidPtrString(e.ContextSpaceID),
+		ProjectID:      uuidPtrString(e.ProjectID),
+		Method:           e.Method,
+		ToolName:         e.ToolName,
+		TransportOutcome: e.TransportOutcome,
+		Outcome:          e.Outcome,
 		DurationMs:    e.DurationMs,
 		ErrorCode:     e.ErrorCode,
 		ErrorMessage:  e.ErrorMessage,

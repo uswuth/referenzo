@@ -17,6 +17,7 @@ const (
 	CapSpaceCreate  secauthz.Capability = "context_space.create"
 	CapSpaceUpdate  secauthz.Capability = "context_space.update"
 	CapSpaceArchive secauthz.Capability = "context_space.archive"
+	CapSpaceRestore secauthz.Capability = "context_space.restore"
 )
 
 type Status string
@@ -29,10 +30,12 @@ const (
 // ContextSpace represents an independent knowledge domain inside a Workspace.
 // It is a container that owns exactly one ContextGraph; it is not itself a graph node.
 type ContextSpace struct {
-	ID            uuid.UUID            `gorm:"type:uuid;primaryKey"`
-	WorkspaceID   uuid.UUID            `gorm:"type:uuid;not null;uniqueIndex:idx_cs_ws_slug,priority:1;index:idx_cs_ws_status_order,priority:1"`
-	Workspace     workspaces.Workspace `gorm:"foreignKey:WorkspaceID;references:ID;constraint:OnDelete:CASCADE"`
-	Name          string               `gorm:"type:text;not null"`
+	ID                  uuid.UUID            `gorm:"type:uuid;primaryKey"`
+	WorkspaceID         uuid.UUID            `gorm:"type:uuid;not null;uniqueIndex:idx_cs_ws_slug,priority:1;index:idx_cs_ws_status_order,priority:1"`
+	Workspace           workspaces.Workspace `gorm:"foreignKey:WorkspaceID;references:ID;constraint:OnDelete:CASCADE"`
+	GlobalContextNodeID *uuid.UUID           `gorm:"type:uuid"`
+	SpaceVersion        int64                `gorm:"not null;default:1"`
+	Name                string               `gorm:"type:text;not null"`
 	Slug          string               `gorm:"type:text;not null;uniqueIndex:idx_cs_ws_slug,priority:2"`
 	Description   string               `gorm:"type:text;not null;default:''"`
 	Icon          string               `gorm:"type:text;not null;default:''"`
@@ -88,22 +91,28 @@ type GraphDTO struct {
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
+type SetGlobalContextRequest struct {
+	GlobalContextNodeID *string `json:"global_context_node_id"`
+}
+
 type DTO struct {
-	ID            string          `json:"id"`
-	WorkspaceID   string          `json:"workspace_id"`
-	Name          string          `json:"name"`
-	Slug          string          `json:"slug"`
-	Description   string          `json:"description"`
-	Icon          string          `json:"icon"`
-	Color         string          `json:"color"`
-	SortOrder     int             `json:"sort_order"`
-	Status        Status          `json:"status"`
-	CreatedBy     string          `json:"created_by"`
-	CreatedByType secid.ActorType `json:"created_by_type"`
-	Graph         GraphDTO        `json:"graph"`
-	CreatedAt     time.Time       `json:"created_at"`
-	UpdatedAt     time.Time       `json:"updated_at"`
-	ArchivedAt    *time.Time      `json:"archived_at,omitempty"`
+	ID                  string          `json:"id"`
+	WorkspaceID         string          `json:"workspace_id"`
+	GlobalContextNodeID *string         `json:"global_context_node_id,omitempty"`
+	SpaceVersion        int64           `json:"space_version"`
+	Name                string          `json:"name"`
+	Slug                string          `json:"slug"`
+	Description         string          `json:"description"`
+	Icon                string          `json:"icon"`
+	Color               string          `json:"color"`
+	SortOrder           int             `json:"sort_order"`
+	Status              Status          `json:"status"`
+	CreatedBy           string          `json:"created_by"`
+	CreatedByType       secid.ActorType `json:"created_by_type"`
+	Graph               GraphDTO        `json:"graph"`
+	CreatedAt           time.Time       `json:"created_at"`
+	UpdatedAt           time.Time       `json:"updated_at"`
+	ArchivedAt          *time.Time      `json:"archived_at,omitempty"`
 }
 
 func toGraphDTO(g *ContextGraph) GraphDTO {
@@ -118,21 +127,32 @@ func toGraphDTO(g *ContextGraph) GraphDTO {
 }
 
 func toDTO(cs *ContextSpace, g *ContextGraph) DTO {
+	var globalID *string
+	if cs.GlobalContextNodeID != nil {
+		s := cs.GlobalContextNodeID.String()
+		globalID = &s
+	}
+	spaceVer := cs.SpaceVersion
+	if spaceVer < 1 {
+		spaceVer = 1
+	}
 	dto := DTO{
-		ID:            cs.ID.String(),
-		WorkspaceID:   cs.WorkspaceID.String(),
-		Name:          cs.Name,
-		Slug:          cs.Slug,
-		Description:   cs.Description,
-		Icon:          cs.Icon,
-		Color:         cs.Color,
-		SortOrder:     cs.SortOrder,
-		Status:        cs.Status,
-		CreatedBy:     cs.CreatedBy.String(),
-		CreatedByType: cs.CreatedByType,
-		CreatedAt:     cs.CreatedAt,
-		UpdatedAt:     cs.UpdatedAt,
-		ArchivedAt:    cs.ArchivedAt,
+		ID:                  cs.ID.String(),
+		WorkspaceID:         cs.WorkspaceID.String(),
+		GlobalContextNodeID: globalID,
+		SpaceVersion:        spaceVer,
+		Name:                cs.Name,
+		Slug:                cs.Slug,
+		Description:         cs.Description,
+		Icon:                cs.Icon,
+		Color:               cs.Color,
+		SortOrder:           cs.SortOrder,
+		Status:              cs.Status,
+		CreatedBy:           cs.CreatedBy.String(),
+		CreatedByType:       cs.CreatedByType,
+		CreatedAt:           cs.CreatedAt,
+		UpdatedAt:           cs.UpdatedAt,
+		ArchivedAt:          cs.ArchivedAt,
 	}
 	if g != nil {
 		dto.Graph = toGraphDTO(g)

@@ -1,0 +1,203 @@
+/* ==========================================================================
+   Referenzo Warm Identity — 4-Stage Geometric Construction Motion
+   Stage 1: Formation  -> Individual blocks enter
+   Stage 2: Construction -> Tilted stems & diagonal arms align
+   Stage 3: Connection -> Arches & counters snap to optical rhythm
+   Stage 4: Resolution -> Complete, stable brand mark
+   ========================================================================== */
+
+.rfz-warm-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.rfz-warm-logo--stacked {
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.rfz-warm-part {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Micro Hover on Symbol */
+.rfz-warm-logo[data-animate="micro"]:hover .rfz-warm-arm,
+.rfz-warm-sym-hover:hover .rfz-warm-arm {
+  transform: translate(5px, -5px) rotate(4deg);
+}
+
+.rfz-warm-logo[data-animate="micro"]:hover .rfz-warm-stem,
+.rfz-warm-sym-hover:hover .rfz-warm-stem {
+  transform: rotate(-2deg);
+}
+
+/* Wordmark Interactive Hover Wave */
+.rfz-warm-wm-interactive {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.rfz-warm-wm-interactive:hover .rfz-warm-char {
+  animation: rfz-wm-hover-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--ci, 0) * 32ms);
+}
+
+.rfz-warm-wm-interactive:active .rfz-warm-char {
+  transform: scale(0.94);
+}
+
+@keyframes rfz-wm-hover-pop {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-16px) scale(1.07); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+/* Click Shape Pop Burst */
+.rfz-wm-burst-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 980;
+}
+
+.rfz-wm-burst-shape {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  will-change: transform, opacity;
+  animation: rfz-wm-burst-pop 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes rfz-wm-burst-pop {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.35) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--bx)), calc(-50% + var(--by))) scale(1.1) rotate(var(--br));
+  }
+}
+
+/* Stage 1–4 Reveal Sequence */
+.rfz-warm-logo[data-animate="reveal"] .rfz-warm-stem {
+  animation: rfz-warm-stem-in 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rfz-warm-logo[data-animate="reveal"] .rfz-warm-arm {
+  animation: rfz-warm-arm-in 680ms 140ms cubic-bezier(0.34, 1.52, 0.64, 1) both;
+}
+
+.rfz-warm-logo[data-animate="reveal"] .rfz-warm-dot {
+  animation: rfz-warm-dot-in 520ms 280ms cubic-bezier(0.34, 1.65, 0.64, 1) both;
+}
+
+.rfz-warm-logo[data-animate="reveal"] .rfz-warm-char {
+  animation: rfz-warm-char-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(160ms + var(--ci, 0) * 48ms);
+}
+
+@keyframes rfz-warm-stem-in {
+  0% {
+    opacity: 0;
+    transform: translate(-22px, 28px) rotate(-14deg) scale(0.76);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes rfz-warm-arm-in {
+  0% {
+    opacity: 0;
+    transform: translate(34px, -34px) rotate(18deg) scale(0.68);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes rfz-warm-dot-in {
+  0% {
+    opacity: 0;
+    transform: scale(0) translateY(-18px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes rfz-warm-char-in {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Loading Sequence: Alternating geometric beat */
+.rfz-warm-logo[data-animate="loading"] .rfz-warm-stem {
+  animation: rfz-warm-beat 1.5s ease-in-out infinite;
+}
+
+.rfz-warm-logo[data-animate="loading"] .rfz-warm-arm {
+  animation: rfz-warm-beat-shift 1.5s 0.2s ease-in-out infinite;
+}
+
+.rfz-warm-logo[data-animate="loading"] .rfz-warm-dot {
+  animation: rfz-warm-beat 1.5s 0.4s ease-in-out infinite;
+}
+
+@keyframes rfz-warm-beat {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.42; transform: scale(0.93); }
+}
+
+@keyframes rfz-warm-beat-shift {
+  0%, 100% { opacity: 1; transform: translate(0, 0); }
+  50% { opacity: 0.45; transform: translate(7px, -7px); }
+}
+
+/* Outro Disassembly Sequence */
+.rfz-warm-logo[data-animate="outro"] .rfz-warm-stem {
+  animation: rfz-warm-stem-in 480ms 120ms cubic-bezier(0.3, 0, 0.8, 0.15) reverse both;
+}
+
+.rfz-warm-logo[data-animate="outro"] .rfz-warm-arm {
+  animation: rfz-warm-arm-in 460ms 40ms cubic-bezier(0.3, 0, 0.8, 0.15) reverse both;
+}
+
+.rfz-warm-logo[data-animate="outro"] .rfz-warm-dot {
+  animation: rfz-warm-dot-in 380ms cubic-bezier(0.3, 0, 0.8, 0.15) reverse both;
+}
+
+.rfz-warm-logo[data-animate="outro"] .rfz-warm-char {
+  animation: rfz-warm-char-in 360ms ease-in reverse both;
+  animation-delay: calc((8 - var(--ci, 0)) * 28ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rfz-warm-logo *,
+  .rfz-warm-part,
+  .rfz-warm-char {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

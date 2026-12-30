@@ -326,12 +326,27 @@ func TestPostgresConcurrencyAndIntegrity(t *testing.T) {
 			t.Fatalf("expected 400 restoring under archived parent, got %v", err)
 		}
 
-		if err := application.DB.Where("id = ?", parent.String()).Delete(&nodes.ContextNode{}).Error; err != nil {
-			t.Fatalf("hard delete parent: %v", err)
+		delErr := application.DB.Where("id = ?", parent.String()).Delete(&nodes.ContextNode{}).Error
+		if delErr == nil || !strings.Contains(delErr.Error(), "fk_node_parent_graph") || !strings.Contains(delErr.Error(), "23503") {
+			t.Fatalf("expected fk_node_parent_graph SQLSTATE 23503 to reject direct delete of parent with children, got %v", delErr)
 		}
-		_, err = nodeSvc.Restore(ctx, wsID, spaceID, graphID, childID, actor)
+		var parentCount int64
+		if err := application.DB.Model(&nodes.ContextNode{}).Where("id = ?", parent.String()).Count(&parentCount).Error; err != nil {
+			t.Fatalf("count parent after rejected delete: %v", err)
+		}
+		if parentCount != 1 {
+			t.Fatalf("expected parent to remain after rejected FK delete, got count=%d", parentCount)
+		}
+
+		// Under normal DB integrity, a missing parent row cannot be created while a child
+		// references it. Verify the service's defensive 409 Conflict mapping directly.
+		defensiveSvc := &nodes.Service{
+			Repository: missingParentNodeRepo{RepositoryInterface: nodeRepo},
+			Authz:      nodeSvc.Authz,
+		}
+		_, err = defensiveSvc.Restore(ctx, wsID, spaceID, graphID, childID, actor)
 		if !errors.As(err, &appErr) || appErr.HTTPStatus != http.StatusConflict {
-			t.Fatalf("expected 409 restoring under missing parent, got %v", err)
+			t.Fatalf("expected 409 restoring under missing parent at service boundary, got %v", err)
 		}
 
 		gAfter, err := spaceRepo.FindGraphBySpaceID(ctx, spaceID)
@@ -387,4 +402,31 @@ func TestPostgresConcurrencyAndIntegrity(t *testing.T) {
 		}
 		wg.Wait()
 	})
+
+	t.Run("concurrent_apply_p0_schema_serializes_idempotently", func(t *testing.T) {
+		var wg sync.WaitGroup
+		errs := make(chan error, 2)
+		for i := 0; i < 2; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				errs <- database.ApplyP0Schema(application.DB)
+			}()
+		}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			if err != nil {
+				t.Fatalf("concurrent ApplyP0Schema failed: %v", err)
+			}
+		}
+	})
+}
+
+type missingParentNodeRepo struct {
+	nodes.RepositoryInterface
+}
+
+func (missingParentNodeRepo) Restore(_ context.Context, _, _ uuid.UUID, _ time.Time) (*nodes.ContextNode, error) {
+	return nil, nodes.ErrParentMissing
 }

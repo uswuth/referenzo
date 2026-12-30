@@ -80,10 +80,20 @@ func Close(db *gorm.DB) error {
 	return sqlDB.Close()
 }
 
-// Migrate runs GORM AutoMigrate against PostgreSQL.
-// It must only be invoked explicitly from cmd/migrate, never on server startup.
+// Migrate runs GORM AutoMigrate against PostgreSQL followed by the idempotent
+// P0 PostgreSQL constraint/trigger/backfill migration.
+// It must only be invoked explicitly from cmd/migrate or test setup, never on server startup.
 func Migrate(db *gorm.DB, models ...any) error {
-	return db.AutoMigrate(models...)
+	if err := db.AutoMigrate(models...); err != nil {
+		return err
+	}
+	if err := ApplyP0Schema(db); err != nil {
+		return err
+	}
+	if err := ApplyObservatoryContextSpaceSchema(db); err != nil {
+		return err
+	}
+	return ApplyP7Schema(db)
 }
 
 func parseGormLogLevel(level string) gormlogger.LogLevel {

@@ -1,0 +1,141 @@
+/* ==========================================================================
+   Referenzo Custom Geometric Logo — Motion System
+   Derived strictly from the 4 modular symbol blocks:
+   stem -> loop -> bridge -> node
+   ========================================================================== */
+
+.rfz-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--md-sys-color-on-surface);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.rfz-logo--stacked {
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.rfz-logo__symbol {
+  display: block;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.rfz-logo__wordmark {
+  display: block;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+/* Base transition for micro & transition states */
+.rfz-sym-part {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 460ms var(--md-sys-spring-spatial, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    opacity 260ms var(--md-sys-spring-effects, cubic-bezier(0.2, 0, 0, 1));
+}
+
+/* Micro Hover Interaction (Navigation / Buttons) */
+.rfz-logo[data-animate="micro"]:hover .rfz-sym-node,
+.rfz-site-brand:hover .rfz-sym-node {
+  transform: translate(3px, -3px) scale(1.14);
+}
+
+.rfz-logo[data-animate="micro"]:hover .rfz-sym-bridge,
+.rfz-site-brand:hover .rfz-sym-bridge {
+  transform: translate(1.5px, 1.5px);
+}
+
+/* Reveal Animation: 4 blocks assemble into exact alignment */
+.rfz-logo[data-animate="reveal"] .rfz-sym-stem {
+  animation: rfz-in-stem 620ms cubic-bezier(0.34, 1.48, 0.64, 1) both;
+}
+.rfz-logo[data-animate="reveal"] .rfz-sym-loop {
+  animation: rfz-in-loop 660ms 90ms cubic-bezier(0.34, 1.48, 0.64, 1) both;
+}
+.rfz-logo[data-animate="reveal"] .rfz-sym-bridge {
+  animation: rfz-in-bridge 620ms 180ms cubic-bezier(0.34, 1.52, 0.64, 1) both;
+}
+.rfz-logo[data-animate="reveal"] .rfz-sym-node {
+  animation: rfz-in-node 560ms 280ms cubic-bezier(0.34, 1.65, 0.64, 1) both;
+}
+.rfz-logo[data-animate="reveal"] .rfz-wm-letter {
+  animation: rfz-wm-rise 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(200ms + var(--idx, 0) * 38ms);
+}
+
+@keyframes rfz-in-stem {
+  0% { opacity: 0; transform: translate(-14px, 10px) scaleY(0.6); }
+  100% { opacity: 1; transform: translate(0, 0) scaleY(1); }
+}
+@keyframes rfz-in-loop {
+  0% { opacity: 0; transform: translate(16px, -12px) scale(0.72); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes rfz-in-bridge {
+  0% { opacity: 0; transform: translate(14px, 14px) scale(0.5); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes rfz-in-node {
+  0% { opacity: 0; transform: translate(-8px, -14px) scale(0); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes rfz-wm-rise {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* Loading Animation: Repeating modular assembly pulse */
+.rfz-logo[data-animate="loading"] .rfz-sym-stem {
+  animation: rfz-pulse-block 1.4s ease-in-out infinite;
+}
+.rfz-logo[data-animate="loading"] .rfz-sym-loop {
+  animation: rfz-pulse-block 1.4s 0.16s ease-in-out infinite;
+}
+.rfz-logo[data-animate="loading"] .rfz-sym-bridge {
+  animation: rfz-pulse-block 1.4s 0.32s ease-in-out infinite;
+}
+.rfz-logo[data-animate="loading"] .rfz-sym-node {
+  animation: rfz-pulse-node 1.4s 0.48s ease-in-out infinite;
+}
+
+@keyframes rfz-pulse-block {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.42; transform: scale(0.92); }
+}
+@keyframes rfz-pulse-node {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(1.25); }
+}
+
+/* Outro Disassembly Sequence */
+.rfz-logo[data-animate="outro"] .rfz-sym-stem {
+  animation: rfz-in-stem 480ms cubic-bezier(0.3, 0, 0.8, 0.15) reverse both;
+}
+.rfz-logo[data-animate="outro"] .rfz-sym-loop {
+  animation: rfz-in-loop 480ms 50ms cubic-bezier(0.3, 0, 0.8, 0.15) reverse both;
+}
+.rfz-logo[data-animate="outro"] .rfz-sym-bridge {
+  animation: rfz-in-bridge 460ms 90ms cubic-bezier(0.3, 0, 0.8, 0.15) reverse both;
+}
+.rfz-logo[data-animate="outro"] .rfz-sym-node {
+  animation: rfz-in-node 420ms 120ms cubic-bezier(0.3, 0, 0.8, 0.15) reverse both;
+}
+.rfz-logo[data-animate="outro"] .rfz-wm-letter {
+  animation: rfz-wm-rise 320ms ease-in reverse both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rfz-logo *,
+  .rfz-sym-part,
+  .rfz-wm-letter {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
