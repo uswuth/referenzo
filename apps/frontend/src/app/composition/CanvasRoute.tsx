@@ -18,6 +18,7 @@ export interface CanvasRouteProps {
   /** Called when the resolved workspace/space differs so the host can sync the URL. */
   onSelectTarget: (workspaceId: string, spaceId: string) => void;
   onBack: () => void;
+  onOpenProfile?: () => void;
 }
 
 interface CanvasRouteStateProps {
@@ -58,6 +59,7 @@ export function CanvasRoute({
   onFocusNodeConsumed,
   onSelectTarget,
   onBack,
+  onOpenProfile,
 }: CanvasRouteProps) {
   const selectedWorkspaceId = useWorkspaceSelectionStore((s) => s.selectedWorkspaceId);
   const selectedSpaceId = useWorkspaceSelectionStore((s) => s.selectedSpaceId);
@@ -215,6 +217,7 @@ export function CanvasRoute({
       onFocusNodeConsumed={onFocusNodeConsumed}
       onSelectTarget={handleSelectTarget}
       onBack={onBack}
+      onOpenProfile={onOpenProfile}
     />
   );
 }

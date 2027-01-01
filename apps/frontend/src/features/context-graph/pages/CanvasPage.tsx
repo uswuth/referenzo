@@ -13,6 +13,7 @@ export interface CanvasPageProps {
   /** Called when the user switches workspace/space from the canvas chrome. */
   onSelectTarget: (workspaceId: string, spaceId: string) => void;
   onBack: () => void;
+  onOpenProfile?: () => void;
 }
 
 export function CanvasPage({
@@ -24,6 +25,7 @@ export function CanvasPage({
   onFocusNodeConsumed,
   onSelectTarget,
   onBack,
+  onOpenProfile,
 }: CanvasPageProps) {
   return (
     <ContextGraphCanvas
@@ -35,6 +37,7 @@ export function CanvasPage({
       onFocusNodeConsumed={onFocusNodeConsumed}
       onSelectTarget={onSelectTarget}
       onBack={onBack}
+      onOpenProfile={onOpenProfile}
       fullscreen
     />
   );

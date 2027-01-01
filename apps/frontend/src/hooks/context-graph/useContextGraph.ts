@@ -27,6 +27,8 @@ export function useContextGraphNodesQuery(
     queryKey: contextGraphKeys.nodes(workspaceId, spaceId, graphId),
     queryFn: ({ signal }) =>
       contextGraphApi.listNodes(workspaceId, spaceId, graphId, { limit: 500 }, { signal }),
+    staleTime: 2 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -39,6 +41,8 @@ export function useContextGraphRelationshipsQuery(
     queryKey: contextGraphKeys.relationships(workspaceId, spaceId, graphId),
     queryFn: ({ signal }) =>
       contextGraphApi.listRelationships(workspaceId, spaceId, graphId, { signal }),
+    staleTime: 2 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -52,6 +56,8 @@ export function useContextGraphDirectivesQuery(workspaceId: string, spaceId: str
         {},
         { cancelKey: `GET:directives:${spaceId}`, signal },
       ),
+    staleTime: 2 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -82,10 +88,83 @@ export function useContextGraphMutations(
           position_y: roundPosition(input.position_y),
         },
       ]),
+    onMutate: async (input) => {
+      const nodesKey = contextGraphKeys.nodes(workspaceId, spaceId, graphId);
+      const previous = queryClient.getQueryData(nodesKey);
+      const nextX = roundPosition(input.position_x);
+      const nextY = roundPosition(input.position_y);
+      // Apply the optimistic position synchronously before awaiting cancellation
+      // so the dropped node never snaps back to its previous coordinates.
+      queryClient.setQueryData(
+        nodesKey,
+        (old: Awaited<ReturnType<typeof contextGraphApi.listNodes>> | undefined) => {
+          if (!old) return old;
+          return {
+            ...old,
+            items: old.items.map((node) =>
+              node.id === input.id
+                ? { ...node, position_x: nextX, position_y: nextY }
+                : node,
+            ),
+          };
+        },
+      );
+      void queryClient.cancelQueries({ queryKey: nodesKey });
+      return { previous, nodesKey };
+    },
+    onError: (_err, _input, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(context.nodesKey, context.previous);
+      }
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: contextGraphKeys.nodes(workspaceId, spaceId, graphId),
       });
+    },
+  });
+
+  const bulkPositionsMutation = useMutation({
+    mutationFn: (inputs: UpdateNodePositionInput[]) =>
+      contextGraphApi.bulkUpdatePositions(
+        workspaceId,
+        spaceId,
+        graphId,
+        inputs.map((item) => ({
+          id: item.id,
+          position_x: roundPosition(item.position_x),
+          position_y: roundPosition(item.position_y),
+        })),
+      ),
+    onMutate: async (inputs) => {
+      const nodesKey = contextGraphKeys.nodes(workspaceId, spaceId, graphId);
+      const previous = queryClient.getQueryData(nodesKey);
+      const byId = new Map(
+        inputs.map((item) => [
+          item.id,
+          { x: roundPosition(item.position_x), y: roundPosition(item.position_y) },
+        ]),
+      );
+      queryClient.setQueryData(
+        nodesKey,
+        (old: Awaited<ReturnType<typeof contextGraphApi.listNodes>> | undefined) => {
+          if (!old) return old;
+          return {
+            ...old,
+            items: old.items.map((node) => {
+              const next = byId.get(node.id);
+              return next ? { ...node, position_x: next.x, position_y: next.y } : node;
+            }),
+          };
+        },
+      );
+      void queryClient.cancelQueries({ queryKey: nodesKey });
+      return { previous, nodesKey };
+    },
+    onError: (_err, _inputs, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(context.nodesKey, context.previous);
+      }
     },
   });
 
@@ -127,6 +206,7 @@ export function useContextGraphMutations(
 
   return {
     positionMutation,
+    bulkPositionsMutation,
     createRootMutation,
     createChildMutation,
     updateNodeMutation,

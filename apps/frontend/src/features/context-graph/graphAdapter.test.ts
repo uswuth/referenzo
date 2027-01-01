@@ -4,7 +4,7 @@ import type {
   ContextNodeDTO,
   ContextRelationshipDTO,
 } from "@/types/api/contextNodes";
-import { adaptGraphToCanvas } from "./graphAdapter";
+import { adaptGraphToCanvas, reconcileCanvasNodes } from "./graphAdapter";
 import { useContextGraphStore } from "./useContextGraphStore";
 
 const SPACE_A = "11111111-1111-4111-8111-111111111111";
@@ -167,5 +167,67 @@ describe("adaptGraphToCanvas", () => {
 
     store.clearSelection();
     expect(useContextGraphStore.getState().selectedNodeIds).toEqual([]);
+  });
+});
+
+describe("reconcileCanvasNodes", () => {
+  it("preserves React Flow measured bounds, dragging state, and object references", () => {
+    const raw = [
+      makeNode({ id: "n1", position_x: 10, position_y: 20 }),
+      makeNode({ id: "n2", position_x: 300, position_y: 40 }),
+    ];
+    const adapted = adaptGraphToCanvas({
+      spaceId: SPACE_A,
+      graphId: GRAPH_A,
+      nodes: raw,
+      relationships: [],
+      directives: DIRECTIVES,
+      showHierarchyEdges: true,
+      showSemanticEdges: true,
+      reducedMotion: false,
+    });
+
+    // Simulate React Flow populating measured bounds via applyNodeChanges.
+    const prev = adapted.nodes.map((n) => ({
+      ...n,
+      measured: { width: 252, height: 112 },
+      dragging: n.id === "n1",
+    }));
+
+    // Unchanged reconciliation returns the exact same array reference.
+    expect(reconcileCanvasNodes(prev, adapted.nodes, new Set(), new Set())).toBe(prev);
+
+    // Server refresh moves n1 and updates n2's name while n1 is protected (dragging).
+    const nextAdapted = adaptGraphToCanvas({
+      spaceId: SPACE_A,
+      graphId: GRAPH_A,
+      nodes: [
+        makeNode({ id: "n1", position_x: 999, position_y: 999 }),
+        makeNode({ id: "n2", name: "Renamed", position_x: 320, position_y: 60 }),
+      ],
+      relationships: [],
+      directives: DIRECTIVES,
+      showHierarchyEdges: true,
+      showSemanticEdges: true,
+      reducedMotion: false,
+    });
+
+    const reconciled = reconcileCanvasNodes(
+      prev,
+      nextAdapted.nodes,
+      new Set(["n2"]),
+      new Set(["n1"]),
+    );
+
+    // n1 keeps live position, measured bounds, and dragging flag while protected.
+    expect(reconciled[0].position).toEqual({ x: 10, y: 20 });
+    expect(reconciled[0].measured).toEqual({ width: 252, height: 112 });
+    expect(reconciled[0].dragging).toBe(true);
+
+    // n2 updates data/position/selection while retaining measured dimensions.
+    expect(reconciled[1].data.node.name).toBe("Renamed");
+    expect(reconciled[1].position).toEqual({ x: 320, y: 60 });
+    expect(reconciled[1].selected).toBe(true);
+    expect(reconciled[1].measured).toEqual({ width: 252, height: 112 });
   });
 });

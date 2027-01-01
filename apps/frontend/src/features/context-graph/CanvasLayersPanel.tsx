@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Input } from "@/components/ui/input";
+import { ExpressiveBadge, ExpressiveIconButton } from "@/components/expressive";
 import type { ContextNodeDTO, ContextNodeType } from "@/types/api/contextNodes";
 import type { ContextSpace } from "@/types/api/contextSpaces";
 
@@ -38,6 +38,8 @@ export interface CanvasLayersPanelProps {
   space: ContextSpace;
   nodes: ContextNodeDTO[];
   selectedNodeIds: string[];
+  /** Offsets panel below floating canvas header pill when fullscreen. */
+  offsetForHeader?: boolean;
   onSelectTarget: (workspaceId: string, spaceId: string) => void;
   onSelectNode: (node: ContextNodeDTO) => void;
   onClose: () => void;
@@ -50,6 +52,7 @@ export function CanvasLayersPanel({
   space,
   nodes,
   selectedNodeIds,
+  offsetForHeader = false,
   onSelectTarget,
   onSelectNode,
   onClose,
@@ -68,41 +71,45 @@ export function CanvasLayersPanel({
   }, [nodes, query]);
 
   return (
-    <Panel position="top-left" className="!m-3">
+    <Panel position="top-left" className={offsetForHeader ? "!mt-[4.75rem] !ml-[4.25rem]" : "!m-3.5"}>
       <aside
         aria-label="Canvas layers and spaces"
-        className="m3-surface-glass m3-surface-glass--high flex max-h-[min(30rem,calc(100dvh_-_13rem))] w-[min(17rem,calc(100vw_-_1.5rem))] flex-col overflow-hidden rounded-[var(--md-sys-shape-corner-large)] border shadow-[var(--md-sys-elevation-level-2)]"
+        className="m3-surface-glass m3-surface-glass--high m3-shape-panel flex max-h-[min(32rem,calc(100dvh_-_11.5rem))] w-[min(17.5rem,calc(100vw_-_1.75rem))] flex-col overflow-hidden bg-[var(--md-sys-color-surface-container-low)] shadow-[var(--md-sys-elevation-level-3)]"
       >
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--md-sys-color-outline-variant)] px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--md-sys-color-outline-variant)]/60 px-3.5 py-2.5">
           <div className="flex items-center gap-2">
-            <Layers className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true" />
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--md-sys-color-on-surface)]">
+            <Layers
+              className="h-4 w-4 text-[var(--md-sys-color-primary)]"
+              aria-hidden="true"
+            />
+            <h3 className="m3-type-label-medium uppercase tracking-wider text-[var(--md-sys-color-on-surface)]">
               Layers
             </h3>
-            <span className="rounded-full bg-[var(--md-sys-color-surface-container-highest)] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+            <ExpressiveBadge tone="neutral" className="m3-type-numeric">
               {nodes.length}
-            </span>
+            </ExpressiveBadge>
           </div>
-          <button
-            type="button"
+          <ExpressiveIconButton
+            variant="standard"
+            size="sm"
+            label="Hide layers panel"
             onClick={onClose}
-            aria-label="Hide layers panel"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)] hover:text-[var(--md-sys-color-on-surface)]"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </ExpressiveIconButton>
         </div>
 
-        <div className="space-y-2 border-b border-[var(--md-sys-color-outline-variant)] p-3">
-          <label className="block space-y-1">
-            <span className="block text-[10px] font-semibold uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+        <div className="space-y-2.5 border-b border-[var(--md-sys-color-outline-variant)]/60 p-3">
+          <label htmlFor="canvas-layers-workspace" className="block space-y-1">
+            <span className="m3-type-label-small block uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
               Workspace
             </span>
             <select
-              aria-label="Switch workspace"
+              id="canvas-layers-workspace"
+              name="canvas-workspace"
               value={workspaceId}
               onChange={(event) => onSelectTarget(event.target.value, "")}
-              className="h-8 w-full truncate rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-2 text-xs text-[var(--md-sys-color-on-surface)] focus-visible:border-[var(--md-sys-color-primary)] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
+              className="m3-shape-field h-9 w-full cursor-pointer truncate bg-[var(--md-sys-color-surface-container-high)] px-2.5 text-xs font-medium text-[var(--md-sys-color-on-surface)] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
             >
               {workspaces.length === 0 ? (
                 <option value={workspaceId}>{workspaceId}</option>
@@ -115,15 +122,16 @@ export function CanvasLayersPanel({
             </select>
           </label>
 
-          <label className="block space-y-1">
-            <span className="block text-[10px] font-semibold uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+          <label htmlFor="canvas-layers-space" className="block space-y-1">
+            <span className="m3-type-label-small block uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
               Context Space
             </span>
             <select
-              aria-label="Switch Context Space"
+              id="canvas-layers-space"
+              name="canvas-context-space"
               value={space.id}
               onChange={(event) => onSelectTarget(space.workspace_id, event.target.value)}
-              className="h-8 w-full truncate rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-2 text-xs text-[var(--md-sys-color-on-surface)] focus-visible:border-[var(--md-sys-color-primary)] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
+              className="m3-shape-field h-9 w-full cursor-pointer truncate bg-[var(--md-sys-color-surface-container-high)] px-2.5 text-xs font-medium text-[var(--md-sys-color-on-surface)] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
             >
               {!spaces.some((candidate) => candidate.id === space.id) ? (
                 <option value={space.id}>{space.name}</option>
@@ -138,30 +146,35 @@ export function CanvasLayersPanel({
           </label>
 
           <div className="relative">
+            <label htmlFor="canvas-layers-search" className="sr-only">
+              Search layers
+            </label>
             <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]"
+              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]"
               aria-hidden="true"
             />
-            <Input
+            <input
+              id="canvas-layers-search"
+              name="canvas-layers-search"
               type="search"
+              autoComplete="off"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search layers…"
-              aria-label="Search layers"
-              className="h-8 rounded-[var(--md-sys-shape-corner-small)] pl-8 pr-2.5 text-xs"
+              className="m3-shape-button h-9 w-full bg-[var(--md-sys-color-surface-container-high)] pr-3 pl-8.5 text-xs text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
             />
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+        <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {filteredNodes.length === 0 ? (
-            <p className="px-2.5 py-4 text-center text-[11px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+            <p className="px-3 py-5 text-center text-[11px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
               {nodes.length === 0
                 ? "No nodes in this Context Space yet."
                 : "No layers match your search."}
             </p>
           ) : (
-            <ul className="space-y-0.5" aria-label="Graph nodes">
+            <ul className="space-y-1" aria-label="Graph nodes">
               {filteredNodes.map((node) => {
                 const meta = NODE_TYPE_META[node.node_type] ?? {
                   label: node.node_type,
@@ -175,25 +188,25 @@ export function CanvasLayersPanel({
                       type="button"
                       onClick={() => onSelectNode(node)}
                       aria-pressed={isSelected}
-                      className={`flex w-full items-center gap-2 rounded-[var(--md-sys-shape-corner-small)] px-2 py-1.5 text-left transition-colors ${
+                      className={`m3-shape-nav-item flex w-full cursor-pointer items-center gap-2.5 px-2.5 py-2 text-left transition-colors duration-[var(--md-sys-motion-duration-short)] ${
                         isSelected
                           ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-                          : "text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)]"
+                          : "text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                       }`}
                     >
                       <span
                         aria-hidden="true"
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--md-sys-shape-corner-extra-small)] ${
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] ${
                           node.is_master_node
                             ? "bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]"
-                            : "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                            : "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
                         }`}
                       >
                         <Icon className="h-3.5 w-3.5" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium">{node.name}</span>
-                        <span className="block truncate font-mono text-[10px] opacity-70">
+                        <span className="block truncate text-xs font-semibold">{node.name}</span>
+                        <span className="block truncate text-[10px] opacity-75">
                           {node.is_master_node ? "Master" : meta.label}
                           {node.status === "archived" ? " · archived" : ""}
                         </span>

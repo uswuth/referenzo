@@ -109,7 +109,7 @@ export function NodeFormDialog({
 
   const description =
     mode === "edit"
-      ? "Updates node content with optimistic concurrency (expected_node_version)."
+      ? "Updates node content and version metadata."
       : mode === "create-child" && parentNode
         ? `Creates a containment child under "${parentNode.name}". Hierarchy is distinct from semantic relationships.`
         : "Creates a new root node in this Context Space graph.";
@@ -179,7 +179,7 @@ export function NodeFormDialog({
               >
                 Slug{" "}
                 <span className="font-normal text-[var(--md-sys-color-on-surface-variant)]">
-                  (optional)
+                  {mode === "edit" ? "(read-only)" : "(optional)"}
                 </span>
               </label>
               <Input
@@ -189,6 +189,11 @@ export function NodeFormDialog({
                 className="font-mono text-xs"
                 {...form.register("slug")}
               />
+              {mode === "edit" ? (
+                <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                  Slugs cannot be changed after creation.
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">

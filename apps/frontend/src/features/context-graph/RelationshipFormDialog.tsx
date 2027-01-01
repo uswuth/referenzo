@@ -21,6 +21,7 @@ export interface RelationshipFormDialogProps {
   open: boolean;
   nodes: ContextNodeDTO[];
   initialSourceId?: string;
+  initialTargetId?: string;
   pending?: boolean;
   errorMessage?: string | null;
   onOpenChange: (open: boolean) => void;
@@ -39,6 +40,7 @@ export function RelationshipFormDialog({
   open,
   nodes,
   initialSourceId,
+  initialTargetId,
   pending = false,
   errorMessage,
   onOpenChange,
@@ -49,7 +51,9 @@ export function RelationshipFormDialog({
     defaultValues: {
       source_node_id: initialSourceId || nodes[0]?.id || "",
       target_node_id:
-        nodes.find((n) => n.id !== (initialSourceId || nodes[0]?.id))?.id || "",
+        initialTargetId && initialTargetId !== initialSourceId
+          ? initialTargetId
+          : nodes.find((n) => n.id !== (initialSourceId || nodes[0]?.id))?.id || "",
       relationship_type: "depends_on",
       label: "",
     },
@@ -58,14 +62,17 @@ export function RelationshipFormDialog({
   useEffect(() => {
     if (!open) return;
     const defaultSource = initialSourceId || nodes[0]?.id || "";
-    const defaultTarget = nodes.find((n) => n.id !== defaultSource)?.id || "";
+    const defaultTarget =
+      initialTargetId && initialTargetId !== defaultSource
+        ? initialTargetId
+        : nodes.find((n) => n.id !== defaultSource)?.id || "";
     form.reset({
       source_node_id: defaultSource,
       target_node_id: defaultTarget,
       relationship_type: "depends_on",
       label: "",
     });
-  }, [open, initialSourceId, nodes, form]);
+  }, [open, initialSourceId, initialTargetId, nodes, form]);
 
   const sourceId =
     useWatch({ control: form.control, name: "source_node_id" }) ?? "";
@@ -103,7 +110,7 @@ export function RelationshipFormDialog({
                   shouldDirty: true,
                 })
               }
-              className="flex h-10 w-full rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3 text-sm text-[var(--md-sys-color-on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
+              className="flex h-11 w-full rounded-[18px] bg-[var(--md-sys-color-surface-container-high)] px-4 text-sm text-[var(--md-sys-color-on-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
             >
               {nodes.map((n) => (
                 <option key={n.id} value={n.id}>
@@ -131,7 +138,7 @@ export function RelationshipFormDialog({
                   { shouldDirty: true },
                 )
               }
-              className="flex h-10 w-full rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3 text-sm text-[var(--md-sys-color-on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
+              className="flex h-11 w-full rounded-[18px] bg-[var(--md-sys-color-surface-container-high)] px-4 text-sm text-[var(--md-sys-color-on-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
             >
               {REL_TYPE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -157,7 +164,7 @@ export function RelationshipFormDialog({
                   shouldDirty: true,
                 })
               }
-              className="flex h-10 w-full rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3 text-sm text-[var(--md-sys-color-on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
+              className="flex h-11 w-full rounded-[18px] bg-[var(--md-sys-color-surface-container-high)] px-4 text-sm text-[var(--md-sys-color-on-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
             >
               {nodes.map((n) => (
                 <option key={n.id} value={n.id}>
