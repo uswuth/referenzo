@@ -5,11 +5,14 @@ import (
 
 	"referenzo/backend/internal/modules/contextspaces/access"
 	"referenzo/backend/internal/modules/contextspaces/assets"
+	"referenzo/backend/internal/modules/contextspaces/contextpacks"
 	"referenzo/backend/internal/modules/contextspaces/directives"
 	"referenzo/backend/internal/modules/contextspaces/mcptools"
 	"referenzo/backend/internal/modules/contextspaces/nodes"
+	"referenzo/backend/internal/modules/contextspaces/pipeline"
 	"referenzo/backend/internal/modules/contextspaces/proposals"
 	"referenzo/backend/internal/modules/contextspaces/provenance"
+	"referenzo/backend/internal/modules/contextspaces/receipts"
 	"referenzo/backend/internal/modules/contextspaces/relationships"
 	"referenzo/backend/internal/modules/contextspaces/retrieval"
 	"referenzo/backend/internal/modules/contextspaces/spaces"
@@ -42,6 +45,9 @@ func RegisterBeans() error {
 		access.RegisterBeans,
 		proposals.RegisterBeans,
 		retrieval.RegisterBeans,
+		contextpacks.RegisterBeans,
+		pipeline.RegisterBeans,
+		receipts.RegisterBeans,
 		mcptools.RegisterBeans,
 	} {
 		if err := register(); err != nil {

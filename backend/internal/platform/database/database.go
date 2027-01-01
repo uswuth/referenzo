@@ -93,7 +93,13 @@ func Migrate(db *gorm.DB, models ...any) error {
 	if err := ApplyObservatoryContextSpaceSchema(db); err != nil {
 		return err
 	}
-	return ApplyP7Schema(db)
+	if err := ApplyP7Schema(db); err != nil {
+		return err
+	}
+	if err := ApplyContextPacksSchema(db); err != nil {
+		return err
+	}
+	return ApplyDeliveryReceiptsSchema(db)
 }
 
 func parseGormLogLevel(level string) gormlogger.LogLevel {

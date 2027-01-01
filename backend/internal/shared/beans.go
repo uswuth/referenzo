@@ -85,5 +85,10 @@ const (
 	BeanContextProposalRouter         = "contextspaces.proposal_router"
 	BeanContextRetrievalService       = "contextspaces.retrieval_service"
 	BeanContextRetrievalController    = "contextspaces.retrieval_controller"
+	BeanContextPackRepository         = "contextspaces.pack_repository"
+	BeanContextPackService            = "contextspaces.pack_service"
+	BeanContextPackController         = "contextspaces.pack_controller"
+	BeanContextPipelineService        = "contextspaces.pipeline_service"
+	BeanContextReceiptWriter          = "contextspaces.receipt_writer"
 	BeanContextMcpToolsRegistrar      = "contextspaces.mcp_tools_registrar"
 )

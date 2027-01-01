@@ -5,6 +5,7 @@ import (
 
 	"referenzo/backend/internal/modules/contextspaces/access"
 	"referenzo/backend/internal/modules/contextspaces/assets"
+	"referenzo/backend/internal/modules/contextspaces/contextpacks"
 	"referenzo/backend/internal/modules/contextspaces/directives"
 	"referenzo/backend/internal/modules/contextspaces/nodes"
 	"referenzo/backend/internal/modules/contextspaces/proposals"
@@ -29,6 +30,7 @@ type Router struct {
 	AccessRouter           *access.Router            `di.inject:"contextspaces.access_router"`
 	ProposalsRouter        *proposals.Router         `di.inject:"contextspaces.proposal_router"`
 	RetrievalController    *retrieval.Controller     `di.inject:"contextspaces.retrieval_controller"`
+	ContextPacksController *contextpacks.Controller  `di.inject:"contextspaces.pack_controller"`
 }
 
 // RegisterRoutes composes child submodule routers under the shared workspace prefix.
@@ -68,5 +70,8 @@ func (r *Router) RegisterRoutes(api fiber.Router, authMiddleware fiber.Handler) 
 		group.Post("/:spaceId/retrieve", r.RetrievalController.Retrieve)
 		group.Get("/:spaceId/retrievals", r.RetrievalController.ListDecisions)
 		group.Get("/:spaceId/retrievals/:retrievalId", r.RetrievalController.GetDecision)
+	}
+	if r.ContextPacksController != nil {
+		r.ContextPacksController.RegisterRoutes(group.Group("/:spaceId/context-packs"))
 	}
 }
