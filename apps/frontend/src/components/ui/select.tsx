@@ -14,14 +14,14 @@ export function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        "flex h-10 w-full items-center justify-between gap-2 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/70 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--md-sys-color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-45",
+        "flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[18px] bg-[var(--md-sys-color-surface-container-high)] px-4 text-sm font-medium text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/70 transition-[background-color,border-radius,box-shadow] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-spring-effects)] hover:bg-[var(--md-sys-color-surface-container-highest)] focus-visible:rounded-[var(--md-sys-shape-corner-full)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] data-[state=open]:rounded-[var(--md-sys-shape-corner-full)] data-[state=open]:ring-2 data-[state=open]:ring-[var(--md-sys-color-primary)] disabled:cursor-not-allowed disabled:opacity-45",
         className,
       )}
       {...props}
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDown className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
+        <ChevronDown className="h-4 w-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -38,13 +38,13 @@ export function SelectContent({
       <SelectPrimitive.Content
         position={position}
         className={cn(
-          "m3-surface-glass m3-surface-glass--high relative z-50 min-w-[8rem] overflow-hidden rounded-[var(--md-sys-shape-corner-small)] border text-[var(--md-sys-color-on-surface)] shadow-[var(--md-sys-elevation-level-3)]",
-          position === "popper" && "mt-1",
+          "m3-surface-glass m3-surface-glass--high relative z-50 min-w-[10rem] overflow-hidden rounded-[var(--md-sys-shape-corner-extra-large)] bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] shadow-[var(--md-sys-elevation-level-3)]",
+          position === "popper" && "mt-1.5",
           className,
         )}
         {...props}
       >
-        <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>
+        <SelectPrimitive.Viewport className="space-y-0.5 p-2">{children}</SelectPrimitive.Viewport>
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );
@@ -58,14 +58,14 @@ export function SelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        "relative flex w-full cursor-pointer select-none items-center rounded-[var(--md-sys-shape-corner-extra-small)] py-1.5 pl-8 pr-3 text-xs outline-none focus:bg-[var(--md-sys-color-secondary-container)] focus:text-[var(--md-sys-color-on-secondary-container)] data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
+        "relative flex w-full cursor-pointer select-none items-center rounded-[var(--md-sys-shape-corner-full)] py-2 pl-9 pr-3.5 text-sm font-medium outline-none transition-colors focus:bg-[var(--md-sys-color-secondary-container)] focus:text-[var(--md-sys-color-on-secondary-container)] data-[state=checked]:bg-[var(--md-sys-color-secondary-container)]/60 data-[state=checked]:font-semibold data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
         className,
       )}
       {...props}
     >
-      <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+      <span className="absolute left-3 flex h-4 w-4 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
-          <Check className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)]" />
+          <Check className="h-4 w-4 text-[var(--md-sys-color-primary)]" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

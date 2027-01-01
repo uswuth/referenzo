@@ -2,6 +2,8 @@
 @import "lenis/dist/lenis.css";
 @import "./styles/m3/m3-expressive-tokens.css";
 @import "./styles/m3/referenzo-tokens.css";
+@import "./styles/m3/m3-foundations.css";
+@import "./styles/m3/m3-composition.css";
 
 * {
   border-color: var(--md-sys-color-outline-variant);

@@ -1,0 +1,165 @@
+/* ==========================================================================
+   Material 3 Expressive — Layout Composition Patterns (R1 Addendum)
+   Authoritative responsive layout recipes built on a 12-column CSS Grid.
+   Asymmetry is intentional and grid-anchored — never random positioning.
+   ========================================================================== */
+
+/* Base 12-column asymmetric canvas */
+.m3-comp-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--md-sys-space-4);
+  align-items: stretch;
+}
+
+@media (min-width: 1024px) {
+  .m3-comp-grid {
+    gap: var(--md-sys-space-5);
+  }
+}
+
+/* 1. Editorial Hero — 8 / 4 unequal split on desktop, stacked on narrow */
+.m3-comp-editorial-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--md-sys-space-4);
+}
+
+@media (min-width: 1024px) {
+  .m3-comp-editorial-hero {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    gap: var(--md-sys-space-5);
+  }
+}
+
+/* 2. Asymmetric Bento — varied spans, heights, and visual weights */
+.m3-comp-bento {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: var(--md-sys-space-4);
+}
+
+@media (min-width: 768px) {
+  .m3-comp-bento {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .m3-comp-bento {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--md-sys-space-5);
+  }
+}
+
+.m3-comp-bento__primary {
+  grid-column: span 1 / span 1;
+}
+.m3-comp-bento__feature {
+  grid-column: span 1 / span 1;
+}
+.m3-comp-bento__supporting {
+  grid-column: span 1 / span 1;
+}
+.m3-comp-bento__wide {
+  grid-column: span 1 / span 1;
+}
+
+@media (min-width: 768px) {
+  .m3-comp-bento__primary {
+    grid-column: span 6 / span 6;
+  }
+  .m3-comp-bento__feature {
+    grid-column: span 4 / span 4;
+  }
+  .m3-comp-bento__supporting {
+    grid-column: span 2 / span 2;
+  }
+  .m3-comp-bento__wide {
+    grid-column: span 6 / span 6;
+  }
+}
+
+@media (min-width: 1024px) {
+  .m3-comp-bento__primary {
+    grid-column: span 7 / span 7;
+  }
+  .m3-comp-bento__feature {
+    grid-column: span 5 / span 5;
+  }
+  .m3-comp-bento__supporting {
+    grid-column: span 4 / span 4;
+  }
+  .m3-comp-bento__wide {
+    grid-column: span 8 / span 8;
+  }
+}
+
+/* 3. Split Feature — primary work surface + contextual side region */
+.m3-comp-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--md-sys-space-4);
+}
+
+@media (min-width: 1024px) {
+  .m3-comp-split {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    gap: var(--md-sys-space-6);
+    align-items: start;
+  }
+}
+
+/* 4. Expressive Collection — rhythmic unequal rhythm for Space/Directive covers */
+.m3-comp-collection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--md-sys-space-4);
+}
+
+@media (min-width: 640px) {
+  .m3-comp-collection {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .m3-comp-collection {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--md-sys-space-5);
+  }
+  .m3-comp-collection > .m3-comp-collection__lead {
+    grid-column: span 7 / span 7;
+  }
+  .m3-comp-collection > .m3-comp-collection__item {
+    grid-column: span 5 / span 5;
+  }
+  .m3-comp-collection > .m3-comp-collection__third {
+    grid-column: span 4 / span 4;
+  }
+}
+
+/* 5. Floating Action Region — pill toolbar paired with expressive FAB anchor */
+.m3-comp-floating-region {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--md-sys-space-3);
+  padding: var(--md-sys-space-2);
+  border-radius: var(--md-sys-shape-role-toolbar);
+}
+
+/* 6. Contained Information Group — tonal grouping without border clutter */
+.m3-comp-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-sys-space-2);
+  padding: var(--md-sys-space-3);
+  border-radius: var(--md-sys-shape-role-card-expressive);
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+.m3-comp-group__item {
+  padding: var(--md-sys-space-3) var(--md-sys-space-4);
+  border-radius: var(--md-sys-shape-role-field);
+  background-color: var(--md-sys-color-surface-container);
+}

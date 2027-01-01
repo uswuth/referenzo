@@ -1,0 +1,260 @@
+/* ==========================================================================
+   Material 3 Expressive — Foundations Utilities (R1)
+   Provides semantic typography, tonal surface, role-based shape, elevation,
+   and focus/state-layer utilities backed strictly by --md-sys-* tokens.
+   Zero hardcoded colors. Non-overshooting easing on border-radius.
+   ========================================================================== */
+
+/* ---------- Typography Roles ---------- */
+.m3-type-display-hero {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: var(--md-sys-typescale-display-hero-size);
+  line-height: var(--md-sys-typescale-display-hero-line-height);
+  letter-spacing: var(--md-sys-typescale-display-hero-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-display-weight);
+}
+
+.m3-type-display-large {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: var(--md-sys-typescale-display-large-size);
+  line-height: var(--md-sys-typescale-display-large-line-height);
+  letter-spacing: var(--md-sys-typescale-display-large-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-display-weight);
+}
+
+.m3-type-display-medium {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: var(--md-sys-typescale-display-medium-size);
+  line-height: var(--md-sys-typescale-display-medium-line-height);
+  letter-spacing: var(--md-sys-typescale-display-medium-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-display-weight);
+}
+
+.m3-type-headline-large {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: var(--md-sys-typescale-headline-large-size);
+  line-height: var(--md-sys-typescale-headline-large-line-height);
+  letter-spacing: var(--md-sys-typescale-headline-large-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-headline-weight);
+}
+
+.m3-type-headline-medium {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: var(--md-sys-typescale-headline-medium-size);
+  line-height: var(--md-sys-typescale-headline-medium-line-height);
+  letter-spacing: var(--md-sys-typescale-headline-medium-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-headline-weight);
+}
+
+.m3-type-headline-small {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: var(--md-sys-typescale-headline-small-size);
+  line-height: var(--md-sys-typescale-headline-small-line-height);
+  letter-spacing: var(--md-sys-typescale-headline-small-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-headline-weight);
+}
+
+.m3-type-title-large {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-title-large-size);
+  line-height: var(--md-sys-typescale-title-large-line-height);
+  letter-spacing: var(--md-sys-typescale-title-large-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-title-weight);
+}
+
+.m3-type-title-medium {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-title-medium-size);
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+  letter-spacing: var(--md-sys-typescale-title-medium-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-title-weight);
+}
+
+.m3-type-title-small {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-title-small-size);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+  letter-spacing: var(--md-sys-typescale-title-small-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-title-weight);
+}
+
+.m3-type-body-large {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  letter-spacing: var(--md-sys-typescale-body-large-tracking);
+  font-weight: 400;
+}
+
+.m3-type-body-medium {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+  font-weight: 400;
+}
+
+.m3-type-body-small {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+  letter-spacing: var(--md-sys-typescale-body-small-tracking);
+  font-weight: 400;
+}
+
+.m3-type-label-large {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-label-weight);
+}
+
+.m3-type-label-medium {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+  letter-spacing: var(--md-sys-typescale-label-medium-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-label-weight);
+}
+
+.m3-type-label-small {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-label-small-size);
+  line-height: var(--md-sys-typescale-label-small-line-height);
+  letter-spacing: var(--md-sys-typescale-label-small-tracking);
+  font-weight: var(--md-sys-typescale-emphasized-label-weight);
+}
+
+.m3-type-mono {
+  font-family: var(--md-ref-typeface-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.m3-type-numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Tonal Surface Ladder (Hierarchy without border clutter) ---------- */
+.m3-surface {
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-surface-lowest {
+  background-color: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-surface-low {
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-surface-container {
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-surface-high {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-surface-highest {
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-surface-expressive {
+  background-image: var(--md-sys-gradient-expressive);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.m3-surface-floating {
+  background-color: var(--rfz-glass-surface-high);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--rfz-glass-border);
+  box-shadow: var(--md-sys-elevation-floating);
+  -webkit-backdrop-filter: blur(var(--rfz-glass-blur));
+  backdrop-filter: blur(var(--rfz-glass-blur));
+}
+
+/* ---------- Semantic Shape Roles ---------- */
+.m3-shape-chip { border-radius: var(--md-sys-shape-role-chip); }
+.m3-shape-field { border-radius: var(--md-sys-shape-role-field); }
+.m3-shape-menu { border-radius: var(--md-sys-shape-role-menu); }
+.m3-shape-card { border-radius: var(--md-sys-shape-role-card); }
+.m3-shape-card-expressive { border-radius: var(--md-sys-shape-role-card-expressive); }
+.m3-shape-panel { border-radius: var(--md-sys-shape-role-panel); }
+.m3-shape-fab { border-radius: var(--md-sys-shape-role-fab); }
+.m3-shape-button { border-radius: var(--md-sys-shape-role-button); }
+.m3-shape-toolbar { border-radius: var(--md-sys-shape-role-toolbar); }
+.m3-shape-dialog { border-radius: var(--md-sys-shape-role-dialog); }
+.m3-shape-sheet { border-radius: var(--md-sys-shape-role-sheet); }
+.m3-shape-badge { border-radius: var(--md-sys-shape-role-badge); }
+.m3-shape-nav-item { border-radius: var(--md-sys-shape-role-nav-item); }
+.m3-shape-hero { border-radius: var(--md-sys-shape-role-hero); }
+
+/* ---------- Shared Interactive State Layer & Focus Ring ---------- */
+.m3-interactive {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    background-color var(--md-sys-motion-duration-short) var(--md-sys-spring-effects),
+    color var(--md-sys-motion-duration-short) var(--md-sys-spring-effects),
+    box-shadow var(--md-sys-motion-duration-short) var(--md-sys-spring-effects),
+    border-radius var(--md-sys-motion-duration-medium) var(--md-sys-ease-shape),
+    transform var(--md-sys-motion-duration-short) var(--md-sys-spring-spatial-fast);
+}
+
+.m3-interactive::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--md-sys-motion-duration-short) var(--md-sys-spring-effects);
+  z-index: 0;
+}
+
+.m3-interactive:hover::after {
+  opacity: var(--md-sys-state-hover-opacity);
+}
+
+.m3-interactive:focus-visible::after {
+  opacity: var(--md-sys-state-focus-opacity);
+}
+
+.m3-interactive:active::after {
+  opacity: var(--md-sys-state-pressed-opacity);
+}
+
+.m3-interactive:focus-visible,
+.m3-focus-ring:focus-visible {
+  outline: var(--md-sys-focus-ring-width) solid var(--md-sys-color-focus-ring);
+  outline-offset: var(--md-sys-focus-ring-offset);
+}
+
+.m3-interactive[disabled],
+.m3-interactive[aria-disabled="true"] {
+  pointer-events: none;
+  opacity: var(--md-sys-state-disabled-content-opacity);
+}
+
+/* ---------- Reduced Motion Safety ---------- */
+[data-reduced-motion="true"] .m3-interactive,
+[data-reduced-motion="true"] .m3-interactive::after {
+  transition-duration: 120ms !important;
+  transition-timing-function: linear !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduced-motion="false"]) .m3-interactive,
+  :root:not([data-reduced-motion="false"]) .m3-interactive::after {
+    transition-duration: 120ms !important;
+    transition-timing-function: linear !important;
+  }
+}

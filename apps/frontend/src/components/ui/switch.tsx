@@ -14,7 +14,7 @@ function Switch({
       data-slot="switch"
       data-size={size}
       className={cn(
-        "peer group/switch relative inline-flex shrink-0 cursor-pointer items-center rounded-[var(--md-sys-shape-corner-full)] border-2 border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-highest)] outline-none transition-[background-color,border-color] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-spring-effects)] after:absolute after:-inset-x-2 after:-inset-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-40 data-[state=checked]:border-[var(--md-sys-color-primary)] data-[state=checked]:bg-[var(--md-sys-color-primary)] data-[size=default]:h-7 data-[size=default]:w-12 data-[size=sm]:h-5 data-[size=sm]:w-9",
+        "peer group/switch relative inline-flex shrink-0 cursor-pointer items-center rounded-[var(--md-sys-shape-corner-full)] border-2 border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-highest)] outline-none transition-[background-color,border-color] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-spring-effects)] after:absolute after:-inset-x-2 after:-inset-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-40 data-[state=checked]:border-transparent data-[state=checked]:bg-[var(--md-sys-color-primary)] data-[size=default]:h-7 data-[size=default]:w-12 data-[size=sm]:h-5 data-[size=sm]:w-9",
         className,
       )}
       {...props}
