@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   getProposalTargetId,
   summarizeProposalPayload,
-} from "@/features/proposals/utils/queryKeys";
+} from "@/lib/proposals/proposalPayload";
 import {
   proposalDecisionInputSchema,
   proposalPageSchema,

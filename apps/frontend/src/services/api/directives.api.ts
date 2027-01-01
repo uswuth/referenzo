@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { apiRequest, type RequestOptions } from "@/lib/api";
-import { contextNodeSchema } from "@/lib/contextGraphApi";
+import { contextNodeSchema } from "@/types/api/contextNodes";
 import {
   directiveSchema,
   type CreateDirectiveInput,

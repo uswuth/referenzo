@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ReactFlowProvider } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import type { ContextNodeDTO } from "@/lib/contextGraphApi";
+import type { ContextNodeDTO } from "@/types/api/contextNodes";
 import { ContextGraphNode } from "./ContextGraphNode";
 
 const SAMPLE_NODE: ContextNodeDTO = {

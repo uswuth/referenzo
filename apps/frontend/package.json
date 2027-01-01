@@ -7,6 +7,7 @@
     "dev": "vp dev",
     "build": "tsc -b && vp build",
     "lint": "vp lint",
+    "arch:check": "node scripts/check-architecture.mjs",
     "preview": "vp preview",
     "storybook": "node scripts/storybook.mjs",
     "build-storybook": "node scripts/storybook.mjs build"

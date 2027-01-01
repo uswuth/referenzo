@@ -2,7 +2,7 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { Crown, FileText, GitBranch, Layers, Shield, Sparkles } from "lucide-react";
 import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
-import type { ContextNodeType } from "@/lib/contextGraphApi";
+import type { ContextNodeType } from "@/types/api/contextNodes";
 import type { ContextCanvasNode } from "./types";
 
 const NODE_TYPE_META: Record<

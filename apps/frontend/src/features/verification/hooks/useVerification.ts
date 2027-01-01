@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { contextGraphApi } from "@/lib/contextGraphApi";
+import { contextGraphKeys } from "@/hooks/context-graph/queryKeys";
+import { contextGraphApi } from "@/services/api/contextGraph.api";
 import { verificationApi } from "@/services/api/verification.api";
 import type {
   DecideVerificationInput,
@@ -32,7 +33,7 @@ export function useVerificationAllNodes(
   enabled: boolean,
 ) {
   return useQuery({
-    queryKey: ["context-graph", "nodes", workspaceId, spaceId, graphId, "verification"],
+    queryKey: contextGraphKeys.nodeVerification(workspaceId, spaceId, graphId),
     queryFn: ({ signal }) =>
       contextGraphApi.listNodes(
         workspaceId,
@@ -74,7 +75,7 @@ function useInvalidateVerification(
         queryKey: verificationKeys.history(workspaceId, spaceId, graphId, nodeId),
       }),
       queryClient.invalidateQueries({
-        queryKey: ["context-graph", "nodes", workspaceId, spaceId, graphId],
+        queryKey: contextGraphKeys.nodes(workspaceId, spaceId, graphId),
       }),
     ]);
   };

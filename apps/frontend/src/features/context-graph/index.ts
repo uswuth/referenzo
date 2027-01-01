@@ -1,6 +1,6 @@
 export { ContextGraphCanvas, type ContextGraphCanvasProps } from "./ContextGraphCanvas";
+export { CanvasPage, type CanvasPageProps } from "./pages/CanvasPage";
 export { adaptGraphToCanvas } from "./graphAdapter";
-export { contextGraphKeys } from "./queryKeys";
 export { useContextGraphStore } from "./useContextGraphStore";
 export type {
   AdaptedGraphResult,

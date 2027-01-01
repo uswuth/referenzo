@@ -14,3 +14,15 @@ export const createWorkspaceInputSchema = z.object({
 });
 
 export type CreateWorkspaceInput = z.infer<typeof createWorkspaceInputSchema>;
+
+export const workspaceSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  description: z.string().optional(),
+  owner_id: z.string().optional(),
+  my_role: z.string(),
+  created_at: z.string(),
+  updated_at: z.string().optional(),
+});
+export type WorkspaceSummary = z.infer<typeof workspaceSummarySchema>;

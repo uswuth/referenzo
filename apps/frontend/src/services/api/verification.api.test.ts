@@ -11,7 +11,7 @@ import {
   formatVerificationAction,
   isVerificationStale,
   normalizeVerificationState,
-} from "@/features/verification/utils/queryKeys";
+} from "@/lib/verification/verificationState";
 
 const mockApiRequest = vi.fn();
 

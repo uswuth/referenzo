@@ -26,10 +26,4 @@ export {
   useDecideVerification,
 } from "./hooks/useVerification";
 export { useVerificationStore } from "./store/useVerificationStore";
-export {
-  verificationKeys,
-  isVerificationStale,
-  normalizeVerificationState,
-  formatVerificationAction,
-  VERIFICATION_STATE_META,
-} from "./utils/queryKeys";
+export { verificationKeys } from "./utils/queryKeys";

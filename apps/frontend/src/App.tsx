@@ -6,15 +6,16 @@ import {
   FolderKanban,
   Laptop,
   LogOut,
+  Network,
   Radio,
   Settings,
   UserCircle,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { ContextSpacesWorkspace } from "@/app/composition/ContextSpacesWorkspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AuthPage } from "@/features/auth/AuthPage";
-import { ContextSpacesPage } from "@/features/context-spaces";
 import { DesktopAuthControl } from "@/features/desktop-auth/DesktopAuthControl";
 import { DesktopConsentPage } from "@/features/desktop-auth/DesktopConsentPage";
 import { InspectorPanel } from "@/features/InspectorPanel";
@@ -26,19 +27,34 @@ import { SessionsPage } from "@/features/sessions/SessionsPage";
 import { AppearanceSettingsPanel } from "@/features/settings/AppearanceSettingsPanel";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
 import { api, cancelPendingRequests } from "@/lib/api";
+import type { ContextSpace } from "@/types/api/contextSpaces";
 import { DESKTOP_CONSENT_PATH } from "@/lib/desktopAuthApi";
 import { isDesktopAuthAvailable } from "@/lib/desktopAuthBridge";
 import { getPlatformInfo } from "@/lib/platform";
 import { isSiteRoute, SiteShell } from "@/site/shared/SiteShell";
 import { applyAppearanceToDocument, useAppearanceStore } from "@/store/useAppearanceStore";
 import { useInspectorStore, type DashboardTab } from "@/store/useInspectorStore";
+import { useWorkspaceSelectionStore } from "@/store/useWorkspaceSelectionStore";
+
+const CANVAS_ROUTE = "/app/canvas";
+
+function isCanvasTarget(path: string): boolean {
+  return path === CANVAS_ROUTE || path.startsWith(`${CANVAS_ROUTE}?`);
+}
+
+const LazyCanvasRoute = lazy(() =>
+  import("@/app/composition/CanvasRoute").then((m) => ({ default: m.CanvasRoute })),
+);
+
+type NavItemId = DashboardTab | "canvas";
 
 const NAV_ITEMS: Array<{
-  id: DashboardTab;
+  id: NavItemId;
   label: string;
   shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
+  { id: "canvas", label: "Canvas", shortLabel: "Canvas", icon: Network },
   { id: "context-spaces", label: "Context Spaces", shortLabel: "Spaces", icon: FolderKanban },
   { id: "overview", label: "Overview", shortLabel: "Home", icon: Activity },
   { id: "observatory", label: "Observatory", shortLabel: "Agents", icon: Radio },
@@ -52,30 +68,62 @@ export default function App() {
   const queryClient = useQueryClient();
   const activeTab = useInspectorStore((state) => state.activeTab);
   const setActiveTab = useInspectorStore((state) => state.setActiveTab);
+  const selectedWorkspaceId = useWorkspaceSelectionStore((state) => state.selectedWorkspaceId);
+  const selectedSpaceId = useWorkspaceSelectionStore((state) => state.selectedSpaceId);
+  const setSelectedWorkspaceId = useWorkspaceSelectionStore((state) => state.setSelectedWorkspaceId);
+  const setSelectedSpaceId = useWorkspaceSelectionStore((state) => state.setSelectedSpaceId);
   const appearance = useAppearanceStore();
-  useSmoothScroll();
 
-  const [pathname, setPathname] = useState(() =>
-    typeof window !== "undefined" ? window.location.pathname : "/",
+  const [locationPath, setLocationPath] = useState(() =>
+    typeof window !== "undefined"
+      ? `${window.location.pathname}${window.location.search}`
+      : "/",
   );
+  const [pendingCanvasFocusNodeId, setPendingCanvasFocusNodeId] = useState<string | null>(null);
+  const queryIndex = locationPath.indexOf("?");
+  const pathname = queryIndex >= 0 ? locationPath.slice(0, queryIndex) : locationPath;
+  const search = queryIndex >= 0 ? locationPath.slice(queryIndex) : "";
+  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const onCanvasRoute = normalizedPath === CANVAS_ROUTE;
+  useSmoothScroll(!onCanvasRoute);
 
   useEffect(() => {
     applyAppearanceToDocument(appearance);
   }, [appearance]);
 
   useEffect(() => {
-    const onPopState = () => setPathname(window.location.pathname);
+    const onPopState = () => {
+      const nextPath = `${window.location.pathname}${window.location.search}`;
+      setLocationPath(nextPath);
+      if (!isCanvasTarget(nextPath)) {
+        setPendingCanvasFocusNodeId(null);
+      }
+    };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
   const navigate = (nextPath: string) => {
-    if (typeof window !== "undefined" && window.location.pathname !== nextPath) {
+    if (typeof window === "undefined") return;
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+    if (currentPath !== nextPath) {
+      if (!isCanvasTarget(nextPath)) {
+        setPendingCanvasFocusNodeId(null);
+      }
       cancelPendingRequests();
       window.history.pushState({}, "", nextPath);
-      setPathname(nextPath);
+      setLocationPath(nextPath);
     }
   };
+
+  const replaceLocation = useCallback((nextPath: string) => {
+    if (typeof window === "undefined") return;
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+    if (currentPath !== nextPath) {
+      window.history.replaceState({}, "", nextPath);
+      setLocationPath(nextPath);
+    }
+  }, []);
 
   const selectTab = (id: DashboardTab) => {
     if (activeTab !== id) {
@@ -84,10 +132,45 @@ export default function App() {
     }
   };
 
+  const openCanvas = (space?: ContextSpace, focusNodeId?: string) => {
+    setPendingCanvasFocusNodeId(focusNodeId ?? null);
+    const workspaceId = space?.workspace_id ?? selectedWorkspaceId;
+    const spaceId = space?.id ?? selectedSpaceId;
+    if (space) {
+      setSelectedWorkspaceId(space.workspace_id);
+      setSelectedSpaceId(space.id);
+    }
+    const params = new URLSearchParams();
+    if (workspaceId) params.set("workspace", workspaceId);
+    if (spaceId) params.set("space", spaceId);
+    const query = params.toString();
+    navigate(query ? `${CANVAS_ROUTE}?${query}` : CANVAS_ROUTE);
+  };
+
+  const handleCanvasTargetChange = useCallback(
+    (workspaceId: string, spaceId: string) => {
+      const params = new URLSearchParams({ workspace: workspaceId });
+      if (spaceId) params.set("space", spaceId);
+      replaceLocation(`${CANVAS_ROUTE}?${params.toString()}`);
+    },
+    [replaceLocation],
+  );
+
+  const handleCanvasFocusConsumed = useCallback(() => {
+    setPendingCanvasFocusNodeId(null);
+  }, []);
+
+  const backToDashboard = () => {
+    selectTab("context-spaces");
+    navigate("/app");
+  };
+
   const onSiteRoute = isSiteRoute(pathname);
-  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const isKnownRoute =
-    onSiteRoute || normalizedPath === "/app" || normalizedPath === DESKTOP_CONSENT_PATH;
+    onSiteRoute ||
+    normalizedPath === "/app" ||
+    onCanvasRoute ||
+    normalizedPath === DESKTOP_CONSENT_PATH;
 
   const meQuery = useQuery({
     queryKey: ["me"],
@@ -183,6 +266,32 @@ export default function App() {
     );
   }
 
+  if (onCanvasRoute) {
+    const canvasParams = new URLSearchParams(search);
+    return (
+      <Suspense
+        fallback={
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex min-h-screen items-center justify-center bg-[var(--md-sys-color-surface)] font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]"
+          >
+            Loading Canvas…
+          </div>
+        }
+      >
+        <LazyCanvasRoute
+          workspaceId={canvasParams.get("workspace") ?? ""}
+          spaceId={canvasParams.get("space") ?? ""}
+          focusNodeId={pendingCanvasFocusNodeId ?? undefined}
+          onFocusNodeConsumed={handleCanvasFocusConsumed}
+          onSelectTarget={handleCanvasTargetChange}
+          onBack={backToDashboard}
+        />
+      </Suspense>
+    );
+  }
+
   const backendOnline = Boolean(healthQuery.data && !healthQuery.error);
   const dbOnline = healthQuery.data?.database === "connected";
 
@@ -242,13 +351,19 @@ export default function App() {
 
         <nav aria-label="Primary navigation" className="flex-1 space-y-1">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            const active = activeTab === id;
+            const active = id !== "canvas" && activeTab === id;
             return (
               <button
                 key={id}
                 type="button"
                 aria-current={active ? "page" : undefined}
-                onClick={() => selectTab(id)}
+                onClick={() => {
+                  if (id === "canvas") {
+                    openCanvas();
+                  } else {
+                    selectTab(id);
+                  }
+                }}
                 className={`flex h-11 w-full items-center gap-3 rounded-[var(--md-sys-shape-corner-full)] px-4 text-sm transition-[background-color,color] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-spring-effects)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] ${
                   active
                     ? "bg-[var(--md-sys-color-secondary-container)] font-semibold text-[var(--md-sys-color-on-secondary-container)]"
@@ -304,7 +419,9 @@ export default function App() {
             <AppearanceSettingsPanel />
           </div>
         ) : null}
-        {activeTab === "context-spaces" ? <ContextSpacesPage /> : null}
+        {activeTab === "context-spaces" ? (
+          <ContextSpacesWorkspace onOpenCanvas={openCanvas} />
+        ) : null}
         {activeTab === "overview" ? (
           <div className="mx-auto max-w-5xl">
             <OverviewPanel
@@ -340,14 +457,20 @@ export default function App() {
         className="m3-surface-glass m3-surface-glass--high fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t px-1 py-1.5 md:hidden"
       >
         {NAV_ITEMS.map(({ id, shortLabel, label, icon: Icon }) => {
-          const active = activeTab === id;
+          const active = id !== "canvas" && activeTab === id;
           return (
             <button
               key={id}
               type="button"
               aria-label={label}
               aria-current={active ? "page" : undefined}
-              onClick={() => selectTab(id)}
+              onClick={() => {
+                if (id === "canvas") {
+                  openCanvas();
+                } else {
+                  selectTab(id);
+                }
+              }}
               className="flex min-w-[58px] flex-1 flex-col items-center justify-center gap-1 rounded-[var(--md-sys-shape-corner-medium)] px-1 py-1 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
             >
               <span

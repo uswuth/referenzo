@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { formatApiError } from "@/lib/api";
-import type { ContextNodeDTO } from "@/lib/contextGraphApi";
-import type { ContextSpace } from "@/lib/contextSpacesApi";
+import type { ContextNodeDTO } from "@/types/api/contextNodes";
+import type { ContextSpace } from "@/types/api/contextSpaces";
+import { normalizeVerificationState } from "@/lib/verification/verificationState";
 import type { VerificationQueueItemDTO } from "@/types/api/verification";
 import {
   VerificationDecisionDialog,
@@ -29,7 +30,6 @@ import {
   useVerificationQueue,
 } from "../hooks/useVerification";
 import { useVerificationStore } from "../store/useVerificationStore";
-import { normalizeVerificationState } from "../utils/queryKeys";
 
 export interface VerificationPageProps {
   workspaceId: string;

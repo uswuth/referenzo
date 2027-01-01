@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
+import type { DirectiveDTO } from "@/types/api/directives";
 import type {
-  ContextDirectiveDTO,
   ContextNodeDTO,
   ContextRelationshipDTO,
-} from "@/lib/contextGraphApi";
+} from "@/types/api/contextNodes";
 import { adaptGraphToCanvas } from "./graphAdapter";
 import { useContextGraphStore } from "./useContextGraphStore";
 
@@ -47,7 +47,7 @@ function makeNode(overrides: Partial<ContextNodeDTO>): ContextNodeDTO {
   };
 }
 
-const DIRECTIVES: ContextDirectiveDTO[] = [
+const DIRECTIVES: DirectiveDTO[] = [
   {
     id: DIR_1,
     context_space_id: SPACE_A,
@@ -89,6 +89,7 @@ describe("adaptGraphToCanvas", () => {
     });
 
     expect(result.nodes).toHaveLength(2);
+    expect(result.nodes[0].data.node.is_master_node).toBe(true);
     expect(result.nodes[0].data.directiveName).toBe("Architecture");
     expect(result.edges).toHaveLength(1);
     expect(result.edges[0].data?.kind).toBe("hierarchy");

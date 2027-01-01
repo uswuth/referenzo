@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useWorkspacesQuery } from "@/hooks/workspaces/useWorkspaces";
 import {
   observatoryApi,
   type ActivityQueryFilters,
@@ -24,11 +25,7 @@ export function ObservatoryPage() {
   const [activeSubTab, setActiveSubTab] = useState<ObservatoryTab>("agents");
   const [activityFilters, setActivityFilters] = useState<Omit<ActivityQueryFilters, "cursor">>({});
 
-  const workspacesQuery = useQuery({
-    queryKey: ["workspaces"],
-    queryFn: ({ signal }) => observatoryApi.listWorkspaces({ signal }),
-    staleTime: 5 * 60 * 1000,
-  });
+  const workspacesQuery = useWorkspacesQuery();
 
   const workspaces = workspacesQuery.data ?? [];
   const activeWorkspaceId = selectedWorkspaceId || workspaces[0]?.id || "";

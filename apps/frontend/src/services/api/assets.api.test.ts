@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { formatByteSize } from "@/features/assets/utils/queryKeys";
+import { formatByteSize } from "@/lib/assets/formatByteSize";
 import { assetSchema, createAssetInputSchema } from "@/types/api/assets";
 
 const VALID_SHA =

@@ -8,8 +8,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { formatByteSize } from "@/lib/assets/formatByteSize";
 import type { AssetDTO } from "@/types/api/assets";
-import { formatByteSize } from "../utils/queryKeys";
 
 export interface AssetCardProps {
   asset: AssetDTO;

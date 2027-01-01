@@ -7,8 +7,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getProposalTargetId } from "@/lib/proposals/proposalPayload";
 import type { ProposalDTO } from "@/types/api/proposals";
-import { getProposalTargetId } from "../utils/queryKeys";
 
 export interface ProposalCardProps {
   proposal: ProposalDTO;

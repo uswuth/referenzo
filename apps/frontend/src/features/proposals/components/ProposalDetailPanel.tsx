@@ -16,11 +16,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type { ProposalDTO } from "@/types/api/proposals";
 import {
   getProposalTargetId,
   summarizeProposalPayload,
-} from "../utils/queryKeys";
+} from "@/lib/proposals/proposalPayload";
+import type { ProposalDTO } from "@/types/api/proposals";
 
 export interface ProposalDetailPanelProps {
   proposal: ProposalDTO;

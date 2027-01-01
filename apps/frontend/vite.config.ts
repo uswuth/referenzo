@@ -16,6 +16,10 @@ export default defineConfig({
         },
       ],
       "vite-plus/prefer-vite-plus-imports": "error",
+      "referenzo-arch/no-shared-to-domain": "error",
+      "referenzo-arch/no-deep-feature-import": "error",
+      "referenzo-arch/no-types-to-runtime": "error",
+      "referenzo-arch/no-direct-transport": "error",
     },
     options: {
       typeAware: true,
@@ -25,6 +29,10 @@ export default defineConfig({
       {
         name: "vite-plus",
         specifier: "vite-plus/oxlint-plugin",
+      },
+      {
+        name: "referenzo-arch",
+        specifier: "./lint/architecture-plugin.js",
       },
     ],
   },

@@ -1,10 +1,10 @@
 import type { Edge, Node } from "@xyflow/react";
+import type { DirectiveDTO } from "@/types/api/directives";
 import type {
-  ContextDirectiveDTO,
   ContextNodeDTO,
   ContextRelationshipDTO,
   RelationshipType,
-} from "@/lib/contextGraphApi";
+} from "@/types/api/contextNodes";
 
 export type ContextCanvasNodeData = {
   [key: string]: unknown;
@@ -30,5 +30,5 @@ export interface AdaptedGraphResult {
   nodes: ContextCanvasNode[];
   edges: ContextCanvasEdge[];
   rejectedRelationshipCount: number;
-  directiveMap: Map<string, ContextDirectiveDTO>;
+  directiveMap: Map<string, DirectiveDTO>;
 }

@@ -1,4 +1,4 @@
-export { ContextSpacesPage } from "./ContextSpacesPage";
+export { ContextSpacesPage, type ContextSpacesPageProps } from "./ContextSpacesPage";
 export { ContextSpaceCard, type ContextSpaceCardProps } from "./ContextSpaceCard";
 export {
   ContextSpaceFormDialog,
@@ -8,5 +8,3 @@ export {
   ContextSpaceDetailPanel,
   type ContextSpaceDetailPanelProps,
 } from "./ContextSpaceDetailPanel";
-export { contextSpacesKeys } from "./queryKeys";
-export { useContextSpacesStore } from "./useContextSpacesStore";

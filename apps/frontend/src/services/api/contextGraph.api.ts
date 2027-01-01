@@ -1,16 +1,17 @@
 import { apiRequest, type RequestOptions } from "@/lib/api";
 import {
+  bulkPositionsResultSchema,
+  contextNodePageSchema,
   contextNodeSchema,
   contextRelationshipSchema,
-} from "@/lib/contextGraphApi";
-import type {
-  CreateNodeInput,
-  CreateRelationshipInput,
-  UpdateNodeInput,
-  UpdateRelationshipInput,
+  type CreateNodeInput,
+  type CreateRelationshipInput,
+  type NodePositionUpdate,
+  type UpdateNodeInput,
+  type UpdateRelationshipInput,
 } from "@/types/api/contextNodes";
 
-function graphBase(
+function graphBasePath(
   workspaceId: string,
   spaceId: string,
   graphId: string,
@@ -28,7 +29,56 @@ function compact<T extends Record<string, unknown>>(obj: T): Partial<T> {
   return out;
 }
 
-export const contextNodesApi = {
+export const contextGraphApi = {
+  listNodes: (
+    workspaceId: string,
+    spaceId: string,
+    graphId: string,
+    params: { includeArchived?: boolean; limit?: number; offset?: number } = {},
+    options?: RequestOptions,
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.includeArchived) qs.set("include_archived", "true");
+    qs.set("limit", String(params.limit ?? 500));
+    qs.set("offset", String(params.offset ?? 0));
+    return apiRequest(
+      "GET",
+      `${graphBasePath(workspaceId, spaceId, graphId)}/nodes?${qs.toString()}`,
+      contextNodePageSchema,
+      undefined,
+      { cancelKey: `GET:graph-nodes:${graphId}`, ...options },
+    );
+  },
+
+  bulkUpdatePositions: (
+    workspaceId: string,
+    spaceId: string,
+    graphId: string,
+    nodes: NodePositionUpdate[],
+    options?: RequestOptions,
+  ) =>
+    apiRequest(
+      "PATCH",
+      `${graphBasePath(workspaceId, spaceId, graphId)}/nodes/positions`,
+      bulkPositionsResultSchema,
+      { nodes },
+      options,
+    ),
+
+  listRelationships: (
+    workspaceId: string,
+    spaceId: string,
+    graphId: string,
+    options?: RequestOptions,
+  ) =>
+    apiRequest(
+      "GET",
+      `${graphBasePath(workspaceId, spaceId, graphId)}/relationships`,
+      contextRelationshipSchema.array(),
+      undefined,
+      { cancelKey: `GET:graph-relationships:${graphId}`, ...options },
+    ),
+
   createRoot: (
     workspaceId: string,
     spaceId: string,
@@ -38,7 +88,7 @@ export const contextNodesApi = {
   ) =>
     apiRequest(
       "POST",
-      `${graphBase(workspaceId, spaceId, graphId)}/nodes`,
+      `${graphBasePath(workspaceId, spaceId, graphId)}/nodes`,
       contextNodeSchema,
       compact(input),
       options,
@@ -54,7 +104,7 @@ export const contextNodesApi = {
   ) =>
     apiRequest(
       "POST",
-      `${graphBase(workspaceId, spaceId, graphId)}/nodes/${encodeURIComponent(parentId)}/children`,
+      `${graphBasePath(workspaceId, spaceId, graphId)}/nodes/${encodeURIComponent(parentId)}/children`,
       contextNodeSchema,
       compact(input),
       options,
@@ -70,7 +120,7 @@ export const contextNodesApi = {
   ) =>
     apiRequest(
       "PATCH",
-      `${graphBase(workspaceId, spaceId, graphId)}/nodes/${encodeURIComponent(nodeId)}`,
+      `${graphBasePath(workspaceId, spaceId, graphId)}/nodes/${encodeURIComponent(nodeId)}`,
       contextNodeSchema,
       input,
       options,
@@ -85,7 +135,7 @@ export const contextNodesApi = {
   ) =>
     apiRequest(
       "DELETE",
-      `${graphBase(workspaceId, spaceId, graphId)}/nodes/${encodeURIComponent(nodeId)}`,
+      `${graphBasePath(workspaceId, spaceId, graphId)}/nodes/${encodeURIComponent(nodeId)}`,
       contextNodeSchema,
       undefined,
       options,
@@ -100,7 +150,7 @@ export const contextNodesApi = {
   ) =>
     apiRequest(
       "POST",
-      `${graphBase(workspaceId, spaceId, graphId)}/relationships`,
+      `${graphBasePath(workspaceId, spaceId, graphId)}/relationships`,
       contextRelationshipSchema,
       compact(input),
       options,
@@ -116,7 +166,7 @@ export const contextNodesApi = {
   ) =>
     apiRequest(
       "PATCH",
-      `${graphBase(workspaceId, spaceId, graphId)}/relationships/${encodeURIComponent(relId)}`,
+      `${graphBasePath(workspaceId, spaceId, graphId)}/relationships/${encodeURIComponent(relId)}`,
       contextRelationshipSchema,
       input,
       options,
@@ -131,7 +181,7 @@ export const contextNodesApi = {
   ) =>
     apiRequest(
       "DELETE",
-      `${graphBase(workspaceId, spaceId, graphId)}/relationships/${encodeURIComponent(relId)}`,
+      `${graphBasePath(workspaceId, spaceId, graphId)}/relationships/${encodeURIComponent(relId)}`,
       contextRelationshipSchema,
       undefined,
       options,

@@ -1,17 +1,6 @@
 import { z } from "zod";
 import { apiRequest, type RequestOptions } from "@/lib/api";
 
-export const workspaceSummarySchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  slug: z.string(),
-  description: z.string().optional(),
-  owner_id: z.string().optional(),
-  my_role: z.string(),
-  created_at: z.string(),
-  updated_at: z.string().optional(),
-});
-
 export const registeredAgentSchema = z.object({
   id: z.string(),
   workspace_id: z.string(),
@@ -162,7 +151,6 @@ export const sseAgentEventSchema = z.object({
   error_message: z.string().optional(),
 });
 
-export type WorkspaceSummary = z.infer<typeof workspaceSummarySchema>;
 export type RegisteredAgent = z.infer<typeof registeredAgentSchema>;
 export type AgentConnection = z.infer<typeof agentConnectionSchema>;
 export type RequestOutcome = z.infer<typeof requestOutcomeSchema>;
@@ -200,9 +188,6 @@ function buildQuery(filters: ActivityQueryFilters): string {
 }
 
 export const observatoryApi = {
-  listWorkspaces: (options?: RequestOptions) =>
-    apiRequest("GET", "/workspaces", z.array(workspaceSummarySchema), undefined, options),
-
   listAgents: (workspaceId: string, options?: RequestOptions) =>
     apiRequest(
       "GET",

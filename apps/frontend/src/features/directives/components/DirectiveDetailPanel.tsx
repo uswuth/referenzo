@@ -8,7 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type { ContextNodeDTO } from "@/lib/contextGraphApi";
+import type { ContextNodeDTO } from "@/types/api/contextNodes";
 import type {
   DirectiveDTO,
   UpdateMasterNodeInput,

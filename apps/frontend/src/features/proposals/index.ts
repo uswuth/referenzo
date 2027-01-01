@@ -16,8 +16,4 @@ export {
   type ProposalsPageProps,
 } from "./pages/ProposalsPage";
 export { useProposalsStore } from "./store/useProposalsStore";
-export {
-  getProposalTargetId,
-  proposalsKeys,
-  summarizeProposalPayload,
-} from "./utils/queryKeys";
+export { proposalsKeys } from "./utils/queryKeys";

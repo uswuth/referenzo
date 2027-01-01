@@ -18,10 +18,14 @@ export function scrollToTopInstant(): void {
   ScrollTrigger.update();
 }
 
-export function useSmoothScroll(): void {
+export function useSmoothScroll(enabled = true): void {
   const reducedMotion = useAppearanceStore((state) => state.reducedMotion);
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
     const prefersReduced =
       reducedMotion ||
       (typeof window !== "undefined" &&
@@ -55,5 +59,5 @@ export function useSmoothScroll(): void {
       gsap.ticker.remove(onTick);
       lenis.destroy();
     };
-  }, [reducedMotion]);
+  }, [enabled, reducedMotion]);
 }

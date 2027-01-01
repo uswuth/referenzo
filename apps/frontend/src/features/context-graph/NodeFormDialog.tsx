@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { ContextNodeDTO, ContextNodeType } from "@/lib/contextGraphApi";
+import type { ContextNodeDTO, ContextNodeType } from "@/types/api/contextNodes";
 import {
   createNodeInputSchema,
   type CreateNodeInput,

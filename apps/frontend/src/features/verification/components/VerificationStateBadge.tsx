@@ -1,7 +1,10 @@
 import { AlertTriangle, CheckCircle2, Clock, FileEdit, Ban } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import {
+  VERIFICATION_STATE_META,
+  isVerificationStale,
+} from "@/lib/verification/verificationState";
 import type { VerificationState } from "@/types/api/verification";
-import { VERIFICATION_STATE_META, isVerificationStale } from "../utils/queryKeys";
 
 export interface VerificationStateBadgeProps {
   state: VerificationState;

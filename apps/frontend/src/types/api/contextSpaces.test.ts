@@ -3,7 +3,7 @@ import {
   contextSpaceSchema,
   createContextSpaceInputSchema,
   updateContextSpaceInputSchema,
-} from "./contextSpacesApi";
+} from "@/types/api/contextSpaces";
 
 const validSpace = {
   id: "11111111-1111-4111-8111-111111111111",

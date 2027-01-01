@@ -20,17 +20,17 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatApiError } from "@/lib/api";
-import type {
-  VerificationQueueProvenanceDTO,
-  VerificationRecordDTO,
-  VerificationState,
-} from "@/types/api/verification";
 import {
   formatVerificationAction,
   isVerificationStale,
   normalizeVerificationState,
   VERIFICATION_STATE_META,
-} from "../utils/queryKeys";
+} from "@/lib/verification/verificationState";
+import type {
+  VerificationQueueProvenanceDTO,
+  VerificationRecordDTO,
+  VerificationState,
+} from "@/types/api/verification";
 import type { VerificationDialogAction } from "./VerificationDecisionDialog";
 import { VerificationStateBadge } from "./VerificationStateBadge";
 

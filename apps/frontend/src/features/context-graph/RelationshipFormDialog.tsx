@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { ContextNodeDTO, RelationshipType } from "@/lib/contextGraphApi";
+import type { ContextNodeDTO, RelationshipType } from "@/types/api/contextNodes";
 import {
   createRelationshipInputSchema,
   type CreateRelationshipInput,

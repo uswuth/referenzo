@@ -11,7 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { formatApiError } from "@/lib/api";
-import type { ContextSpace } from "@/lib/contextSpacesApi";
+import type { ContextSpace } from "@/types/api/contextSpaces";
 import type { AssetDTO } from "@/types/api/assets";
 import { AssetCard } from "../components/AssetCard";
 import { AssetFormDialog } from "../components/AssetFormDialog";

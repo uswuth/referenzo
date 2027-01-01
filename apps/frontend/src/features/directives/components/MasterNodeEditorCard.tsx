@@ -13,7 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatApiError } from "@/lib/api";
-import type { ContextNodeDTO } from "@/lib/contextGraphApi";
+import type { ContextNodeDTO } from "@/types/api/contextNodes";
 import type {
   InheritancePolicy,
   UpdateMasterNodeInput,

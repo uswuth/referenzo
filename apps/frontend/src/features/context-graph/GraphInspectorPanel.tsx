@@ -1,23 +1,25 @@
 import { Archive, Crown, Link2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { DirectiveDTO } from "@/types/api/directives";
 import type {
-  ContextDirectiveDTO,
   ContextNodeDTO,
   ContextRelationshipDTO,
-} from "@/lib/contextGraphApi";
-import type { ContextSpace } from "@/lib/contextSpacesApi";
+} from "@/types/api/contextNodes";
+import type { ContextSpace } from "@/types/api/contextSpaces";
 
 export interface GraphInspectorPanelProps {
   space: ContextSpace;
   selectedNodes: ContextNodeDTO[];
   selectedEdge: ContextRelationshipDTO | null;
-  directiveMap: Map<string, ContextDirectiveDTO>;
+  directiveMap: Map<string, DirectiveDTO>;
   totalNodeCount: number;
   totalEdgeCount: number;
   rejectedRelationshipCount: number;
   readOnly?: boolean;
   mutating?: boolean;
+  /** Floats over the canvas as a self-contained panel instead of docking in a split layout. */
+  floating?: boolean;
   onClearSelection: () => void;
   onClose: () => void;
   onEditNode?: (node: ContextNodeDTO) => void;
@@ -37,6 +39,7 @@ export function GraphInspectorPanel({
   rejectedRelationshipCount,
   readOnly = false,
   mutating = false,
+  floating = false,
   onClearSelection,
   onClose,
   onEditNode,
@@ -53,7 +56,11 @@ export function GraphInspectorPanel({
   return (
     <aside
       aria-label="Graph inspector"
-      className="m3-surface-glass m3-surface-glass--low flex h-full w-full flex-col border-t bg-[var(--md-sys-color-surface-container-low)] lg:w-[var(--rfz-inspector-width)] lg:min-w-[var(--rfz-inspector-min-width)] lg:max-w-[var(--rfz-inspector-max-width)] lg:border-t-0 lg:border-l"
+      className={
+        floating
+          ? "m3-surface-glass m3-surface-glass--high pointer-events-auto flex h-full max-h-full w-full flex-col overflow-hidden rounded-[var(--md-sys-shape-corner-large)] border bg-[var(--md-sys-color-surface-container-low)] shadow-[var(--md-sys-elevation-level-2)]"
+          : "m3-surface-glass m3-surface-glass--low flex h-full w-full flex-col border-t bg-[var(--md-sys-color-surface-container-low)] lg:w-[var(--rfz-inspector-width)] lg:min-w-[var(--rfz-inspector-min-width)] lg:max-w-[var(--rfz-inspector-max-width)] lg:border-t-0 lg:border-l"
+      }
     >
       <div className="flex items-center justify-between gap-2 border-b border-[var(--md-sys-color-outline-variant)] px-4 py-3">
         <h3 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">

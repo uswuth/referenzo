@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { contextGraphKeys } from "@/features/context-graph";
+import { contextGraphKeys } from "@/hooks/context-graph/queryKeys";
 import { directivesApi } from "@/services/api/directives.api";
 import type {
   CreateDirectiveInput,

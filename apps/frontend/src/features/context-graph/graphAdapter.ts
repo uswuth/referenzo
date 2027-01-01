@@ -1,8 +1,8 @@
+import type { DirectiveDTO } from "@/types/api/directives";
 import type {
-  ContextDirectiveDTO,
   ContextNodeDTO,
   ContextRelationshipDTO,
-} from "@/lib/contextGraphApi";
+} from "@/types/api/contextNodes";
 import type {
   AdaptedGraphResult,
   ContextCanvasEdge,
@@ -27,7 +27,7 @@ export function adaptGraphToCanvas(params: {
   graphId: string;
   nodes: ContextNodeDTO[];
   relationships: ContextRelationshipDTO[];
-  directives: ContextDirectiveDTO[];
+  directives: DirectiveDTO[];
   showHierarchyEdges: boolean;
   showSemanticEdges: boolean;
   reducedMotion: boolean;
@@ -43,7 +43,7 @@ export function adaptGraphToCanvas(params: {
     reducedMotion,
   } = params;
 
-  const directiveMap = new Map<string, ContextDirectiveDTO>();
+  const directiveMap = new Map<string, DirectiveDTO>();
   for (const directive of directives) {
     if (directive.context_space_id === spaceId && directive.graph_id === graphId) {
       directiveMap.set(directive.id, directive);

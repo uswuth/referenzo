@@ -1,6 +1,5 @@
 import "@xyflow/react/dist/style.css";
 import "./context-graph.css";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Background,
   BackgroundVariant,
@@ -8,31 +7,34 @@ import {
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
+  useReactFlow,
   type EdgeTypes,
   type NodeTypes,
   type OnSelectionChangeParams,
   type Viewport,
 } from "@xyflow/react";
-import { AlertCircle, ArrowLeft, Layers, Link2, Plus } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { AlertCircle, ArrowLeft, ChevronRight, Layers, Link2, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  useContextGraphDirectivesQuery,
+  useContextGraphMutations,
+  useContextGraphNodesQuery,
+  useContextGraphRelationshipsQuery,
+} from "@/hooks/context-graph/useContextGraph";
+import { useFocusNodeRequest } from "@/hooks/context-graph/useFocusNodeRequest";
 import { formatApiError } from "@/lib/api";
-import { contextGraphApi, type ContextNodeDTO } from "@/lib/contextGraphApi";
-import type { ContextSpace } from "@/lib/contextSpacesApi";
-import { contextNodesApi } from "@/services/api/contextNodes.api";
+import type { ContextNodeDTO } from "@/types/api/contextNodes";
+import type { ContextSpace } from "@/types/api/contextSpaces";
 import { useAppearanceStore } from "@/store/useAppearanceStore";
-import type {
-  CreateNodeInput,
-  CreateRelationshipInput,
-} from "@/types/api/contextNodes";
+import { CanvasLayersPanel, type CanvasLayersWorkspace } from "./CanvasLayersPanel";
 import { CanvasToolbar } from "./CanvasToolbar";
 import { ContextGraphEdge } from "./ContextGraphEdge";
 import { ContextGraphNode } from "./ContextGraphNode";
 import { adaptGraphToCanvas } from "./graphAdapter";
 import { GraphInspectorPanel } from "./GraphInspectorPanel";
 import { NodeFormDialog } from "./NodeFormDialog";
-import { contextGraphKeys } from "./queryKeys";
 import { RelationshipFormDialog } from "./RelationshipFormDialog";
 import type { ContextCanvasEdge, ContextCanvasNode } from "./types";
 import { useContextGraphStore } from "./useContextGraphStore";
@@ -50,11 +52,32 @@ export interface ContextGraphCanvasProps {
   workspaceId: string;
   space: ContextSpace;
   onBack: () => void;
+  /** Renders the canvas edge-to-edge for the dedicated Canvas page route. */
+  fullscreen?: boolean;
+  /** Workspace list used by the fullscreen layer/space switcher. */
+  workspaces?: CanvasLayersWorkspace[];
+  /** Context Spaces available in the current workspace. */
+  spaces?: ContextSpace[];
+  /** One-shot node focus request owned by the app composition layer. */
+  focusNodeId?: string;
+  onFocusNodeConsumed?: () => void;
+  /** Called when the user switches workspace/space from the canvas chrome. */
+  onSelectTarget?: (workspaceId: string, spaceId: string) => void;
 }
 
-function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCanvasProps) {
-  const queryClient = useQueryClient();
+function ContextGraphCanvasInner({
+  workspaceId,
+  space,
+  onBack,
+  fullscreen = false,
+  workspaces = [],
+  spaces = [],
+  focusNodeId,
+  onFocusNodeConsumed,
+  onSelectTarget,
+}: ContextGraphCanvasProps) {
   const reducedMotion = useAppearanceStore((s) => s.reducedMotion);
+  const reactFlow = useReactFlow<ContextCanvasNode, ContextCanvasEdge>();
 
   const selectedNodeIds = useContextGraphStore((s) => s.selectedNodeIds);
   const selectedEdgeId = useContextGraphStore((s) => s.selectedEdgeId);
@@ -80,126 +103,31 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
     sourceId: string;
   }>({ open: false, sourceId: "" });
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [layersOpen, setLayersOpen] = useState(
+    () => typeof window === "undefined" || window.innerWidth >= 768,
+  );
 
   const graphId = space.graph.id;
   const isArchivedSpace = space.status === "archived";
+  const workspaceName = workspaces.find((workspace) => workspace.id === workspaceId)?.name;
 
-  const nodesQuery = useQuery({
-    queryKey: contextGraphKeys.nodes(workspaceId, space.id, graphId),
-    queryFn: ({ signal }) =>
-      contextGraphApi.listNodes(workspaceId, space.id, graphId, { limit: 500 }, { signal }),
-  });
+  // Context Graphs are keyed per space (see wrapper), so mount clears stale selection state.
+  useEffect(() => {
+    clearSelection();
+  }, [clearSelection]);
 
-  const relsQuery = useQuery({
-    queryKey: contextGraphKeys.relationships(workspaceId, space.id, graphId),
-    queryFn: ({ signal }) =>
-      contextGraphApi.listRelationships(workspaceId, space.id, graphId, { signal }),
-  });
-
-  const directivesQuery = useQuery({
-    queryKey: contextGraphKeys.directives(workspaceId, space.id),
-    queryFn: ({ signal }) =>
-      contextGraphApi.listDirectives(workspaceId, space.id, { signal }),
-  });
-
-  const positionMutation = useMutation({
-    mutationFn: (node: ContextCanvasNode) =>
-      contextGraphApi.bulkUpdatePositions(workspaceId, space.id, graphId, [
-        {
-          id: node.id,
-          position_x: Math.round(node.position.x * 100) / 100,
-          position_y: Math.round(node.position.y * 100) / 100,
-        },
-      ]),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: contextGraphKeys.nodes(workspaceId, space.id, graphId),
-      });
-    },
-  });
-
-  const invalidateGraph = useCallback(() => {
-    void Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: contextGraphKeys.nodes(workspaceId, space.id, graphId),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: contextGraphKeys.relationships(workspaceId, space.id, graphId),
-      }),
-    ]);
-  }, [queryClient, workspaceId, space.id, graphId]);
-
-  const nodeCreateRootMutation = useMutation({
-    mutationFn: (input: CreateNodeInput) =>
-      contextNodesApi.createRoot(workspaceId, space.id, graphId, input),
-    onSuccess: (created) => {
-      setDialogError(null);
-      setNodeDialog({ open: false, mode: "create-root", parentNode: null, targetNode: null });
-      setSelection([created.id], null);
-      invalidateGraph();
-    },
-    onError: (err) => setDialogError(formatApiError(err)),
-  });
-
-  const nodeCreateChildMutation = useMutation({
-    mutationFn: ({ parentId, input }: { parentId: string; input: CreateNodeInput }) =>
-      contextNodesApi.createChild(workspaceId, space.id, graphId, parentId, input),
-    onSuccess: (created) => {
-      setDialogError(null);
-      setNodeDialog({ open: false, mode: "create-root", parentNode: null, targetNode: null });
-      setSelection([created.id], null);
-      invalidateGraph();
-    },
-    onError: (err) => setDialogError(formatApiError(err)),
-  });
-
-  const nodeUpdateMutation = useMutation({
-    mutationFn: ({ nodeId, input }: { nodeId: string; input: CreateNodeInput & { expected_node_version: number } }) =>
-      contextNodesApi.update(workspaceId, space.id, graphId, nodeId, {
-        node_type: input.node_type,
-        name: input.name,
-        summary: input.summary,
-        description: input.description,
-        inheritance_policy: input.inheritance_policy,
-        expected_node_version: input.expected_node_version,
-      }),
-    onSuccess: () => {
-      setDialogError(null);
-      setNodeDialog({ open: false, mode: "create-root", parentNode: null, targetNode: null });
-      invalidateGraph();
-    },
-    onError: (err) => setDialogError(formatApiError(err)),
-  });
-
-  const nodeArchiveMutation = useMutation({
-    mutationFn: (nodeId: string) =>
-      contextNodesApi.archive(workspaceId, space.id, graphId, nodeId),
-    onSuccess: () => {
-      clearSelection();
-      invalidateGraph();
-    },
-  });
-
-  const relCreateMutation = useMutation({
-    mutationFn: (input: CreateRelationshipInput) =>
-      contextNodesApi.createRelationship(workspaceId, space.id, graphId, input),
-    onSuccess: (created) => {
-      setDialogError(null);
-      setRelDialog({ open: false, sourceId: "" });
-      setSelection([], `rel:${created.id}`);
-      invalidateGraph();
-    },
-    onError: (err) => setDialogError(formatApiError(err)),
-  });
-
-  const relDeleteMutation = useMutation({
-    mutationFn: (relId: string) =>
-      contextNodesApi.deleteRelationship(workspaceId, space.id, graphId, relId),
-    onSuccess: () => {
-      clearSelection();
-      invalidateGraph();
-    },
-  });
+  const nodesQuery = useContextGraphNodesQuery(workspaceId, space.id, graphId);
+  const relsQuery = useContextGraphRelationshipsQuery(workspaceId, space.id, graphId);
+  const directivesQuery = useContextGraphDirectivesQuery(workspaceId, space.id);
+  const {
+    positionMutation,
+    createRootMutation: nodeCreateRootMutation,
+    createChildMutation: nodeCreateChildMutation,
+    updateNodeMutation: nodeUpdateMutation,
+    archiveNodeMutation: nodeArchiveMutation,
+    createRelationshipMutation: relCreateMutation,
+    deleteRelationshipMutation: relDeleteMutation,
+  } = useContextGraphMutations(workspaceId, space.id, graphId);
 
   const anyMutating =
     nodeCreateRootMutation.isPending ||
@@ -309,7 +237,11 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
   const handleNodeDragStop = useCallback(
     (_event: unknown, node: ContextCanvasNode) => {
       if (space.status === "archived") return;
-      positionMutation.mutate(node);
+      positionMutation.mutate({
+        id: node.id,
+        position_x: node.position.x,
+        position_y: node.position.y,
+      });
     },
     [positionMutation, space.status],
   );
@@ -320,13 +252,113 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
     void directivesQuery.refetch();
   }, [nodesQuery, relsQuery, directivesQuery]);
 
+  const openCreateRootNode = useCallback(() => {
+    setDialogError(null);
+    setNodeDialog({
+      open: true,
+      mode: "create-root",
+      parentNode: null,
+      targetNode: null,
+    });
+  }, []);
+
+  const focusNode = useCallback(
+    (node: ContextNodeDTO) => {
+      setSelection([node.id], null);
+      setInspectorOpen(true);
+      const measuredNode = reactFlow.getNode(node.id);
+      const adaptedNode = adapted.nodes.find((candidate) => candidate.id === node.id);
+      const position = measuredNode?.position ?? adaptedNode?.position;
+      if (!position) return;
+      const width = measuredNode?.measured?.width ?? 240;
+      const height = measuredNode?.measured?.height ?? 110;
+      void reactFlow.setCenter(position.x + width / 2, position.y + height / 2, {
+        zoom: Math.max(reactFlow.getZoom(), 0.8),
+        duration: reducedMotion ? 0 : 260,
+      });
+    },
+    [adapted.nodes, reactFlow, reducedMotion, setInspectorOpen, setSelection],
+  );
+
+  useFocusNodeRequest({
+    focusNodeId,
+    ready: nodesQuery.isSuccess,
+    nodes: nodesQuery.data?.items,
+    onFocus: focusNode,
+    onConsumed: onFocusNodeConsumed,
+  });
+
+  const handleSelectTarget = useCallback(
+    (nextWorkspaceId: string, nextSpaceId: string) => {
+      onSelectTarget?.(nextWorkspaceId, nextSpaceId);
+    },
+    [onSelectTarget],
+  );
+
   const isLoading = nodesQuery.isLoading || relsQuery.isLoading;
   const error = nodesQuery.error ?? relsQuery.error ?? directivesQuery.error;
   const isRefreshing =
     nodesQuery.isFetching || relsQuery.isFetching || directivesQuery.isFetching;
 
+  const inspectorPanel = (
+    <GraphInspectorPanel
+      space={space}
+      selectedNodes={selectedNodes}
+      selectedEdge={selectedEdge}
+      directiveMap={adapted.directiveMap}
+      totalNodeCount={adapted.nodes.length}
+      totalEdgeCount={adapted.edges.length}
+      rejectedRelationshipCount={adapted.rejectedRelationshipCount}
+      readOnly={isArchivedSpace}
+      mutating={anyMutating}
+      floating={fullscreen}
+      onClearSelection={clearSelection}
+      onClose={() => setInspectorOpen(false)}
+      onEditNode={(node) => {
+        setDialogError(null);
+        setNodeDialog({
+          open: true,
+          mode: "edit",
+          parentNode: null,
+          targetNode: node,
+        });
+      }}
+      onAddChildNode={(parent) => {
+        setDialogError(null);
+        setNodeDialog({
+          open: true,
+          mode: "create-child",
+          parentNode: parent,
+          targetNode: null,
+        });
+      }}
+      onLinkFromNode={(source) => {
+        setDialogError(null);
+        setRelDialog({ open: true, sourceId: source.id });
+      }}
+      onArchiveNode={(node) => {
+        if (!node.is_master_node) {
+          nodeArchiveMutation.mutate(node.id, {
+            onSuccess: () => clearSelection(),
+          });
+        }
+      }}
+      onDeleteRelationship={(rel) => {
+        relDeleteMutation.mutate(rel.id, {
+          onSuccess: () => clearSelection(),
+        });
+      }}
+    />
+  );
+
   return (
-    <div className="flex h-[calc(100vh-8rem)] min-h-[520px] flex-col overflow-hidden rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]">
+    <div
+      className={
+        fullscreen
+          ? "flex h-dvh min-h-0 w-full flex-col overflow-hidden bg-[var(--md-sys-color-surface)]"
+          : "flex h-[calc(100vh-8rem)] min-h-[520px] flex-col overflow-hidden rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]"
+      }
+    >
       {/* Canvas Header */}
       <header className="m3-surface-glass m3-surface-glass--low flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -335,24 +367,48 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
             variant="ghost"
             size="sm"
             onClick={onBack}
-            aria-label="Back to Context Spaces"
+            aria-label={fullscreen ? "Back to Dashboard" : "Back to Context Spaces"}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Spaces</span>
+            <span className="hidden sm:inline">{fullscreen ? "Dashboard" : "Spaces"}</span>
           </Button>
           <span
             aria-hidden="true"
             className="h-5 w-px bg-[var(--md-sys-color-outline-variant)]"
           />
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
-              {space.name}
-            </h2>
-            <p className="truncate font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
-              Graph v{space.graph.graph_version} · {adapted.nodes.length} nodes ·{" "}
-              {adapted.edges.length} edges
-            </p>
-          </div>
+          {fullscreen && workspaceName ? (
+            <nav
+              aria-label="Canvas breadcrumb"
+              className="flex min-w-0 items-center gap-1.5"
+            >
+              <span className="hidden max-w-[10rem] truncate text-xs text-[var(--md-sys-color-on-surface-variant)] md:inline">
+                {workspaceName}
+              </span>
+              <ChevronRight
+                className="hidden h-3.5 w-3.5 shrink-0 text-[var(--md-sys-color-on-surface-variant)] md:block"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <h2 className="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                  {space.name}
+                </h2>
+                <p className="truncate font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                  Graph v{space.graph.graph_version} · {adapted.nodes.length} nodes ·{" "}
+                  {adapted.edges.length} edges
+                </p>
+              </div>
+            </nav>
+          ) : (
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                {space.name}
+              </h2>
+              <p className="truncate font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                Graph v{space.graph.graph_version} · {adapted.nodes.length} nodes ·{" "}
+                {adapted.edges.length} edges
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -375,15 +431,7 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
                 type="button"
                 size="sm"
                 disabled={anyMutating}
-                onClick={() => {
-                  setDialogError(null);
-                  setNodeDialog({
-                    open: true,
-                    mode: "create-root",
-                    parentNode: null,
-                    targetNode: null,
-                  });
-                }}
+                onClick={openCreateRootNode}
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Add Node
@@ -402,9 +450,15 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
         </div>
       </header>
 
-      {/* Main Split: Canvas + Contextual Inspector */}
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="rfz-graph-canvas min-h-[340px] flex-1">
+      {/* Main workspace: full-bleed canvas with floating panels, or embedded split layout */}
+      <div
+        className={
+          fullscreen
+            ? "relative min-h-0 flex-1 overflow-hidden"
+            : "flex min-h-0 flex-1 flex-col lg:flex-row"
+        }
+      >
+        <div className={fullscreen ? "rfz-graph-canvas absolute inset-0" : "rfz-graph-canvas min-h-[340px] flex-1"}>
           {isLoading ? (
             <div
               role="status"
@@ -428,6 +482,7 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
             </div>
           ) : (
             <ReactFlow<ContextCanvasNode, ContextCanvasEdge>
+              key={space.id}
               nodes={displayNodes}
               edges={displayEdges}
               nodeTypes={NODE_TYPES}
@@ -457,6 +512,7 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
                 color="var(--rfz-canvas-grid-color)"
               />
               <MiniMap<ContextCanvasNode>
+                position="bottom-left"
                 pannable
                 zoomable
                 className="hidden sm:block"
@@ -468,15 +524,35 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
                 }
               />
               <CanvasToolbar
+                placement={fullscreen ? "bottom-center" : "top-left"}
                 showHierarchyEdges={showHierarchyEdges}
                 showSemanticEdges={showSemanticEdges}
                 inspectorOpen={inspectorOpen}
+                layersOpen={fullscreen ? layersOpen : undefined}
+                onToggleLayers={
+                  fullscreen ? () => setLayersOpen((open) => !open) : undefined
+                }
                 isRefreshing={isRefreshing}
                 onToggleHierarchy={toggleHierarchyEdges}
                 onToggleSemantic={toggleSemanticEdges}
                 onToggleInspector={() => setInspectorOpen(!inspectorOpen)}
                 onRefresh={handleRefresh}
               />
+
+              {fullscreen && layersOpen ? (
+                <CanvasLayersPanel
+                  key={space.id}
+                  workspaceId={workspaceId}
+                  workspaces={workspaces}
+                  spaces={spaces}
+                  space={space}
+                  nodes={nodesQuery.data?.items ?? []}
+                  selectedNodeIds={selectedNodeIds}
+                  onSelectTarget={handleSelectTarget}
+                  onSelectNode={focusNode}
+                  onClose={() => setLayersOpen(false)}
+                />
+              ) : null}
 
               {displayNodes.length === 0 ? (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
@@ -489,9 +565,21 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
                       Empty Context Graph
                     </p>
                     <p className="mt-1 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-                      This Context Space has an initialized graph with no nodes yet. Directive and
-                      node authoring land in Milestones 3 and 4.
+                      This Context Space has an initialized graph with no nodes yet. Add your
+                      first node to start mapping the space.
                     </p>
+                    {!isArchivedSpace ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="mt-3"
+                        disabled={anyMutating}
+                        onClick={openCreateRootNode}
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        Add Node
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -499,51 +587,13 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
           )}
         </div>
 
-        {inspectorOpen ? (
-          <GraphInspectorPanel
-            space={space}
-            selectedNodes={selectedNodes}
-            selectedEdge={selectedEdge}
-            directiveMap={adapted.directiveMap}
-            totalNodeCount={adapted.nodes.length}
-            totalEdgeCount={adapted.edges.length}
-            rejectedRelationshipCount={adapted.rejectedRelationshipCount}
-            readOnly={isArchivedSpace}
-            mutating={anyMutating}
-            onClearSelection={clearSelection}
-            onClose={() => setInspectorOpen(false)}
-            onEditNode={(node) => {
-              setDialogError(null);
-              setNodeDialog({
-                open: true,
-                mode: "edit",
-                parentNode: null,
-                targetNode: node,
-              });
-            }}
-            onAddChildNode={(parent) => {
-              setDialogError(null);
-              setNodeDialog({
-                open: true,
-                mode: "create-child",
-                parentNode: parent,
-                targetNode: null,
-              });
-            }}
-            onLinkFromNode={(source) => {
-              setDialogError(null);
-              setRelDialog({ open: true, sourceId: source.id });
-            }}
-            onArchiveNode={(node) => {
-              if (!node.is_master_node) {
-                nodeArchiveMutation.mutate(node.id);
-              }
-            }}
-            onDeleteRelationship={(rel) => {
-              relDeleteMutation.mutate(rel.id);
-            }}
-          />
+        {inspectorOpen && fullscreen ? (
+          <div className="pointer-events-none absolute inset-y-3 right-3 z-20 flex w-[min(var(--rfz-inspector-width),calc(100%_-_1.5rem))]">
+            {inspectorPanel}
+          </div>
         ) : null}
+
+        {inspectorOpen && !fullscreen ? inspectorPanel : null}
       </div>
 
       <NodeFormDialog
@@ -570,21 +620,59 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
         }}
         onSubmit={(values) => {
           setDialogError(null);
+          const closeNodeDialog = () => {
+            setNodeDialog({
+              open: false,
+              mode: "create-root",
+              parentNode: null,
+              targetNode: null,
+            });
+          };
           if (nodeDialog.mode === "edit" && nodeDialog.targetNode) {
-            nodeUpdateMutation.mutate({
-              nodeId: nodeDialog.targetNode.id,
-              input: {
-                ...values,
-                expected_node_version: nodeDialog.targetNode.node_version,
+            nodeUpdateMutation.mutate(
+              {
+                nodeId: nodeDialog.targetNode.id,
+                input: {
+                  node_type: values.node_type,
+                  name: values.name,
+                  summary: values.summary,
+                  description: values.description,
+                  inheritance_policy: values.inheritance_policy,
+                  expected_node_version: nodeDialog.targetNode.node_version,
+                },
               },
-            });
+              {
+                onSuccess: () => {
+                  setDialogError(null);
+                  closeNodeDialog();
+                },
+                onError: (err) => setDialogError(formatApiError(err)),
+              },
+            );
           } else if (nodeDialog.mode === "create-child" && nodeDialog.parentNode) {
-            nodeCreateChildMutation.mutate({
-              parentId: nodeDialog.parentNode.id,
-              input: values,
-            });
+            nodeCreateChildMutation.mutate(
+              {
+                parentId: nodeDialog.parentNode.id,
+                input: values,
+              },
+              {
+                onSuccess: (created) => {
+                  setDialogError(null);
+                  closeNodeDialog();
+                  setSelection([created.id], null);
+                },
+                onError: (err) => setDialogError(formatApiError(err)),
+              },
+            );
           } else {
-            nodeCreateRootMutation.mutate(values);
+            nodeCreateRootMutation.mutate(values, {
+              onSuccess: (created) => {
+                setDialogError(null);
+                closeNodeDialog();
+                setSelection([created.id], null);
+              },
+              onError: (err) => setDialogError(formatApiError(err)),
+            });
           }
         }}
       />
@@ -603,7 +691,14 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
         }}
         onSubmit={(values) => {
           setDialogError(null);
-          relCreateMutation.mutate(values);
+          relCreateMutation.mutate(values, {
+            onSuccess: (created) => {
+              setDialogError(null);
+              setRelDialog({ open: false, sourceId: "" });
+              setSelection([], `rel:${created.id}`);
+            },
+            onError: (err) => setDialogError(formatApiError(err)),
+          });
         }}
       />
     </div>
@@ -612,7 +707,8 @@ function ContextGraphCanvasInner({ workspaceId, space, onBack }: ContextGraphCan
 
 export function ContextGraphCanvas(props: ContextGraphCanvasProps) {
   return (
-    <ReactFlowProvider>
+    // Remount the provider per Context Space so viewport, selection, and local UI reset cleanly.
+    <ReactFlowProvider key={props.space.id}>
       <ContextGraphCanvasInner {...props} />
     </ReactFlowProvider>
   );

@@ -1,6 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Building2, FolderPlus, Layers, RefreshCw, Search } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -13,48 +12,43 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { formatApiError } from "@/lib/api";
 import {
-  contextSpacesApi,
-  type ContextSpace,
-  type CreateContextSpaceInput,
-} from "@/lib/contextSpacesApi";
-import { observatoryApi } from "@/lib/observatoryApi";
-import { workspacesApi } from "@/services/api/workspaces.api";
-import type { CreateWorkspaceInput } from "@/types/api/workspaces";
+  useContextSpaceMutations,
+  useContextSpacesListQuery,
+} from "@/hooks/context-spaces/useContextSpaces";
+import {
+  useCreateWorkspaceMutation,
+  useWorkspacesQuery,
+} from "@/hooks/workspaces/useWorkspaces";
+import { formatApiError } from "@/lib/api";
+import type { ContextSpace, CreateContextSpaceInput } from "@/types/api/contextSpaces";
+import { useWorkspaceSelectionStore } from "@/store/useWorkspaceSelectionStore";
 import { ContextSpaceCard } from "./ContextSpaceCard";
 import { ContextSpaceDetailPanel } from "./ContextSpaceDetailPanel";
 import { ContextSpaceFormDialog } from "./ContextSpaceFormDialog";
-import { contextSpacesKeys } from "./queryKeys";
-import { useContextSpacesStore } from "./useContextSpacesStore";
 import { WorkspaceFormDialog } from "./WorkspaceFormDialog";
 
-const LazyContextGraphCanvas = lazy(() =>
-  import("@/features/context-graph").then((m) => ({ default: m.ContextGraphCanvas })),
-);
-const LazyDirectivesPage = lazy(() =>
-  import("@/features/directives").then((m) => ({ default: m.DirectivesPage })),
-);
-const LazyAssetsPage = lazy(() =>
-  import("@/features/assets").then((m) => ({ default: m.AssetsPage })),
-);
-const LazyProposalsPage = lazy(() =>
-  import("@/features/proposals").then((m) => ({ default: m.ProposalsPage })),
-);
-const LazyVerificationPage = lazy(() =>
-  import("@/features/verification").then((m) => ({ default: m.VerificationPage })),
-);
+export interface ContextSpacesPageProps {
+  onOpenCanvas: (space: ContextSpace) => void;
+  onOpenDirectives: (space: ContextSpace) => void;
+  onOpenAssets: (space: ContextSpace) => void;
+  onOpenProposals: (space: ContextSpace) => void;
+  onOpenVerification: (space: ContextSpace) => void;
+}
 
-export function ContextSpacesPage() {
-  const queryClient = useQueryClient();
-  const selectedWorkspaceId = useContextSpacesStore((s) => s.selectedWorkspaceId);
-  const selectedSpaceId = useContextSpacesStore((s) => s.selectedSpaceId);
-  const includeArchived = useContextSpacesStore((s) => s.includeArchived);
-  const searchQuery = useContextSpacesStore((s) => s.searchQuery);
-  const setSelectedWorkspaceId = useContextSpacesStore((s) => s.setSelectedWorkspaceId);
-  const setSelectedSpaceId = useContextSpacesStore((s) => s.setSelectedSpaceId);
-  const setIncludeArchived = useContextSpacesStore((s) => s.setIncludeArchived);
-  const setSearchQuery = useContextSpacesStore((s) => s.setSearchQuery);
+export function ContextSpacesPage({
+  onOpenCanvas,
+  onOpenDirectives,
+  onOpenAssets,
+  onOpenProposals,
+  onOpenVerification,
+}: ContextSpacesPageProps) {
+  const selectedWorkspaceId = useWorkspaceSelectionStore((s) => s.selectedWorkspaceId);
+  const selectedSpaceId = useWorkspaceSelectionStore((s) => s.selectedSpaceId);
+  const setSelectedWorkspaceId = useWorkspaceSelectionStore((s) => s.setSelectedWorkspaceId);
+  const setSelectedSpaceId = useWorkspaceSelectionStore((s) => s.setSelectedSpaceId);
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const [formState, setFormState] = useState<{
     open: boolean;
@@ -62,93 +56,20 @@ export function ContextSpacesPage() {
     target: ContextSpace | null;
   }>({ open: false, mode: "create", target: null });
   const [archiveTarget, setArchiveTarget] = useState<ContextSpace | null>(null);
-  const [graphSpaceId, setGraphSpaceId] = useState<string>("");
-  const [directivesSpaceId, setDirectivesSpaceId] = useState<string>("");
-  const [assetsSpaceId, setAssetsSpaceId] = useState<string>("");
-  const [proposalsSpaceId, setProposalsSpaceId] = useState<string>("");
-  const [verificationSpaceId, setVerificationSpaceId] = useState<string>("");
   const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
 
-  const workspacesQuery = useQuery({
-    queryKey: ["workspaces"],
-    queryFn: ({ signal }) => observatoryApi.listWorkspaces({ signal }),
-    staleTime: 5 * 60 * 1000,
-  });
+  const workspacesQuery = useWorkspacesQuery();
 
   const workspaces = workspacesQuery.data ?? [];
   const activeWorkspaceId = selectedWorkspaceId || workspaces[0]?.id || "";
 
-  const spacesQuery = useQuery({
-    queryKey: contextSpacesKeys.list(activeWorkspaceId, includeArchived),
-    queryFn: ({ signal }) =>
-      contextSpacesApi.list(activeWorkspaceId, { includeArchived }, { signal }),
-    enabled: Boolean(activeWorkspaceId),
-  });
+  const spacesQuery = useContextSpacesListQuery(activeWorkspaceId, includeArchived);
+  const { createMutation, updateMutation, archiveMutation, restoreMutation } =
+    useContextSpaceMutations(activeWorkspaceId);
 
-  const invalidateSpaces = async () => {
-    if (!activeWorkspaceId) return;
-    await queryClient.invalidateQueries({
-      queryKey: contextSpacesKeys.lists(activeWorkspaceId),
-    });
-  };
-
-  const createMutation = useMutation({
-    mutationFn: (values: CreateContextSpaceInput) =>
-      contextSpacesApi.create(activeWorkspaceId, values),
-    onSuccess: async (created) => {
-      setMutationError(null);
-      setFormState({ open: false, mode: "create", target: null });
-      setSelectedSpaceId(created.id);
-      await invalidateSpaces();
-    },
-    onError: (err) => setMutationError(formatApiError(err)),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ spaceId, values }: { spaceId: string; values: CreateContextSpaceInput }) =>
-      contextSpacesApi.update(activeWorkspaceId, spaceId, values),
-    onSuccess: async () => {
-      setMutationError(null);
-      setFormState({ open: false, mode: "create", target: null });
-      await invalidateSpaces();
-    },
-    onError: (err) => setMutationError(formatApiError(err)),
-  });
-
-  const archiveMutation = useMutation({
-    mutationFn: (spaceId: string) => contextSpacesApi.archive(activeWorkspaceId, spaceId),
-    onSuccess: async (archived) => {
-      setMutationError(null);
-      setArchiveTarget(null);
-      if (!includeArchived && selectedSpaceId === archived.id) {
-        setSelectedSpaceId("");
-      }
-      await invalidateSpaces();
-    },
-    onError: (err) => setMutationError(formatApiError(err)),
-  });
-
-  const restoreMutation = useMutation({
-    mutationFn: (spaceId: string) => contextSpacesApi.restore(activeWorkspaceId, spaceId),
-    onSuccess: async () => {
-      setMutationError(null);
-      await invalidateSpaces();
-    },
-    onError: (err) => setMutationError(formatApiError(err)),
-  });
-
-  const createWorkspaceMutation = useMutation({
-    mutationFn: (values: CreateWorkspaceInput) => workspacesApi.create(values),
-    onSuccess: async (created) => {
-      setWorkspaceError(null);
-      setWorkspaceDialogOpen(false);
-      await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
-      setSelectedWorkspaceId(created.id);
-    },
-    onError: (err) => setWorkspaceError(formatApiError(err)),
-  });
+  const createWorkspaceMutation = useCreateWorkspaceMutation();
 
   const spaces = spacesQuery.data ?? [];
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -162,132 +83,6 @@ export function ContextSpacesPage() {
     : spaces;
 
   const selectedSpace = spaces.find((s) => s.id === selectedSpaceId) ?? null;
-  const graphSpace = spaces.find((s) => s.id === graphSpaceId) ?? null;
-  const directivesSpace = spaces.find((s) => s.id === directivesSpaceId) ?? null;
-  const assetsSpace = spaces.find((s) => s.id === assetsSpaceId) ?? null;
-  const proposalsSpace = spaces.find((s) => s.id === proposalsSpaceId) ?? null;
-  const verificationSpace = spaces.find((s) => s.id === verificationSpaceId) ?? null;
-
-  if (graphSpace && activeWorkspaceId) {
-    return (
-      <div className="mx-auto max-w-[1600px]">
-        <Suspense
-          fallback={
-            <Card>
-              <CardContent className="py-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-                Loading Context Graph canvas…
-              </CardContent>
-            </Card>
-          }
-        >
-          <LazyContextGraphCanvas
-            workspaceId={activeWorkspaceId}
-            space={graphSpace}
-            onBack={() => setGraphSpaceId("")}
-          />
-        </Suspense>
-      </div>
-    );
-  }
-
-  if (directivesSpace && activeWorkspaceId) {
-    return (
-      <div className="mx-auto max-w-6xl">
-        <Suspense
-          fallback={
-            <Card>
-              <CardContent className="py-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-                Loading Directives…
-              </CardContent>
-            </Card>
-          }
-        >
-          <LazyDirectivesPage
-            workspaceId={activeWorkspaceId}
-            space={directivesSpace}
-            onBack={() => setDirectivesSpaceId("")}
-            onOpenGraph={(focusNodeId) => {
-              if (focusNodeId) {
-                void import("@/features/context-graph").then((m) => {
-                  const store = m.useContextGraphStore.getState();
-                  store.setSelection([focusNodeId], null);
-                  store.setInspectorOpen(true);
-                });
-              }
-              setDirectivesSpaceId("");
-              setGraphSpaceId(directivesSpace.id);
-            }}
-          />
-        </Suspense>
-      </div>
-    );
-  }
-
-  if (assetsSpace && activeWorkspaceId) {
-    return (
-      <div className="mx-auto max-w-6xl">
-        <Suspense
-          fallback={
-            <Card>
-              <CardContent className="py-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-                Loading Assets…
-              </CardContent>
-            </Card>
-          }
-        >
-          <LazyAssetsPage
-            workspaceId={activeWorkspaceId}
-            space={assetsSpace}
-            onBack={() => setAssetsSpaceId("")}
-          />
-        </Suspense>
-      </div>
-    );
-  }
-
-  if (proposalsSpace && activeWorkspaceId) {
-    return (
-      <div className="mx-auto max-w-6xl">
-        <Suspense
-          fallback={
-            <Card>
-              <CardContent className="py-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-                Loading Proposals…
-              </CardContent>
-            </Card>
-          }
-        >
-          <LazyProposalsPage
-            workspaceId={activeWorkspaceId}
-            space={proposalsSpace}
-            onBack={() => setProposalsSpaceId("")}
-          />
-        </Suspense>
-      </div>
-    );
-  }
-
-  if (verificationSpace && activeWorkspaceId) {
-    return (
-      <div className="mx-auto max-w-6xl">
-        <Suspense
-          fallback={
-            <Card>
-              <CardContent className="py-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-                Loading Verification…
-              </CardContent>
-            </Card>
-          }
-        >
-          <LazyVerificationPage
-            workspaceId={activeWorkspaceId}
-            space={verificationSpace}
-            onBack={() => setVerificationSpaceId("")}
-          />
-        </Suspense>
-      </div>
-    );
-  }
 
   const anyBusy =
     createMutation.isPending ||
@@ -298,9 +93,25 @@ export function ContextSpacesPage() {
   const handleFormSubmit = (values: CreateContextSpaceInput) => {
     setMutationError(null);
     if (formState.mode === "edit" && formState.target) {
-      updateMutation.mutate({ spaceId: formState.target.id, values });
+      updateMutation.mutate(
+        { spaceId: formState.target.id, values },
+        {
+          onSuccess: () => {
+            setMutationError(null);
+            setFormState({ open: false, mode: "create", target: null });
+          },
+          onError: (err) => setMutationError(formatApiError(err)),
+        },
+      );
     } else {
-      createMutation.mutate(values);
+      createMutation.mutate(values, {
+        onSuccess: (created) => {
+          setMutationError(null);
+          setFormState({ open: false, mode: "create", target: null });
+          setSelectedSpaceId(created.id);
+        },
+        onError: (err) => setMutationError(formatApiError(err)),
+      });
     }
   };
 
@@ -509,7 +320,10 @@ export function ContextSpacesPage() {
               }}
               onRestore={(target) => {
                 setMutationError(null);
-                restoreMutation.mutate(target.id);
+                restoreMutation.mutate(target.id, {
+                  onSuccess: () => setMutationError(null),
+                  onError: (err) => setMutationError(formatApiError(err)),
+                });
               }}
             />
           ))}
@@ -521,11 +335,11 @@ export function ContextSpacesPage() {
           space={selectedSpace}
           busy={anyBusy}
           onClose={() => setSelectedSpaceId("")}
-          onOpenGraph={(target) => setGraphSpaceId(target.id)}
-          onOpenDirectives={(target) => setDirectivesSpaceId(target.id)}
-          onOpenAssets={(target) => setAssetsSpaceId(target.id)}
-          onOpenProposals={(target) => setProposalsSpaceId(target.id)}
-          onOpenVerification={(target) => setVerificationSpaceId(target.id)}
+          onOpenGraph={(target) => onOpenCanvas(target)}
+          onOpenDirectives={(target) => onOpenDirectives(target)}
+          onOpenAssets={(target) => onOpenAssets(target)}
+          onOpenProposals={(target) => onOpenProposals(target)}
+          onOpenVerification={(target) => onOpenVerification(target)}
           onEdit={(target) => {
             setMutationError(null);
             setFormState({ open: true, mode: "edit", target });
@@ -536,7 +350,10 @@ export function ContextSpacesPage() {
           }}
           onRestore={(target) => {
             setMutationError(null);
-            restoreMutation.mutate(target.id);
+            restoreMutation.mutate(target.id, {
+              onSuccess: () => setMutationError(null),
+              onError: (err) => setMutationError(formatApiError(err)),
+            });
           }}
         />
       ) : null}
@@ -554,7 +371,14 @@ export function ContextSpacesPage() {
         }}
         onSubmit={(values) => {
           setWorkspaceError(null);
-          createWorkspaceMutation.mutate(values);
+          createWorkspaceMutation.mutate(values, {
+            onSuccess: (created) => {
+              setWorkspaceError(null);
+              setWorkspaceDialogOpen(false);
+              setSelectedWorkspaceId(created.id);
+            },
+            onError: (err) => setWorkspaceError(formatApiError(err)),
+          });
         }}
       />
 
@@ -615,7 +439,18 @@ export function ContextSpacesPage() {
               variant="destructive"
               disabled={archiveMutation.isPending}
               onClick={() => {
-                if (archiveTarget) archiveMutation.mutate(archiveTarget.id);
+                if (archiveTarget) {
+                  archiveMutation.mutate(archiveTarget.id, {
+                    onSuccess: (archived) => {
+                      setMutationError(null);
+                      setArchiveTarget(null);
+                      if (!includeArchived && selectedSpaceId === archived.id) {
+                        setSelectedSpaceId("");
+                      }
+                    },
+                    onError: (err) => setMutationError(formatApiError(err)),
+                  });
+                }
               }}
             >
               {archiveMutation.isPending ? "Archiving…" : "Archive Space"}

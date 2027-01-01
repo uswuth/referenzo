@@ -16,7 +16,7 @@ import {
   createContextSpaceInputSchema,
   type ContextSpace,
   type CreateContextSpaceInput,
-} from "@/lib/contextSpacesApi";
+} from "@/types/api/contextSpaces";
 
 export interface ContextSpaceFormDialogProps {
   open: boolean;

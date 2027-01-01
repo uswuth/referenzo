@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { contextGraphKeys } from "@/features/context-graph";
-import { contextSpacesKeys } from "@/features/context-spaces/queryKeys";
+import { contextGraphKeys } from "@/hooks/context-graph/queryKeys";
+import { contextSpacesKeys } from "@/hooks/context-spaces/queryKeys";
 import { proposalsApi } from "@/services/api/proposals.api";
 import type { ProposalDecisionInput } from "@/types/api/proposals";
 import { proposalsKeys } from "../utils/queryKeys";

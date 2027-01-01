@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
-import type { ContextSpace } from "@/lib/contextSpacesApi";
+import type { ContextSpace } from "@/types/api/contextSpaces";
 import { ContextSpaceCard } from "./ContextSpaceCard";
 
 const SAMPLE_SPACE: ContextSpace = {

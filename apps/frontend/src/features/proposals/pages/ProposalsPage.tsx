@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { formatApiError } from "@/lib/api";
-import type { ContextSpace } from "@/lib/contextSpacesApi";
+import type { ContextSpace } from "@/types/api/contextSpaces";
 import type { ProposalDTO } from "@/types/api/proposals";
 import { ProposalCard } from "../components/ProposalCard";
 import {

@@ -13,7 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { ContextSpace } from "@/lib/contextSpacesApi";
+import type { ContextSpace } from "@/types/api/contextSpaces";
 
 export interface ContextSpaceDetailPanelProps {
   space: ContextSpace;

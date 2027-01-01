@@ -5,4 +5,4 @@ export {
 } from "./components/AssetFormDialog";
 export { AssetsPage, type AssetsPageProps } from "./pages/AssetsPage";
 export { useAssetsStore } from "./store/useAssetsStore";
-export { assetsKeys, formatByteSize } from "./utils/queryKeys";
+export { assetsKeys } from "./utils/queryKeys";

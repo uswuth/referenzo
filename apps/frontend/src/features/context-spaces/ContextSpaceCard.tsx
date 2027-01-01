@@ -2,7 +2,7 @@ import { Archive, ArchiveRestore, FolderKanban, Pencil } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { ContextSpace } from "@/lib/contextSpacesApi";
+import type { ContextSpace } from "@/types/api/contextSpaces";
 
 export interface ContextSpaceCardProps {
   space: ContextSpace;
