@@ -1,6 +1,7 @@
 import {
   Archive,
   ArchiveRestore,
+  ArrowLeft,
   FileCheck2,
   GitPullRequest,
   Layers,
@@ -18,7 +19,8 @@ import type { ContextSpace } from "@/types/api/contextSpaces";
 export interface ContextSpaceDetailPanelProps {
   space: ContextSpace;
   busy?: boolean;
-  onClose: () => void;
+  onBack?: () => void;
+  onClose?: () => void;
   onOpenGraph: (space: ContextSpace) => void;
   onOpenDirectives: (space: ContextSpace) => void;
   onOpenAssets: (space: ContextSpace) => void;
@@ -33,43 +35,37 @@ const UPCOMING_SURFACES = [
   {
     id: "graph",
     label: "Context Graph Canvas",
-    description: "Interactive @xyflow/react canvas for nodes, hierarchy, and relationships.",
-    milestone: "Milestone 2",
+    description: "Interactive graph canvas for nodes, hierarchy, and relationships.",
     icon: Network,
   },
   {
     id: "directives",
     label: "Directives & Master Nodes",
     description: "First-class directive roots scoped inside this Context Space.",
-    milestone: "Milestone 3",
     icon: Layers,
   },
   {
     id: "nodes",
     label: "Nodes & Relationships",
-    description: "Containment hierarchy and semantic links scoped to this graph.",
-    milestone: "Milestone 4",
+    description: "Containment hierarchy and semantic links managed in the graph canvas.",
     icon: GitPullRequest,
   },
   {
     id: "assets",
     label: "Assets & References",
     description: "Files, previews, and structured references attached to context.",
-    milestone: "Milestone 5",
     icon: Paperclip,
   },
   {
     id: "proposals",
     label: "Proposals",
     description: "Human review, approval, and rejection queue for agent changes.",
-    milestone: "Milestone 6",
     icon: FileCheck2,
   },
   {
     id: "verification",
     label: "Verification",
     description: "Draft, Needs Review, Verified, and Deprecated lifecycle tracking.",
-    milestone: "Milestone 7",
     icon: ShieldCheck,
   },
 ] as const;
@@ -77,6 +73,7 @@ const UPCOMING_SURFACES = [
 export function ContextSpaceDetailPanel({
   space,
   busy = false,
+  onBack,
   onClose,
   onOpenGraph,
   onOpenDirectives,
@@ -90,12 +87,26 @@ export function ContextSpaceDetailPanel({
   const archived = space.status === "archived";
 
   return (
-    <Card className="border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
-      <CardHeader className="gap-3">
+    <div className={onBack ? "mx-auto max-w-6xl space-y-5" : undefined}>
+      {onBack ? (
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 rounded-[var(--md-sys-shape-corner-full)] px-2.5 py-1 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          Back to Context Spaces
+        </button>
+      ) : null}
+
+      <Card className="bg-[var(--md-sys-color-surface-container-low)]">
+      <CardHeader className="gap-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="truncate text-lg">{space.name}</CardTitle>
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <CardTitle className="truncate text-2xl font-extrabold tracking-tight sm:text-3xl">
+                {space.name}
+              </CardTitle>
               <Badge variant={archived ? "default" : "success"}>
                 {archived ? "Archived" : "Active"}
               </Badge>
@@ -141,15 +152,17 @@ export function ContextSpaceDetailPanel({
                 Restore
               </Button>
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Close space details"
-              onClick={onClose}
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </Button>
+            {onClose ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Close space details"
+                onClick={onClose}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            ) : null}
           </div>
         </div>
 
@@ -160,24 +173,24 @@ export function ContextSpaceDetailPanel({
 
       <CardContent className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+          <div className="rounded-[22px] bg-[var(--md-sys-color-surface-container-high)] p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
               Context Graph ID
             </p>
             <p className="mt-1 truncate font-mono text-xs text-[var(--md-sys-color-on-surface)]">
               {space.graph.id}
             </p>
           </div>
-          <div className="rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+          <div className="rounded-[22px] bg-[var(--md-sys-color-surface-container-high)] p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
               Versions
             </p>
             <p className="mt-1 font-mono text-xs text-[var(--md-sys-color-on-surface)] tabular-nums">
               Space v{space.space_version} · Graph v{space.graph.graph_version}
             </p>
           </div>
-          <div className="rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+          <div className="rounded-[22px] bg-[var(--md-sys-color-surface-container-high)] p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
               Global Context Root
             </p>
             <p className="mt-1 truncate font-mono text-xs text-[var(--md-sys-color-on-surface)]">
@@ -186,70 +199,45 @@ export function ContextSpaceDetailPanel({
           </div>
         </div>
 
-        <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+        <div className="space-y-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
             Space Domain Surfaces
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {UPCOMING_SURFACES.map(({ id, label, description, milestone, icon: Icon }) =>
-              id === "graph" ||
-              id === "directives" ||
-              id === "assets" ||
-              id === "proposals" ||
-              id === "verification" ? (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() =>
-                    id === "graph"
-                      ? onOpenGraph(space)
-                      : id === "directives"
-                        ? onOpenDirectives(space)
-                        : id === "assets"
-                          ? onOpenAssets(space)
-                          : id === "proposals"
-                            ? onOpenProposals(space)
-                            : onOpenVerification(space)
-                  }
-                  className="flex flex-col gap-1.5 rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container)] p-3 text-left transition-colors hover:bg-[var(--md-sys-color-surface-container-high)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
-                      <Icon className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
-                      {label}
+            {UPCOMING_SURFACES.map(({ id, label, description, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() =>
+                  id === "graph" || id === "nodes"
+                    ? onOpenGraph(space)
+                    : id === "directives"
+                      ? onOpenDirectives(space)
+                      : id === "assets"
+                        ? onOpenAssets(space)
+                        : id === "proposals"
+                          ? onOpenProposals(space)
+                          : onOpenVerification(space)
+                }
+                className="group flex cursor-pointer flex-col gap-2.5 rounded-[24px] bg-[var(--md-sys-color-surface-container)] p-4 text-left transition-[background-color,box-shadow,transform] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-ease-shape)] hover:-translate-y-0.5 hover:bg-[var(--md-sys-color-surface-container-high)] hover:shadow-[var(--md-sys-elevation-level-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="flex items-center gap-2.5 text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] transition-[border-radius,transform] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-ease-shape)] group-hover:scale-105 group-hover:rounded-[var(--md-sys-shape-corner-full)]">
+                      <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    <Badge variant="success" className="text-[10px]">
-                      Open
-                    </Badge>
-                  </div>
-                  <p className="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-                    {description}
-                  </p>
-                </button>
-              ) : (
-                <div
-                  key={id}
-                  aria-disabled="true"
-                  className="flex flex-col gap-1.5 rounded-[var(--md-sys-shape-corner-medium)] border border-dashed border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
-                      <Icon className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
-                      {label}
-                    </span>
-                    <Badge variant="default" className="text-[10px]">
-                      {milestone}
-                    </Badge>
-                  </div>
-                  <p className="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-                    {description}
-                  </p>
+                    {label}
+                  </span>
                 </div>
-              ),
-            )}
+                <p className="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                  {description}
+                </p>
+              </button>
+            ))}
           </div>
         </div>
       </CardContent>
     </Card>
+    </div>
   );
 }

@@ -1,22 +1,19 @@
 import {
+  AlertCircle,
   ArrowLeft,
-  Layers,
+  Compass,
   Network,
   Plus,
-  RefreshCw,
   Search,
 } from "lucide-react";
 import { useState } from "react";
+import { ConfirmDialog } from "@/components/feedback";
 import {
-  ConfirmDialog,
-  EmptyState,
-  ErrorState,
-} from "@/components/feedback";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+  ExpressiveBadge,
+  ExpressiveButton,
+  ExpressiveCard,
+  ExpressiveEmptyState,
+} from "@/components/expressive";
 import { formatApiError } from "@/lib/api";
 import type { ContextSpace } from "@/types/api/contextSpaces";
 import type {
@@ -36,7 +33,8 @@ import { useDirectivesStore } from "../store/useDirectivesStore";
 export interface DirectivesPageProps {
   workspaceId: string;
   space: ContextSpace;
-  onBack: () => void;
+  /** Optional back handler; omitted when rendered inside the top-level Directives nav tab. */
+  onBack?: () => void;
   onOpenGraph: (focusNodeId?: string) => void;
 }
 
@@ -88,7 +86,6 @@ export function DirectivesPage({
     ? directives.filter(
         (d) =>
           d.name.toLowerCase().includes(normalizedQuery) ||
-          d.slug.toLowerCase().includes(normalizedQuery) ||
           d.description.toLowerCase().includes(normalizedQuery),
       )
     : directives;
@@ -134,73 +131,61 @@ export function DirectivesPage({
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onBack}
-              aria-label="Back to Context Spaces"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Spaces
-            </Button>
-            <span
-              aria-hidden="true"
-              className="h-4 w-px bg-[var(--md-sys-color-outline-variant)]"
-            />
-            <span className="truncate font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              {space.name}
-            </span>
+            {onBack ? (
+              <ExpressiveButton
+                type="button"
+                variant="text"
+                size="sm"
+                onClick={onBack}
+                leadingIcon={<ArrowLeft className="h-4 w-4" />}
+              >
+                Spaces
+              </ExpressiveButton>
+            ) : null}
+            <ExpressiveBadge tone="primary">{space.name}</ExpressiveBadge>
             {spaceArchived ? (
-              <Badge variant="default">Space Archived</Badge>
+              <ExpressiveBadge tone="warning">Space Archived</ExpressiveBadge>
             ) : null}
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--md-sys-color-on-surface)]">
-            Directives & Master Nodes
+          <h1 className="m3-type-display-medium text-[var(--md-sys-color-on-surface)]">
+            Context Directives
           </h1>
-          <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
-            First-class directives scoped to this Context Space. Every directive owns one
-            mandatory Master Node in the shared Context Graph.
+          <p className="m3-type-body-medium max-w-2xl text-[var(--md-sys-color-on-surface-variant)]">
+            Structured guidance scoped to {space.name}. Open any directive in Canvas to edit its
+            Master Node and graph relationships.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
+          <ExpressiveButton
             type="button"
             variant="tonal"
-            size="sm"
+            size="md"
+            shape="squircle"
+            leadingIcon={<Network className="h-4 w-4" />}
             onClick={() => onOpenGraph()}
           >
-            <Network className="h-3.5 w-3.5" aria-hidden="true" />
-            Open Graph
-          </Button>
-          <Button
+            Open Canvas
+          </ExpressiveButton>
+          <ExpressiveButton
             type="button"
-            variant="secondary"
-            size="sm"
-            disabled={directivesQuery.isFetching}
-            onClick={() => void directivesQuery.refetch()}
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Refresh
-          </Button>
-          <Button
-            type="button"
-            size="sm"
+            variant="filled"
+            size="md"
+            shape="pill"
             disabled={spaceArchived}
+            leadingIcon={<Plus className="h-4 w-4" />}
             onClick={() => {
               setMutationError(null);
               setFormState({ open: true, mode: "create", target: null });
             }}
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
             New Directive
-          </Button>
+          </ExpressiveButton>
         </div>
       </div>
 
@@ -208,72 +193,124 @@ export function DirectivesPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative w-full max-w-sm">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]"
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]"
             aria-hidden="true"
           />
-          <Input
+          <input
+            id="directives-search"
+            name="directives_search"
             type="search"
+            autoComplete="off"
             aria-label="Search directives"
-            placeholder="Search by name, slug, or description…"
+            placeholder="Search directives…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
+            className="m3-shape-field flex h-11 w-full bg-[var(--md-sys-color-surface-container-low)] pr-4 pl-10 text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] ring-1 ring-[var(--md-sys-color-outline-variant)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
           />
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
-          <Switch
+        <label className="m3-shape-nav-item flex cursor-pointer items-center gap-2.5 bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+          <input
+            id="directives-show-archived"
+            name="directives_show_archived"
+            type="checkbox"
             checked={includeArchived}
-            onCheckedChange={setIncludeArchived}
-            aria-label="Show archived directives"
+            onChange={(e) => setIncludeArchived(e.target.checked)}
+            className="h-4 w-4 rounded accent-[var(--md-sys-color-primary)]"
           />
           Show archived
         </label>
       </div>
 
       {mutationError && !formState.open && !archiveTarget ? (
-        <ErrorState message={mutationError} />
+        <div
+          role="alert"
+          className="m3-shape-card flex items-center gap-2 bg-[var(--md-sys-color-error-container)] px-4 py-3 text-sm text-[var(--md-sys-color-on-error-container)]"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{mutationError}</span>
+        </div>
       ) : null}
 
       {/* List States */}
-      {directivesQuery.isLoading ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-            Loading directives…
-          </CardContent>
-        </Card>
+      {directivesQuery.isLoading || directivesQuery.isFetching && directives.length === 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <ExpressiveCard
+              key={i}
+              surface="low"
+              radius="expressive"
+              className="flex h-48 flex-col justify-between p-5 animate-pulse"
+            >
+              <div className="flex items-start justify-between">
+                <div className="h-11 w-11 rounded-[16px] bg-[var(--md-sys-color-surface-container-highest)]" />
+                <div className="h-5 w-16 rounded-full bg-[var(--md-sys-color-surface-container-highest)]" />
+              </div>
+              <div className="space-y-2">
+                <div className="h-5 w-2/3 rounded bg-[var(--md-sys-color-surface-container-highest)]" />
+                <div className="h-3.5 w-full rounded bg-[var(--md-sys-color-surface-container-highest)]" />
+              </div>
+              <div className="h-8 w-1/2 rounded-full bg-[var(--md-sys-color-surface-container-highest)]" />
+            </ExpressiveCard>
+          ))}
+        </div>
       ) : directivesQuery.isError ? (
-        <ErrorState
-          message={formatApiError(directivesQuery.error)}
-          onRetry={() => void directivesQuery.refetch()}
-        />
+        <div
+          role="alert"
+          className="m3-shape-card flex flex-wrap items-center justify-between gap-3 bg-[var(--md-sys-color-error-container)] px-5 py-4 text-sm text-[var(--md-sys-color-on-error-container)]"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {formatApiError(directivesQuery.error)}
+          </span>
+          <ExpressiveButton
+            type="button"
+            variant="tonal"
+            size="sm"
+            onClick={() => void directivesQuery.refetch()}
+          >
+            Retry
+          </ExpressiveButton>
+        </div>
       ) : filteredDirectives.length === 0 ? (
-        <EmptyState
-          icon={Layers}
+        <ExpressiveEmptyState
+          variant="directives"
+          icon={<Compass className="h-7 w-7" />}
           title={
             searchQuery.trim()
-              ? "No directives match your search"
-              : "No directives in this Context Space yet"
+              ? "No matching directives"
+              : "No directives in this space yet"
           }
           description={
             searchQuery.trim()
-              ? "Try clearing your search filter or enabling archived directives."
-              : "Create a directive to automatically initialize its mandatory Master Node inside the shared Context Graph."
+              ? "Try adjusting your search or showing archived directives."
+              : `Create a directive in ${space.name} to organize knowledge and initialize its Master Node in Canvas.`
           }
           action={
-            !searchQuery.trim() && !spaceArchived ? (
-              <Button
+            searchQuery.trim() ? (
+              <ExpressiveButton
                 type="button"
-                size="sm"
+                variant="tonal"
+                size="md"
+                shape="pill"
+                onClick={() => setSearchQuery("")}
+              >
+                Clear search
+              </ExpressiveButton>
+            ) : !spaceArchived ? (
+              <ExpressiveButton
+                type="button"
+                size="lg"
+                shape="pill"
+                leadingIcon={<Plus className="h-4 w-4" />}
                 onClick={() => {
                   setMutationError(null);
                   setFormState({ open: true, mode: "create", target: null });
                 }}
               >
-                <Plus className="h-4 w-4" aria-hidden="true" />
                 Create First Directive
-              </Button>
-            ) : null
+              </ExpressiveButton>
+            ) : undefined
           }
         />
       ) : (
@@ -373,7 +410,7 @@ export function DirectivesPage({
         title="Archive Directive?"
         description={
           archiveTarget
-            ? `"${archiveTarget.name}" will be hidden from active lists. Per Referenzo's effective-archival model, descendant node status rows are preserved and the directive can be restored anytime.`
+            ? `"${archiveTarget.name}" will be hidden from active lists. Its nodes are preserved and the directive can be restored anytime.`
             : ""
         }
         confirmLabel="Archive Directive"

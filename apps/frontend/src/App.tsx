@@ -1,23 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
-  Activity,
-  Code2,
-  Database,
-  FolderKanban,
-  Laptop,
-  LogOut,
-  Network,
-  Radio,
-  Settings,
-  UserCircle,
-} from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { ContextSpacesWorkspace } from "@/app/composition/ContextSpacesWorkspace";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+  ContextSpacesWorkspace,
+  type ActiveContextSpaceSurface,
+  type ContextSpaceSurface,
+} from "@/app/composition/ContextSpacesWorkspace";
+import { DashboardShell } from "@/app/composition/DashboardShell";
 import { AuthPage } from "@/features/auth/AuthPage";
 import { DesktopAuthControl } from "@/features/desktop-auth/DesktopAuthControl";
 import { DesktopConsentPage } from "@/features/desktop-auth/DesktopConsentPage";
+import { WorkspaceFormDialog } from "@/features/context-spaces/WorkspaceFormDialog";
 import { InspectorPanel } from "@/features/InspectorPanel";
 import { NotFoundPage } from "@/features/not-found";
 import { ObservatoryPage } from "@/features/observatory/ObservatoryPage";
@@ -25,18 +17,50 @@ import { OverviewPanel } from "@/features/OverviewPanel";
 import { ProfilePage } from "@/features/profiles/ProfilePage";
 import { SessionsPage } from "@/features/sessions/SessionsPage";
 import { AppearanceSettingsPanel } from "@/features/settings/AppearanceSettingsPanel";
+import { useContextSpacesListQuery } from "@/hooks/context-spaces/useContextSpaces";
+import {
+  useCreateWorkspaceMutation,
+  useWorkspacesQuery,
+} from "@/hooks/workspaces/useWorkspaces";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
-import { api, cancelPendingRequests } from "@/lib/api";
+import { api, cancelPendingRequests, formatApiError } from "@/lib/api";
 import type { ContextSpace } from "@/types/api/contextSpaces";
 import { DESKTOP_CONSENT_PATH } from "@/lib/desktopAuthApi";
 import { isDesktopAuthAvailable } from "@/lib/desktopAuthBridge";
 import { getPlatformInfo } from "@/lib/platform";
+import { BillingPage } from "@/pages/billing/BillingPage";
+import { ContextDirectivesNavPage } from "@/pages/directives/ContextDirectivesNavPage";
+import { UsagePage } from "@/pages/usage/UsagePage";
+import { WorkspacesPage } from "@/pages/workspaces/WorkspacesPage";
+import { PrototypeDashboard } from "@/prototypes/dashboard/PrototypeDashboard";
+import { VariantBloom } from "@/prototypes/dashboard/VariantBloom";
+import {
+  PROTOTYPE_METRICS,
+  PROTOTYPE_SPACES,
+  PROTOTYPE_TRACES,
+} from "@/prototypes/dashboard/mockData";
 import { isSiteRoute, SiteShell } from "@/site/shared/SiteShell";
 import { applyAppearanceToDocument, useAppearanceStore } from "@/store/useAppearanceStore";
 import { useInspectorStore, type DashboardTab } from "@/store/useInspectorStore";
 import { useWorkspaceSelectionStore } from "@/store/useWorkspaceSelectionStore";
 
 const CANVAS_ROUTE = "/app/canvas";
+const PROTOTYPE_DASHBOARD_PATH = "/prototypes/dashboard";
+const SURFACE_LABELS: Record<ContextSpaceSurface, string> = {
+  directives: "Directives",
+  assets: "Assets",
+  proposals: "Proposals",
+  verification: "Verification",
+};
+
+function isContextSpaceSurface(value: string | null): value is ContextSpaceSurface {
+  return (
+    value === "directives" ||
+    value === "assets" ||
+    value === "proposals" ||
+    value === "verification"
+  );
+}
 
 function isCanvasTarget(path: string): boolean {
   return path === CANVAS_ROUTE || path.startsWith(`${CANVAS_ROUTE}?`);
@@ -45,24 +69,6 @@ function isCanvasTarget(path: string): boolean {
 const LazyCanvasRoute = lazy(() =>
   import("@/app/composition/CanvasRoute").then((m) => ({ default: m.CanvasRoute })),
 );
-
-type NavItemId = DashboardTab | "canvas";
-
-const NAV_ITEMS: Array<{
-  id: NavItemId;
-  label: string;
-  shortLabel: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: "canvas", label: "Canvas", shortLabel: "Canvas", icon: Network },
-  { id: "context-spaces", label: "Context Spaces", shortLabel: "Spaces", icon: FolderKanban },
-  { id: "overview", label: "Overview", shortLabel: "Home", icon: Activity },
-  { id: "observatory", label: "Observatory", shortLabel: "Agents", icon: Radio },
-  { id: "profile", label: "Profile", shortLabel: "Profile", icon: UserCircle },
-  { id: "sessions", label: "Sessions", shortLabel: "Sessions", icon: Laptop },
-  { id: "inspector", label: "API Inspector", shortLabel: "API", icon: Code2 },
-  { id: "settings", label: "Settings", shortLabel: "Settings", icon: Settings },
-];
 
 export default function App() {
   const queryClient = useQueryClient();
@@ -80,12 +86,28 @@ export default function App() {
       : "/",
   );
   const [pendingCanvasFocusNodeId, setPendingCanvasFocusNodeId] = useState<string | null>(null);
+  const [cachedSurfaceSpace, setCachedSurfaceSpace] = useState<ContextSpace | null>(null);
+  const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const queryIndex = locationPath.indexOf("?");
   const pathname = queryIndex >= 0 ? locationPath.slice(0, queryIndex) : locationPath;
   const search = queryIndex >= 0 ? locationPath.slice(queryIndex) : "";
   const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const onCanvasRoute = normalizedPath === CANVAS_ROUTE;
-  useSmoothScroll(!onCanvasRoute);
+  const appParams = normalizedPath === "/app" ? new URLSearchParams(search) : null;
+  const rawSurface = appParams?.get("surface") ?? null;
+  const urlSurfaceKind = isContextSpaceSurface(rawSurface) ? rawSurface : null;
+  const urlWorkspaceId = appParams?.get("workspace") ?? "";
+  const urlSpaceId = appParams?.get("space") ?? "";
+  const hasUrlSpace = Boolean(urlWorkspaceId && urlSpaceId);
+  const hasUrlSurface = Boolean(urlSurfaceKind && urlWorkspaceId && urlSpaceId);
+  const prevHasUrlSpaceRef = useRef(hasUrlSpace);
+  const workspaceSwitcherRef = useRef<HTMLButtonElement | null>(null);
+  useSmoothScroll(isSiteRoute(normalizedPath));
+
+  useEffect(() => {
+    prevHasUrlSpaceRef.current = hasUrlSpace;
+  }, [hasUrlSpace]);
 
   useEffect(() => {
     applyAppearanceToDocument(appearance);
@@ -94,6 +116,13 @@ export default function App() {
   useEffect(() => {
     const onPopState = () => {
       const nextPath = `${window.location.pathname}${window.location.search}`;
+      const nextParams = new URLSearchParams(window.location.search);
+      const nextHasSpace =
+        window.location.pathname === "/app" &&
+        Boolean(nextParams.get("workspace") && nextParams.get("space"));
+      if (prevHasUrlSpaceRef.current && !nextHasSpace && window.location.pathname === "/app") {
+        setActiveTab("context-spaces");
+      }
       setLocationPath(nextPath);
       if (!isCanvasTarget(nextPath)) {
         setPendingCanvasFocusNodeId(null);
@@ -101,7 +130,7 @@ export default function App() {
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, []);
+  }, [setActiveTab]);
 
   const navigate = (nextPath: string) => {
     if (typeof window === "undefined") return;
@@ -126,9 +155,56 @@ export default function App() {
   }, []);
 
   const selectTab = (id: DashboardTab) => {
+    if (normalizedPath === "/app" && search) {
+      navigate("/app");
+    }
     if (activeTab !== id) {
       cancelPendingRequests();
       setActiveTab(id);
+    }
+  };
+
+  const handleSelectSpace = (space: ContextSpace | null) => {
+    if (space) {
+      setCachedSurfaceSpace(space);
+      setSelectedWorkspaceId(space.workspace_id);
+      setSelectedSpaceId(space.id);
+      setActiveTab("context-spaces");
+      const params = new URLSearchParams({
+        workspace: space.workspace_id,
+        space: space.id,
+      });
+      navigate(`/app?${params.toString()}`);
+    } else {
+      setCachedSurfaceSpace(null);
+      setActiveTab("context-spaces");
+      navigate("/app");
+    }
+  };
+
+  const handleSurfaceChange = (next: ActiveContextSpaceSurface | null) => {
+    if (next) {
+      setCachedSurfaceSpace(next.space);
+      setSelectedWorkspaceId(next.space.workspace_id);
+      setSelectedSpaceId(next.space.id);
+      setActiveTab("context-spaces");
+      const params = new URLSearchParams({
+        workspace: next.space.workspace_id,
+        space: next.space.id,
+        surface: next.kind,
+      });
+      navigate(`/app?${params.toString()}`);
+    } else if (hasUrlSpace) {
+      setActiveTab("context-spaces");
+      const params = new URLSearchParams({
+        workspace: urlWorkspaceId,
+        space: urlSpaceId,
+      });
+      navigate(`/app?${params.toString()}`);
+    } else {
+      setCachedSurfaceSpace(null);
+      setActiveTab("context-spaces");
+      navigate("/app");
     }
   };
 
@@ -191,9 +267,54 @@ export default function App() {
     queryKey: ["health"],
     queryFn: api.getHealth,
     enabled: !onSiteRoute && isKnownRoute,
-    refetchOnWindowFocus: false,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
     retry: 1,
   });
+
+  const workspacesQuery = useWorkspacesQuery(
+    !onSiteRoute && isKnownRoute && Boolean(meQuery.data),
+  );
+  const createWorkspaceMutation = useCreateWorkspaceMutation();
+  const workspaces = workspacesQuery.data ?? [];
+  const activeWorkspace =
+    workspaces.find((ws) => ws.id === selectedWorkspaceId) ?? workspaces[0] ?? null;
+  const activeWorkspaceId = activeWorkspace?.id ?? "";
+
+  // Authoritative reconciliation: resolve deleted/inaccessible workspace selection.
+  const loadedWorkspaces = workspacesQuery.data;
+  useEffect(() => {
+    if (!loadedWorkspaces || !meQuery.data) return;
+    if (selectedWorkspaceId && !loadedWorkspaces.some((ws) => ws.id === selectedWorkspaceId)) {
+      setSelectedWorkspaceId(loadedWorkspaces[0]?.id ?? "");
+    }
+  }, [loadedWorkspaces, meQuery.data, selectedWorkspaceId, setSelectedWorkspaceId]);
+
+  const urlSpacesQuery = useContextSpacesListQuery(
+    hasUrlSpace && Boolean(meQuery.data) ? urlWorkspaceId : "",
+    true,
+  );
+
+  const resolvedSpace = hasUrlSpace
+    ? cachedSurfaceSpace?.id === urlSpaceId
+      ? cachedSurfaceSpace
+      : (urlSpacesQuery.data?.find((s) => s.id === urlSpaceId) ?? null)
+    : null;
+
+  const activeSurface: ActiveContextSpaceSurface | null =
+    hasUrlSurface && urlSurfaceKind && resolvedSpace
+      ? { kind: urlSurfaceKind, space: resolvedSpace }
+      : null;
+
+  const pendingSurfaceLabel =
+    hasUrlSpace && !resolvedSpace && urlSpacesQuery.isLoading
+      ? urlSurfaceKind
+        ? SURFACE_LABELS[urlSurfaceKind]
+        : "Context Space"
+      : null;
+
+  const effectiveTab: DashboardTab = hasUrlSpace ? "context-spaces" : activeTab;
 
   const logoutMutation = useMutation({
     mutationFn: api.logout,
@@ -202,6 +323,12 @@ export default function App() {
       void queryClient.invalidateQueries({ queryKey: ["me"] });
     },
   });
+
+  // Isolated design-prototype surface (dashboard variants). Auth-free by
+  // design; no production code imports from src/prototypes.
+  if (normalizedPath === PROTOTYPE_DASHBOARD_PATH) {
+    return <PrototypeDashboard />;
+  }
 
   if (!isKnownRoute) {
     return <NotFoundPage pathname={pathname} onNavigate={navigate} />;
@@ -287,6 +414,10 @@ export default function App() {
           onFocusNodeConsumed={handleCanvasFocusConsumed}
           onSelectTarget={handleCanvasTargetChange}
           onBack={backToDashboard}
+          onOpenProfile={() => {
+            selectTab("profile");
+            navigate("/app");
+          }}
         />
       </Suspense>
     );
@@ -296,117 +427,43 @@ export default function App() {
   const dbOnline = healthQuery.data?.database === "connected";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] md:flex-row">
-      {/* Compact Top App Bar (< md) */}
-      <header className="m3-surface-glass m3-surface-glass--low sticky top-0 z-30 flex items-center justify-between gap-3 border-b px-4 py-3 md:hidden">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div
-            aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-primary)] text-sm font-bold text-[var(--md-sys-color-on-primary)]"
-          >
-            R
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold leading-tight text-[var(--md-sys-color-on-surface)]">
-              Referenzo
-            </p>
-            <p className="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              {meQuery.data.display_name}
-            </p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Badge variant={backendOnline ? "success" : "destructive"}>
-            {backendOnline ? "API OK" : "API Down"}
-          </Badge>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Sign Out"
-            onClick={() => logoutMutation.mutate()}
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-      </header>
-
-      {/* Expanded / Medium M3 Navigation Drawer (>= md) */}
-      <aside className="m3-surface-glass m3-surface-glass--low hidden w-60 shrink-0 flex-col border-r p-3 md:flex lg:w-64">
-        <div className="mb-5 flex items-center gap-3 px-2.5 pt-1">
-          <div
-            aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-primary)] text-sm font-bold text-[var(--md-sys-color-on-primary)]"
-          >
-            R
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold leading-tight text-[var(--md-sys-color-on-surface)]">
-              Referenzo
-            </p>
-            <p className="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              {meQuery.data.display_name}
-            </p>
-          </div>
-        </div>
-
-        <nav aria-label="Primary navigation" className="flex-1 space-y-1">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            const active = id !== "canvas" && activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-current={active ? "page" : undefined}
-                onClick={() => {
-                  if (id === "canvas") {
-                    openCanvas();
-                  } else {
-                    selectTab(id);
-                  }
-                }}
-                className={`flex h-11 w-full items-center gap-3 rounded-[var(--md-sys-shape-corner-full)] px-4 text-sm transition-[background-color,color] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-spring-effects)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] ${
-                  active
-                    ? "bg-[var(--md-sys-color-secondary-container)] font-semibold text-[var(--md-sys-color-on-secondary-container)]"
-                    : "font-medium text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
-                }`}
-              >
-                <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                <span className="truncate">{label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="space-y-2 border-t border-[var(--md-sys-color-outline-variant)] pt-3 text-xs">
-          <DesktopAuthControl compact />
-          <div className="flex items-center justify-between px-3">
-            <span className="text-[var(--md-sys-color-on-surface-variant)]">Backend</span>
-            <Badge variant={backendOnline ? "success" : "destructive"}>
-              {backendOnline ? "OK" : "Down"}
-            </Badge>
-          </div>
-          <div className="flex items-center justify-between px-3">
-            <span className="flex items-center gap-1.5 text-[var(--md-sys-color-on-surface-variant)]">
-              <Database className="h-3.5 w-3.5" aria-hidden="true" /> DB
-            </span>
-            <Badge variant={dbOnline ? "success" : "destructive"}>
-              {dbOnline ? "OK" : "Down"}
-            </Badge>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-1 w-full justify-start px-3"
-            onClick={() => logoutMutation.mutate()}
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Sign Out
-          </Button>
-        </div>
-      </aside>
-
-      {/* Main Content Surface */}
-      <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 pb-24 sm:p-6 md:pb-8 lg:p-8">
-        {activeTab === "settings" ? (
+    <>
+      <DashboardShell
+        activeTab={effectiveTab}
+        displayName={meQuery.data.display_name}
+        email={meQuery.data.email}
+        avatarUrl={meQuery.data.profile_image || undefined}
+        workspaces={workspaces}
+        activeWorkspaceId={activeWorkspaceId}
+        backendOnline={backendOnline}
+        dbOnline={dbOnline}
+        desktopAuthSlot={isDesktopAuthAvailable() ? <DesktopAuthControl compact /> : undefined}
+        onSelectTab={selectTab}
+        onSelectWorkspace={(wsId) => {
+          setSelectedWorkspaceId(wsId);
+          setSelectedSpaceId("");
+          void queryClient.invalidateQueries({ queryKey: ["context-spaces"] });
+          if (normalizedPath === "/app" && search) {
+            navigate("/app");
+          }
+        }}
+        onCreateWorkspace={() => {
+          setWorkspaceError(null);
+          setWorkspaceDialogOpen(true);
+        }}
+        workspaceSwitcherRef={workspaceSwitcherRef}
+        onSignOut={() => logoutMutation.mutate()}
+      >
+        {effectiveTab === "dashboard" ? (
+          <VariantBloom
+            displayName={meQuery.data.display_name}
+            workspace={activeWorkspace}
+            spaces={PROTOTYPE_SPACES}
+            traces={PROTOTYPE_TRACES}
+            metrics={PROTOTYPE_METRICS}
+          />
+        ) : null}
+        {effectiveTab === "settings" ? (
           <div className="mx-auto max-w-3xl space-y-6">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight text-[var(--md-sys-color-on-surface)]">
@@ -419,80 +476,93 @@ export default function App() {
             <AppearanceSettingsPanel />
           </div>
         ) : null}
-        {activeTab === "context-spaces" ? (
-          <ContextSpacesWorkspace onOpenCanvas={openCanvas} />
+        {effectiveTab === "context-spaces" ? (
+          <ContextSpacesWorkspace
+            onOpenCanvas={openCanvas}
+            onOpenWorkspaces={() => selectTab("workspaces")}
+            selectedSpace={hasUrlSpace && !urlSurfaceKind ? resolvedSpace : null}
+            onSelectSpace={handleSelectSpace}
+            activeSurface={activeSurface}
+            pendingSurfaceLabel={pendingSurfaceLabel}
+            onSurfaceChange={handleSurfaceChange}
+          />
         ) : null}
-        {activeTab === "overview" ? (
+        {effectiveTab === "directives" ? (
+          <ContextDirectivesNavPage
+            onOpenCanvas={openCanvas}
+            onOpenContextSpaces={() => selectTab("context-spaces")}
+          />
+        ) : null}
+        {effectiveTab === "workspaces" ? (
+          <WorkspacesPage
+            onSelectWorkspace={() => selectTab("context-spaces")}
+          />
+        ) : null}
+        {effectiveTab === "usage" ? (
+          <UsagePage onOpenActivity={() => selectTab("observatory")} />
+        ) : null}
+        {effectiveTab === "billing" ? (
+          <BillingPage
+            onOpenUsage={() => selectTab("usage")}
+            onOpenActivity={() => selectTab("observatory")}
+            onOpenWorkspaces={() => selectTab("workspaces")}
+          />
+        ) : null}
+        {effectiveTab === "overview" ? (
           <div className="mx-auto max-w-5xl">
             <OverviewPanel
               health={healthQuery.data}
-              healthLoading={healthQuery.isFetching}
               healthError={healthQuery.error instanceof Error ? healthQuery.error : null}
               platformInfo={platformQuery.data}
-              onRefresh={() => void healthQuery.refetch()}
             />
           </div>
         ) : null}
-        {activeTab === "observatory" ? <ObservatoryPage /> : null}
-        {activeTab === "profile" ? (
+        {effectiveTab === "observatory" ? <ObservatoryPage /> : null}
+        {effectiveTab === "profile" ? (
           <div className="mx-auto max-w-3xl">
-            <ProfilePage account={meQuery.data} />
+            <ProfilePage
+              account={meQuery.data}
+              onOpenWorkspaces={() => selectTab("workspaces")}
+            />
           </div>
         ) : null}
-        {activeTab === "sessions" ? (
+        {effectiveTab === "sessions" ? (
           <div className="mx-auto max-w-3xl">
             <SessionsPage />
           </div>
         ) : null}
-        {activeTab === "inspector" ? (
+        {effectiveTab === "inspector" ? (
           <div className="mx-auto max-w-5xl">
             <InspectorPanel />
           </div>
         ) : null}
-      </main>
+      </DashboardShell>
 
-      {/* Compact Bottom Navigation Bar (< md) */}
-      <nav
-        aria-label="Mobile primary navigation"
-        className="m3-surface-glass m3-surface-glass--high fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t px-1 py-1.5 md:hidden"
-      >
-        {NAV_ITEMS.map(({ id, shortLabel, label, icon: Icon }) => {
-          const active = id !== "canvas" && activeTab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-label={label}
-              aria-current={active ? "page" : undefined}
-              onClick={() => {
-                if (id === "canvas") {
-                  openCanvas();
-                } else {
-                  selectTab(id);
-                }
-              }}
-              className="flex min-w-[58px] flex-1 flex-col items-center justify-center gap-1 rounded-[var(--md-sys-shape-corner-medium)] px-1 py-1 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
-            >
-              <span
-                className={`flex h-7 w-12 items-center justify-center rounded-[var(--md-sys-shape-corner-full)] transition-colors duration-[var(--md-sys-motion-duration-short)] ${
-                  active
-                    ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-                    : "text-[var(--md-sys-color-on-surface-variant)]"
-                }`}
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <span
-                className={`truncate ${
-                  active ? "font-semibold text-[var(--md-sys-color-on-surface)]" : ""
-                }`}
-              >
-                {shortLabel}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
-    </div>
+      <WorkspaceFormDialog
+        open={workspaceDialogOpen}
+        pending={createWorkspaceMutation.isPending}
+        errorMessage={workspaceError}
+        returnFocusRef={workspaceSwitcherRef}
+        onOpenChange={(open) => {
+          if (!open) {
+            setWorkspaceError(null);
+            setWorkspaceDialogOpen(false);
+          }
+        }}
+        onSubmit={(values) => {
+          setWorkspaceError(null);
+          createWorkspaceMutation.mutate(values, {
+            onSuccess: (created) => {
+              setWorkspaceError(null);
+              setWorkspaceDialogOpen(false);
+              setSelectedWorkspaceId(created.id);
+              setSelectedSpaceId("");
+              selectTab("context-spaces");
+            },
+            onError: (err) => setWorkspaceError(formatApiError(err)),
+          });
+        }}
+      />
+    </>
   );
 }

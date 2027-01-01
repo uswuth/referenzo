@@ -1,13 +1,9 @@
-import { Archive, ArchiveRestore, Crown, Network, Pencil } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ArchiveRestore, Compass } from "lucide-react";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  DirectiveCardActions,
+  ExpressiveBadge,
+  ExpressiveButton,
+} from "@/components/expressive";
 import type { DirectiveDTO } from "@/types/api/directives";
 
 export interface DirectiveCardProps {
@@ -28,6 +24,11 @@ const SCOPE_LABELS: Record<DirectiveDTO["default_retrieval_scope"], string> = {
   with_relations: "With relations",
 };
 
+/**
+ * R7 Context Directive Card — communicates directive identity and purpose
+ * without internal slugs, versions, or UUID prefixes.
+ * Archive/Restore stays inside DirectiveDetailPanel.
+ */
 export function DirectiveCard({
   directive,
   selected = false,
@@ -35,112 +36,79 @@ export function DirectiveCard({
   spaceArchived = false,
   onSelect,
   onEdit,
-  onArchive,
   onRestore,
   onFocusMasterNode,
 }: DirectiveCardProps) {
   const archived = directive.status === "archived";
 
   return (
-    <Card
+    <article
       data-selected={selected ? "true" : undefined}
-      className={
+      className={`group m3-shape-card-expressive flex h-full flex-col gap-4 p-5 transition-[background-color,box-shadow,transform] duration-[var(--md-sys-motion-duration-medium)] ease-[var(--md-sys-ease-shape)] hover:-translate-y-0.5 hover:shadow-[var(--md-sys-elevation-level-2)] ${
         selected
-          ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container)] shadow-[var(--md-sys-elevation-level-1)]"
-          : "border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)]"
-      }
+          ? "bg-[var(--md-sys-color-surface-container-high)] ring-2 ring-[var(--md-sys-color-primary)]"
+          : "bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)]"
+      }`}
     >
-      <CardHeader className="gap-2">
-        <div className="flex items-start justify-between gap-2">
+      {/* Header: distinct directive identity icon + status/scope */}
+      <div className="flex items-start justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => onSelect(directive)}
+          aria-label={`Inspect ${directive.name}`}
+          className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[16px] transition-[transform,border-radius] duration-[var(--md-sys-motion-duration-medium)] ease-[var(--md-sys-ease-shape)] group-hover:scale-105 group-hover:rounded-[var(--md-sys-shape-corner-full)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] ${
+            archived
+              ? "bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)]"
+              : "bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]"
+          }`}
+        >
+          <Compass className="h-5 w-5" aria-hidden="true" />
+        </button>
+
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <ExpressiveBadge tone="neutral">
+            {SCOPE_LABELS[directive.default_retrieval_scope]}
+          </ExpressiveBadge>
+          {archived ? <ExpressiveBadge tone="warning">Archived</ExpressiveBadge> : null}
+        </div>
+      </div>
+
+      {/* Name & Description */}
+      <div className="flex flex-1 flex-col gap-1.5">
+        <h3 className="m3-type-title-large truncate text-[var(--md-sys-color-on-surface)]">
           <button
             type="button"
             onClick={() => onSelect(directive)}
-            className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
+            className="w-full cursor-pointer truncate rounded-[var(--md-sys-shape-corner-extra-small)] text-left transition-colors hover:text-[var(--md-sys-color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
           >
-            <CardTitle className="truncate text-base text-[var(--md-sys-color-on-surface)]">
-              {directive.name}
-            </CardTitle>
-            <CardDescription className="mt-0.5 truncate font-mono text-[11px]">
-              /{directive.slug} · v{directive.directive_version}
-            </CardDescription>
+            {directive.name}
           </button>
-
-          <Badge variant={archived ? "default" : "success"} className="shrink-0">
-            {archived ? "Archived" : "Active"}
-          </Badge>
-        </div>
-
-        <p className="line-clamp-2 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-          {directive.description || "No description provided for this directive."}
+        </h3>
+        <p className="m3-type-body-small line-clamp-2 min-h-[2.4rem] text-[var(--md-sys-color-on-surface-variant)]">
+          {directive.description || "Structured guidance scoped to this Context Space."}
         </p>
-      </CardHeader>
+      </div>
 
-      <CardContent className="space-y-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="info" className="gap-1 text-[10px]">
-            <Crown className="h-3 w-3" aria-hidden="true" />
-            Master Node {directive.master_node_id.slice(0, 8)}
-          </Badge>
-          <Badge variant="default" className="text-[10px]">
-            {SCOPE_LABELS[directive.default_retrieval_scope]}
-          </Badge>
-          {directive.inherit_global_rules ? (
-            <Badge variant="default" className="text-[10px]">
-              Inherits global
-            </Badge>
-          ) : null}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--md-sys-color-outline-variant)] pt-3">
-          <Button
-            type="button"
+      {/* Actions: distinct DirectiveCardActions (JumpLink + Edit squircle) */}
+      <div className="mt-auto border-t border-[var(--md-sys-color-outline-variant)]/60 pt-3">
+        {archived ? (
+          <ExpressiveButton
             variant="tonal"
             size="sm"
-            onClick={() => onFocusMasterNode(directive)}
+            shape="pill"
+            disabled={busy || spaceArchived}
+            leadingIcon={<ArchiveRestore className="h-3.5 w-3.5" />}
+            onClick={() => onRestore(directive)}
           >
-            <Network className="h-3.5 w-3.5" aria-hidden="true" />
-            Graph
-          </Button>
-
-          <div className="flex items-center gap-1">
-            {!archived ? (
-              <>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy || spaceArchived}
-                  onClick={() => onEdit(directive)}
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  Edit
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy || spaceArchived}
-                  onClick={() => onArchive(directive)}
-                >
-                  <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                  Archive
-                </Button>
-              </>
-            ) : (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={busy || spaceArchived}
-                onClick={() => onRestore(directive)}
-              >
-                <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
-                Restore
-              </Button>
-            )}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+            Restore
+          </ExpressiveButton>
+        ) : (
+          <DirectiveCardActions
+            onOpenCanvas={() => onFocusMasterNode(directive)}
+            onEdit={() => onEdit(directive)}
+          />
+        )}
+      </div>
+    </article>
   );
 }

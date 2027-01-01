@@ -5,11 +5,12 @@ import { workspacesKeys } from "./queryKeys";
 
 const WORKSPACES_STALE_TIME = 5 * 60 * 1000;
 
-export function useWorkspacesQuery() {
+export function useWorkspacesQuery(enabled = true) {
   return useQuery({
     queryKey: workspacesKeys.all,
     queryFn: ({ signal }) => workspacesApi.list({ signal }),
     staleTime: WORKSPACES_STALE_TIME,
+    enabled,
   });
 }
 

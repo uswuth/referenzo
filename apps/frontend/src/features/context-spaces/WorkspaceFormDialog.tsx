@@ -1,17 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { type RefObject, useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { ExpressiveButton, ExpressiveDialog } from "@/components/expressive";
 import {
   createWorkspaceInputSchema,
   type CreateWorkspaceInput,
@@ -21,6 +11,7 @@ export interface WorkspaceFormDialogProps {
   open: boolean;
   pending?: boolean;
   errorMessage?: string | null;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: CreateWorkspaceInput) => void;
 }
@@ -29,6 +20,7 @@ export function WorkspaceFormDialog({
   open,
   pending = false,
   errorMessage,
+  returnFocusRef,
   onOpenChange,
   onSubmit,
 }: WorkspaceFormDialogProps) {
@@ -44,84 +36,91 @@ export function WorkspaceFormDialog({
   }, [open, form]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Create Workspace</DialogTitle>
-          <DialogDescription>
-            Workspaces own membership, authorization, and Context Spaces.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="workspace-name"
-              className="text-xs font-medium text-[var(--md-sys-color-on-surface)]"
-            >
-              Name
-            </label>
-            <Input
-              id="workspace-name"
-              placeholder="e.g. Core Product"
-              disabled={pending}
-              {...form.register("name")}
-            />
-            {form.formState.errors.name ? (
-              <p className="text-xs text-[var(--md-sys-color-error)]">
-                {form.formState.errors.name.message}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="workspace-description"
-              className="text-xs font-medium text-[var(--md-sys-color-on-surface)]"
-            >
-              Description{" "}
-              <span className="font-normal text-[var(--md-sys-color-on-surface-variant)]">
-                (optional)
-              </span>
-            </label>
-            <Textarea
-              id="workspace-description"
-              rows={3}
-              placeholder="What teams or products live inside this workspace?"
-              disabled={pending}
-              {...form.register("description")}
-            />
-            {form.formState.errors.description ? (
-              <p className="text-xs text-[var(--md-sys-color-error)]">
-                {form.formState.errors.description.message}
-              </p>
-            ) : null}
-          </div>
-
-          {errorMessage ? (
-            <div
-              role="alert"
-              className="rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)] px-3 py-2 text-xs text-[var(--md-sys-color-on-error-container)]"
-            >
-              {errorMessage}
-            </div>
+    <ExpressiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      returnFocusRef={returnFocusRef}
+      size="md"
+      title="Create Workspace"
+      description="Workspaces own membership, authorization, and Context Spaces."
+    >
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <div className="space-y-1.5">
+          <label
+            htmlFor="workspace-name"
+            className="m3-type-label-medium block text-[var(--md-sys-color-on-surface)]"
+          >
+            Name
+          </label>
+          <input
+            id="workspace-name"
+            placeholder="e.g. Core Product"
+            disabled={pending}
+            className="m3-shape-field flex h-11 w-full bg-[var(--md-sys-color-surface-container-low)] px-3.5 text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] ring-1 ring-[var(--md-sys-color-outline-variant)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] disabled:opacity-50"
+            {...form.register("name")}
+          />
+          {form.formState.errors.name ? (
+            <p className="text-xs text-[var(--md-sys-color-error)]">
+              {form.formState.errors.name.message}
+            </p>
           ) : null}
+        </div>
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Creating…" : "Create Workspace"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <div className="space-y-1.5">
+          <label
+            htmlFor="workspace-description"
+            className="m3-type-label-medium block text-[var(--md-sys-color-on-surface)]"
+          >
+            Description{" "}
+            <span className="font-normal text-[var(--md-sys-color-on-surface-variant)]">
+              (optional)
+            </span>
+          </label>
+          <textarea
+            id="workspace-description"
+            rows={3}
+            placeholder="What teams or products live inside this workspace?"
+            disabled={pending}
+            className="m3-shape-field flex w-full resize-y bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-2.5 text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] ring-1 ring-[var(--md-sys-color-outline-variant)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] disabled:opacity-50"
+            {...form.register("description")}
+          />
+          {form.formState.errors.description ? (
+            <p className="text-xs text-[var(--md-sys-color-error)]">
+              {form.formState.errors.description.message}
+            </p>
+          ) : null}
+        </div>
+
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="m3-shape-card bg-[var(--md-sys-color-error-container)] px-3.5 py-2.5 text-xs text-[var(--md-sys-color-on-error-container)]"
+          >
+            {errorMessage}
+          </div>
+        ) : null}
+
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <ExpressiveButton
+            type="button"
+            variant="text"
+            size="md"
+            disabled={pending}
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </ExpressiveButton>
+          <ExpressiveButton
+            type="submit"
+            variant="filled"
+            size="md"
+            shape="pill"
+            loading={pending}
+          >
+            Create Workspace
+          </ExpressiveButton>
+        </div>
+      </form>
+    </ExpressiveDialog>
   );
 }

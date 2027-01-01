@@ -1,13 +1,10 @@
-import { Archive, ArchiveRestore, Pencil, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Archive, ArchiveRestore, Compass, Pencil, X } from "lucide-react";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  ExpressiveBadge,
+  ExpressiveButton,
+  ExpressiveCard,
+  ExpressiveIconButton,
+} from "@/components/expressive";
 import type { ContextNodeDTO } from "@/types/api/contextNodes";
 import type {
   DirectiveDTO,
@@ -33,6 +30,12 @@ export interface DirectiveDetailPanelProps {
   onFocusMasterNodeOnGraph: (directive: DirectiveDTO) => void;
 }
 
+const SCOPE_LABELS: Record<DirectiveDTO["default_retrieval_scope"], string> = {
+  master_only: "Master node only",
+  branch: "Branch",
+  with_relations: "Branch with relations",
+};
+
 export function DirectiveDetailPanel({
   directive,
   masterNode,
@@ -53,116 +56,110 @@ export function DirectiveDetailPanel({
   const archived = directive.status === "archived";
 
   return (
-    <Card className="border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
-      <CardHeader className="gap-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+    <ExpressiveCard surface="low" radius="expressive" className="space-y-5 p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]"
+          >
+            <Compass className="h-5 w-5" />
+          </span>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="truncate text-lg">{directive.name}</CardTitle>
-              <Badge variant={archived ? "default" : "success"}>
+              <h2 className="m3-type-title-large truncate text-[var(--md-sys-color-on-surface)]">
+                {directive.name}
+              </h2>
+              <ExpressiveBadge tone={archived ? "warning" : "success"}>
                 {archived ? "Archived" : "Active"}
-              </Badge>
+              </ExpressiveBadge>
             </div>
-            <CardDescription className="font-mono text-xs tabular-nums">
-              /{directive.slug} · Directive v{directive.directive_version} · ID{" "}
-              {directive.id.slice(0, 8)}…
-            </CardDescription>
+            <p className="m3-type-body-small max-w-2xl text-[var(--md-sys-color-on-surface-variant)]">
+              {directive.description || "Structured guidance scoped to this Context Space."}
+            </p>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {!archived ? (
-              <>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy || spaceArchived}
-                  onClick={() => onEdit(directive)}
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  Edit Directive
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy || spaceArchived}
-                  onClick={() => onArchive(directive)}
-                >
-                  <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                  Archive
-                </Button>
-              </>
-            ) : (
-              <Button
+        <div className="flex flex-wrap items-center gap-2">
+          {!archived ? (
+            <>
+              <ExpressiveButton
                 type="button"
                 variant="tonal"
                 size="sm"
+                shape="squircle"
                 disabled={busy || spaceArchived}
-                onClick={() => onRestore(directive)}
+                leadingIcon={<Pencil className="h-3.5 w-3.5" />}
+                onClick={() => onEdit(directive)}
               >
-                <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
-                Restore
-              </Button>
-            )}
-            <Button
+                Edit
+              </ExpressiveButton>
+              <ExpressiveButton
+                type="button"
+                variant="text"
+                size="sm"
+                disabled={busy || spaceArchived}
+                leadingIcon={<Archive className="h-3.5 w-3.5" />}
+                onClick={() => onArchive(directive)}
+              >
+                Archive
+              </ExpressiveButton>
+            </>
+          ) : (
+            <ExpressiveButton
               type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Close directive details"
-              onClick={onClose}
+              variant="tonal"
+              size="sm"
+              shape="pill"
+              disabled={busy || spaceArchived}
+              leadingIcon={<ArchiveRestore className="h-3.5 w-3.5" />}
+              onClick={() => onRestore(directive)}
             >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
+              Restore
+            </ExpressiveButton>
+          )}
+          <ExpressiveIconButton
+            variant="standard"
+            size="sm"
+            label="Close directive details"
+            onClick={onClose}
+          >
+            <X className="h-4 w-4" />
+          </ExpressiveIconButton>
         </div>
+      </div>
 
-        <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
-          {directive.description || "No description provided for this directive."}
-        </p>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
-              Retrieval Scope
-            </p>
-            <p className="mt-1 text-xs font-medium text-[var(--md-sys-color-on-surface)]">
-              {directive.default_retrieval_scope.replaceAll("_", " ")}
-            </p>
-          </div>
-          <div className="rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
-              Global Rules
-            </p>
-            <p className="mt-1 text-xs font-medium text-[var(--md-sys-color-on-surface)]">
-              {directive.inherit_global_rules ? "Inherited" : "Disabled"}
-            </p>
-          </div>
-          <div className="rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
-              Shared Graph ID
-            </p>
-            <p className="mt-1 truncate font-mono text-xs text-[var(--md-sys-color-on-surface)]">
-              {directive.graph_id}
-            </p>
-          </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="m3-shape-card bg-[var(--md-sys-color-surface-container)] p-4">
+          <p className="m3-type-label-small uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+            Retrieval scope
+          </p>
+          <p className="m3-type-body-medium mt-1 text-[var(--md-sys-color-on-surface)]">
+            {SCOPE_LABELS[directive.default_retrieval_scope]}
+          </p>
         </div>
+        <div className="m3-shape-card bg-[var(--md-sys-color-surface-container)] p-4">
+          <p className="m3-type-label-small uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+            Global space rules
+          </p>
+          <p className="m3-type-body-medium mt-1 text-[var(--md-sys-color-on-surface)]">
+            {directive.inherit_global_rules ? "Inherited" : "Not inherited"}
+          </p>
+        </div>
+      </div>
 
-        <MasterNodeEditorCard
-          masterNodeId={directive.master_node_id}
-          node={masterNode}
-          isLoading={masterNodeLoading}
-          error={masterNodeError}
-          readOnly={archived || spaceArchived}
-          saving={masterNodeSaving}
-          saveError={masterNodeSaveError}
-          onRetry={onRetryMasterNode}
-          onSave={onSaveMasterNode}
-          onFocusOnGraph={() => onFocusMasterNodeOnGraph(directive)}
-        />
-      </CardContent>
-    </Card>
+      <MasterNodeEditorCard
+        masterNodeId={directive.master_node_id}
+        node={masterNode}
+        isLoading={masterNodeLoading}
+        error={masterNodeError}
+        readOnly={archived || spaceArchived}
+        saving={masterNodeSaving}
+        saveError={masterNodeSaveError}
+        onRetry={onRetryMasterNode}
+        onSave={onSaveMasterNode}
+        onFocusOnGraph={() => onFocusMasterNodeOnGraph(directive)}
+      />
+    </ExpressiveCard>
   );
 }

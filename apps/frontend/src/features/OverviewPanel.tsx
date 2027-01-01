@@ -1,25 +1,20 @@
-import { Activity, AlertCircle, Database, ExternalLink, RefreshCw, Server, Terminal } from "lucide-react";
+import { Activity, AlertCircle, Database, ExternalLink, Server, Terminal } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { HealthInfo } from "@/lib/api";
 import type { PlatformInfo } from "@/lib/platform";
 
 interface OverviewPanelProps {
   health: HealthInfo | undefined;
-  healthLoading: boolean;
   healthError: Error | null;
   platformInfo: PlatformInfo | undefined;
-  onRefresh: () => void;
 }
 
 export function OverviewPanel({
   health,
-  healthLoading,
   healthError,
   platformInfo,
-  onRefresh,
 }: OverviewPanelProps) {
   const backendOnline = Boolean(health && !healthError);
   const dbConnected = health?.database === "connected";
@@ -35,13 +30,9 @@ export function OverviewPanel({
             Live diagnostics for backend, database, and runtime target.
           </p>
         </div>
-        <Button variant="tonal" size="sm" onClick={onRefresh} disabled={healthLoading}>
-          <RefreshCw
-            className={`h-4 w-4 ${healthLoading ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          Refresh
-        </Button>
+        <Badge variant="default" className="text-[11px]">
+          Auto-synced
+        </Badge>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

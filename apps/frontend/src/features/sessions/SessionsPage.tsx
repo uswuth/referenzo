@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Laptop, LogOut, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  ExpressiveBadge,
+  ExpressiveButton,
+  ExpressiveCard,
+  ExpressiveIconButton,
+} from "@/components/expressive";
 import { api } from "@/lib/api";
 
 export function SessionsPage() {
@@ -24,83 +27,88 @@ export function SessionsPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--md-sys-color-on-surface)]">
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="m3-type-headline-large text-[var(--md-sys-color-on-surface)]">
             Active Sessions
           </h1>
-          <p className="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          <p className="m3-type-body-medium text-[var(--md-sys-color-on-surface-variant)]">
             Server-managed opaque sessions with refresh token rotation.
           </p>
         </div>
-        <Button
-          variant="destructive"
+        <ExpressiveButton
+          type="button"
+          variant="danger"
           size="sm"
           disabled={revokeAll.isPending}
+          leadingIcon={<LogOut className="h-4 w-4" aria-hidden="true" />}
           onClick={() => revokeAll.mutate()}
         >
-          <LogOut className="h-4 w-4" aria-hidden="true" /> Sign Out All Devices
-        </Button>
+          Sign Out All Devices
+        </ExpressiveButton>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="tabular-nums">
+      <ExpressiveCard surface="low" radius="expressive" className="space-y-5 p-6">
+        <div className="space-y-1">
+          <h2 className="m3-type-title-large tabular-nums text-[var(--md-sys-color-on-surface)]">
             Devices ({sessionsQuery.data?.length ?? 0})
-          </CardTitle>
-          <CardDescription>
+          </h2>
+          <p className="m3-type-body-small text-[var(--md-sys-color-on-surface-variant)]">
             Revoking a session invalidates its cookies and JWTs immediately.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {sessionsQuery.isLoading ? (
-            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              Loading sessions…
-            </p>
-          ) : sessionsQuery.data && sessionsQuery.data.length > 0 ? (
-            <div className="space-y-2.5">
-              {sessionsQuery.data.map((sess) => (
-                <div
-                  key={sess.id}
-                  className="flex items-center justify-between gap-4 rounded-[var(--md-sys-shape-corner-medium)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3.5"
-                >
-                  <div className="flex min-w-0 items-start gap-3">
-                    <Laptop
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]"
-                      aria-hidden="true"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-medium text-[var(--md-sys-color-on-surface)]">
-                          {sess.device_label}
-                        </span>
-                        {sess.current ? <Badge variant="success">Current</Badge> : null}
-                      </div>
-                      <p className="font-mono text-[11px] tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-                        {sess.ip_address || "local"} · last active{" "}
-                        {new Date(sess.last_seen_at).toLocaleString()}
-                      </p>
+          </p>
+        </div>
+
+        {sessionsQuery.isLoading ? (
+          <p className="m3-type-body-small text-[var(--md-sys-color-on-surface-variant)]">
+            Loading sessions…
+          </p>
+        ) : sessionsQuery.data && sessionsQuery.data.length > 0 ? (
+          <div className="space-y-2.5">
+            {sessionsQuery.data.map((sess) => (
+              <div
+                key={sess.id}
+                className="m3-shape-card flex items-center justify-between gap-4 bg-[var(--md-sys-color-surface-container)] p-4 transition-colors hover:bg-[var(--md-sys-color-surface-container-high)]"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)]">
+                    <Laptop className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="m3-type-title-small truncate text-[var(--md-sys-color-on-surface)]">
+                        {sess.device_label}
+                      </span>
+                      {sess.current ? (
+                        <ExpressiveBadge tone="success">Current</ExpressiveBadge>
+                      ) : null}
                     </div>
+                    <p className="font-mono text-[11px] tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+                      {sess.ip_address || "local"} · last active{" "}
+                      {new Date(sess.last_seen_at).toLocaleString()}
+                    </p>
                   </div>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label={`Revoke ${sess.device_label}`}
-                    onClick={() => revokeOne.mutate(sess.id)}
-                  >
-                    <Trash2 className="h-4 w-4 text-[var(--md-sys-color-error)]" aria-hidden="true" />
-                  </Button>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              No active sessions found.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+                <ExpressiveIconButton
+                  variant="standard"
+                  size="sm"
+                  label={`Revoke ${sess.device_label}`}
+                  onClick={() => revokeOne.mutate(sess.id)}
+                >
+                  <Trash2
+                    className="h-4 w-4 text-[var(--md-sys-color-error)]"
+                    aria-hidden="true"
+                  />
+                </ExpressiveIconButton>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="m3-type-body-small text-[var(--md-sys-color-on-surface-variant)]">
+            No active sessions found.
+          </p>
+        )}
+      </ExpressiveCard>
     </div>
   );
 }

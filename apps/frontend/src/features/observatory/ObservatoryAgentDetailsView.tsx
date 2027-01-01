@@ -1,13 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { MCPAgentProfile } from "@/components/mcp";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { ExpressiveBadge } from "@/components/expressive";
 import { observatoryApi, type RegisteredAgent } from "@/lib/observatoryApi";
 import {
   agentConnectionStatus,
   formatRelativeTime,
   formatTimestamp,
-  outcomeBadgeVariant,
+  outcomeBadgeTone,
   toClientIdentity,
 } from "./observatoryHelpers";
 
@@ -77,7 +76,7 @@ export function ObservatoryAgentDetailsView({
             <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
               Verified Identity
             </h4>
-            <Badge variant="success">Server-observed</Badge>
+            <ExpressiveBadge tone="success">Server-observed</ExpressiveBadge>
           </div>
           <dl className="space-y-1.5 text-xs">
             <div className="flex justify-between gap-2">
@@ -99,7 +98,7 @@ export function ObservatoryAgentDetailsView({
               </dd>
             </div>
           </dl>
-          <Separator className="my-3" />
+          <div className="my-3 h-px bg-[var(--md-sys-color-outline-variant)]/60" />
           <div>
             <p className="mb-1.5 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
               Permission Scopes
@@ -107,9 +106,9 @@ export function ObservatoryAgentDetailsView({
             <div className="flex flex-wrap gap-1">
               {agent.scopes.length > 0 ? (
                 agent.scopes.map((scope) => (
-                  <Badge key={scope} className="font-mono text-[10px]">
+                  <ExpressiveBadge key={scope} className="font-mono text-[10px]">
                     {scope}
-                  </Badge>
+                  </ExpressiveBadge>
                 ))
               ) : (
                 <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">No scopes granted</span>
@@ -123,7 +122,7 @@ export function ObservatoryAgentDetailsView({
             <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
               Declared Client Metadata
             </h4>
-            <Badge variant="warning">Self-reported</Badge>
+            <ExpressiveBadge tone="warning">Self-reported</ExpressiveBadge>
           </div>
           <dl className="space-y-1.5 text-xs">
             <div className="flex justify-between gap-2">
@@ -180,17 +179,17 @@ export function ObservatoryAgentDetailsView({
                 {connections.map((conn) => (
                   <tr key={conn.id}>
                     <td className="py-1.5 pr-3">
-                      <Badge
-                        variant={
+                      <ExpressiveBadge
+                        tone={
                           conn.status === "initialized" || conn.status === "connecting"
                             ? "success"
                             : conn.status === "failed"
-                              ? "destructive"
-                              : "default"
+                              ? "error"
+                              : "neutral"
                         }
                       >
                         {conn.status}
-                      </Badge>
+                      </ExpressiveBadge>
                     </td>
                     <td className="py-1.5 pr-3 text-[var(--md-sys-color-on-surface-variant)]">
                       {conn.session_id.slice(0, 12)}
@@ -229,7 +228,7 @@ export function ObservatoryAgentDetailsView({
                   <span className="font-mono text-[11px] text-[var(--md-sys-color-primary)]">
                     {evt.tool_name || evt.method}
                   </span>{" "}
-                  <Badge variant={outcomeBadgeVariant(evt.outcome)}>{evt.outcome}</Badge>
+                  <ExpressiveBadge tone={outcomeBadgeTone(evt.outcome)}>{evt.outcome}</ExpressiveBadge>
                   {evt.error_message ? (
                     <p className="mt-0.5 font-mono text-[11px] text-[var(--md-sys-color-error)]">
                       {evt.error_message}

@@ -57,6 +57,7 @@ export function useSmoothScroll(enabled = true): void {
     return () => {
       activeLenis = null;
       gsap.ticker.remove(onTick);
+      gsap.ticker.lagSmoothing(500, 33);
       lenis.destroy();
     };
   }, [enabled, reducedMotion]);

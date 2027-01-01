@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Search, ShieldCheck } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -275,17 +275,6 @@ export function VerificationPage({
             nodes back to Needs Review.
           </p>
         </div>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={activeQuery.isFetching}
-          onClick={handleRefresh}
-        >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          Refresh
-        </Button>
       </div>
 
       {/* View Switcher & Filters */}
@@ -335,7 +324,10 @@ export function VerificationPage({
               aria-hidden="true"
             />
             <Input
+              id="verification-search"
+              name="verification_search"
               type="search"
+              autoComplete="off"
               aria-label="Search nodes for verification"
               placeholder="Search name, slug, or summary…"
               value={searchQuery}
@@ -345,6 +337,8 @@ export function VerificationPage({
           </div>
 
           <select
+            id="verification-node-type"
+            name="verification_node_type"
             aria-label="Filter by node type"
             value={nodeTypeFilter}
             onChange={(e) => setNodeTypeFilter(e.target.value)}
@@ -359,6 +353,8 @@ export function VerificationPage({
 
           {activeTab === "all" ? (
             <select
+              id="verification-state-filter"
+              name="verification_state_filter"
               aria-label="Filter by verification state"
               value={stateFilter}
               onChange={(e) =>

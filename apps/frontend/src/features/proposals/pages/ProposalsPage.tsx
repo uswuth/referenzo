@@ -1,4 +1,4 @@
-import { ArrowLeft, FileCheck2, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, FileCheck2, Search } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { Badge } from "@/components/ui/badge";
@@ -150,17 +150,6 @@ export function ProposalsPage({
             unchanged until an authorized human approves.
           </p>
         </div>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={proposalsQuery.isFetching}
-          onClick={() => void proposalsQuery.refetch()}
-        >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          Refresh
-        </Button>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

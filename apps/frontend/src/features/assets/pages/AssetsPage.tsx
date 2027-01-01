@@ -1,4 +1,4 @@
-import { ArrowLeft, Paperclip, Plus, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, Paperclip, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import {
   ConfirmDialog,
@@ -91,16 +91,6 @@ export function AssetsPage({ workspaceId, space, onBack }: AssetsPageProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={assetsQuery.isFetching}
-            onClick={() => void assetsQuery.refetch()}
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Refresh
-          </Button>
           <Button
             type="button"
             size="sm"

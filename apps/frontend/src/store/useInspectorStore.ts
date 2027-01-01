@@ -1,9 +1,14 @@
 import { create } from "zustand";
 
 export type DashboardTab =
+  | "dashboard"
   | "context-spaces"
+  | "directives"
+  | "workspaces"
   | "overview"
   | "observatory"
+  | "usage"
+  | "billing"
   | "profile"
   | "sessions"
   | "inspector"
@@ -32,7 +37,7 @@ interface InspectorState {
 const MAX_LOGS = 25;
 
 export const useInspectorStore = create<InspectorState>((set) => ({
-  activeTab: "overview",
+  activeTab: "dashboard",
   logs: [],
   setActiveTab: (activeTab) => set({ activeTab }),
   addLog: (entry) =>

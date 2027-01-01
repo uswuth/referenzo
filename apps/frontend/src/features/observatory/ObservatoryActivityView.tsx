@@ -1,13 +1,11 @@
 import { useMemo, useState } from "react";
 import { MCPAgentAvatar } from "@/components/mcp";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ExpressiveBadge, ExpressiveButton } from "@/components/expressive";
 import { useDebouncedCallback } from "@/hooks/useDebouncedValue";
 import type { ActivityEvent, RegisteredAgent, RequestOutcome } from "@/lib/observatoryApi";
 import {
   formatTimestamp,
-  outcomeBadgeVariant,
+  outcomeBadgeTone,
   toClientIdentity,
 } from "./observatoryHelpers";
 
@@ -99,6 +97,8 @@ export function ObservatoryActivityView({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <select
+          id="observatory-activity-agent-filter"
+          name="agent_filter"
           aria-label="Filter by agent"
           value={agentFilter}
           onChange={(e) => {
@@ -114,7 +114,7 @@ export function ObservatoryActivityView({
               true,
             );
           }}
-          className="h-8 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2 text-xs text-[var(--md-sys-color-on-surface)]"
+          className="m3-shape-field h-9 bg-[var(--md-sys-color-surface-container-low)] px-2.5 text-xs text-[var(--md-sys-color-on-surface)] ring-1 ring-[var(--md-sys-color-outline-variant)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
         >
           <option value="">All agents</option>
           {agents.map((a) => (
@@ -124,7 +124,11 @@ export function ObservatoryActivityView({
           ))}
         </select>
 
-        <Input
+        <input
+          id="observatory-activity-tool-filter"
+          name="tool_filter"
+          type="search"
+          autoComplete="off"
           aria-label="Filter by tool name"
           value={toolFilter}
           onChange={(e) => {
@@ -138,10 +142,14 @@ export function ObservatoryActivityView({
             });
           }}
           placeholder="Tool name (e.g. referenzo_whoami)"
-          className="w-48"
+          className="m3-shape-field h-9 w-52 bg-[var(--md-sys-color-surface-container-low)] px-3 text-xs text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] ring-1 ring-[var(--md-sys-color-outline-variant)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
         />
 
-        <Input
+        <input
+          id="observatory-activity-event-filter"
+          name="event_type_filter"
+          type="search"
+          autoComplete="off"
           aria-label="Filter by event type"
           value={eventTypeFilter}
           onChange={(e) => {
@@ -155,16 +163,16 @@ export function ObservatoryActivityView({
             });
           }}
           placeholder="Event type…"
-          className="w-40"
+          className="m3-shape-field h-9 w-40 bg-[var(--md-sys-color-surface-container-low)] px-3 text-xs text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] ring-1 ring-[var(--md-sys-color-outline-variant)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
         />
 
         <div className="flex flex-wrap items-center gap-1">
           {OUTCOME_OPTIONS.map((opt) => (
-            <Button
+            <ExpressiveButton
               key={opt}
               type="button"
               size="sm"
-              variant={outcomeFilter === opt ? "default" : "ghost"}
+              variant={outcomeFilter === opt ? "filled" : "text"}
               onClick={() => {
                 setOutcomeFilter(opt);
                 applyServerFilters(
@@ -180,7 +188,7 @@ export function ObservatoryActivityView({
               className="capitalize"
             >
               {opt}
-            </Button>
+            </ExpressiveButton>
           ))}
         </div>
       </div>
@@ -223,7 +231,7 @@ export function ObservatoryActivityView({
                       <span className="font-mono text-[11px] text-[var(--md-sys-color-primary)]">
                         {evt.tool_name || evt.method}
                       </span>
-                      <Badge variant={outcomeBadgeVariant(evt.outcome)}>{evt.outcome}</Badge>
+                      <ExpressiveBadge tone={outcomeBadgeTone(evt.outcome)}>{evt.outcome}</ExpressiveBadge>
                       <span className="font-mono text-[10px] text-[var(--md-sys-color-on-surface-variant)]">
                         {evt.event_type}
                       </span>
@@ -249,9 +257,9 @@ export function ObservatoryActivityView({
 
       {hasMore ? (
         <div className="flex justify-center pt-1">
-          <Button variant="secondary" size="sm" disabled={isLoadingMore} onClick={onLoadMore}>
+          <ExpressiveButton variant="tonal" size="sm" disabled={isLoadingMore} onClick={onLoadMore}>
             {isLoadingMore ? "Loading…" : "Load older activity"}
-          </Button>
+          </ExpressiveButton>
         </div>
       ) : null}
     </div>

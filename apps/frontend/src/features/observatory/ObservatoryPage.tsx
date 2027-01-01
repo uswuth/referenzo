@@ -1,9 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Radio, RefreshCw } from "lucide-react";
+import { Radio } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ExpressiveBadge, ExpressiveCard } from "@/components/expressive";
 import { useWorkspacesQuery } from "@/hooks/workspaces/useWorkspaces";
 import {
   observatoryApi,
@@ -80,26 +78,21 @@ export function ObservatoryPage() {
 
   const summary = summaryQuery.data;
 
-  const streamBadgeVariant =
+  const streamBadgeTone =
     stream.status === "live"
       ? "success"
       : stream.status === "reconnecting" || stream.status === "connecting"
         ? "warning"
-        : "default";
-
-  const handleRefresh = () => {
-    if (!activeWorkspaceId) return;
-    void agentsQuery.refetch();
-    void summaryQuery.refetch();
-    void activityQuery.refetch();
-  };
+        : "neutral";
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-[var(--md-sys-color-on-surface)]">MCP Observatory</h2>
-          <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="m3-type-headline-large text-[var(--md-sys-color-on-surface)]">
+            MCP Observatory
+          </h1>
+          <p className="m3-type-body-medium text-[var(--md-sys-color-on-surface-variant)]">
             Live MCP connections, persisted request history, and verified agent identity.
           </p>
         </div>
@@ -107,13 +100,15 @@ export function ObservatoryPage() {
         <div className="flex flex-wrap items-center gap-2">
           {workspaces.length > 0 ? (
             <select
+              id="observatory-workspace-select"
+              name="observatory_workspace_select"
               aria-label="Select workspace"
               value={activeWorkspaceId}
               onChange={(e) => {
                 setSelectedWorkspaceId(e.target.value);
                 setSelectedAgentId("");
               }}
-              className="h-8 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 text-xs text-[var(--md-sys-color-on-surface)]"
+              className="m3-shape-field h-9 bg-[var(--md-sys-color-surface-container-low)] px-3 text-xs font-medium text-[var(--md-sys-color-on-surface)] ring-1 ring-[var(--md-sys-color-outline-variant)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
             >
               {workspaces.map((ws) => (
                 <option key={ws.id} value={ws.id}>
@@ -123,20 +118,19 @@ export function ObservatoryPage() {
             </select>
           ) : null}
 
-          <Badge variant={streamBadgeVariant} className="gap-1.5">
-            <Radio className="h-3 w-3" />
+          <ExpressiveBadge tone={streamBadgeTone} className="gap-1.5">
+            <Radio className="h-3 w-3" aria-hidden="true" />
             SSE: {stream.status}
-          </Badge>
-
-          <Button variant="secondary" size="sm" onClick={handleRefresh} disabled={!activeWorkspaceId}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
-          </Button>
+          </ExpressiveBadge>
         </div>
       </div>
 
       {workspacesQuery.error ? (
-        <div className="rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-error)]/40 bg-[var(--md-sys-color-surface-container-low)] p-6 text-center">
+        <ExpressiveCard
+          surface="low"
+          radius="expressive"
+          className="border border-[var(--md-sys-color-error)]/40 p-6 text-center"
+        >
           <p className="text-sm font-medium text-[var(--md-sys-color-error)]">
             Failed to load workspaces
           </p>
@@ -145,18 +139,18 @@ export function ObservatoryPage() {
               ? workspacesQuery.error.message
               : "Unexpected error"}
           </p>
-        </div>
+        </ExpressiveCard>
       ) : workspacesQuery.isLoading ? (
-        <div className="rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-8 text-center font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        <ExpressiveCard surface="low" radius="expressive" className="p-8 text-center font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
           Loading workspaces…
-        </div>
+        </ExpressiveCard>
       ) : workspaces.length === 0 ? (
-        <div className="rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-8 text-center">
+        <ExpressiveCard surface="low" radius="expressive" className="p-8 text-center">
           <p className="text-sm font-medium text-[var(--md-sys-color-on-surface)]">No workspaces yet</p>
           <p className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
             Create a workspace to register MCP agents and monitor live connections.
           </p>
-        </div>
+        </ExpressiveCard>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -167,15 +161,14 @@ export function ObservatoryPage() {
               { label: "Requests (24h)", value: summary?.total_requests_24h ?? 0 },
               { label: "Errors (24h)", value: summary?.error_count_24h ?? 0 },
             ].map((stat) => (
-              <div
-                key={stat.label}
-                className="rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-2.5"
-              >
-                <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">{stat.label}</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold text-[var(--md-sys-color-on-surface)]">
+              <ExpressiveCard key={stat.label} surface="low" radius="default" className="px-4 py-3">
+                <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                  {stat.label}
+                </p>
+                <p className="mt-0.5 font-mono text-xl font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
                   {stat.value}
                 </p>
-              </div>
+              </ExpressiveCard>
             ))}
           </div>
 
@@ -184,20 +177,36 @@ export function ObservatoryPage() {
             activeConnections={summary?.active_connections ?? 0}
           />
 
-          <Tabs
-            value={activeSubTab}
-            onValueChange={(v) => setActiveSubTab(v as ObservatoryTab)}
-            className="space-y-4"
-          >
-            <TabsList>
-              <TabsTrigger value="agents">Agents ({agents.length})</TabsTrigger>
-              <TabsTrigger value="activity">
-                Live Activity ({stream.liveEvents.length + persistedEvents.length})
-              </TabsTrigger>
-              <TabsTrigger value="details">Agent Details</TabsTrigger>
-            </TabsList>
+          <div className="space-y-4">
+            <div role="tablist" aria-label="Observatory views" className="inline-flex flex-wrap items-center gap-1">
+              {(
+                [
+                  { id: "agents", label: `Agents (${agents.length})` },
+                  { id: "activity", label: `Live Activity (${stream.liveEvents.length + persistedEvents.length})` },
+                  { id: "details", label: "Agent Details" },
+                ] as const
+              ).map((tab) => {
+                const active = activeSubTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveSubTab(tab.id)}
+                    className={`h-10 cursor-pointer px-4 text-xs font-bold transition-[background-color,color,border-radius,transform] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-ease-shape)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] ${
+                      active
+                        ? "rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+                        : "rounded-[12px] bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] hover:text-[var(--md-sys-color-on-surface)]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
 
-            <TabsContent value="agents">
+            {activeSubTab === "agents" ? (
               <ObservatoryAgentsView
                 agents={agents}
                 isLoading={agentsQuery.isLoading}
@@ -208,9 +217,9 @@ export function ObservatoryPage() {
                   setActiveSubTab("details");
                 }}
               />
-            </TabsContent>
+            ) : null}
 
-            <TabsContent value="activity">
+            {activeSubTab === "activity" ? (
               <ObservatoryActivityView
                 agents={agents}
                 persistedEvents={persistedEvents}
@@ -222,15 +231,15 @@ export function ObservatoryPage() {
                 onLoadMore={() => void activityQuery.fetchNextPage()}
                 onFilterChange={(next) => setActivityFilters(next)}
               />
-            </TabsContent>
+            ) : null}
 
-            <TabsContent value="details">
+            {activeSubTab === "details" ? (
               <ObservatoryAgentDetailsView
                 workspaceId={activeWorkspaceId}
                 agent={selectedAgent}
               />
-            </TabsContent>
-          </Tabs>
+            ) : null}
+          </div>
         </>
       )}
     </div>

@@ -1,7 +1,6 @@
 import { Check, Copy, Info, KeyRound, Server, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ExpressiveBadge, ExpressiveButton } from "@/components/expressive";
 import type { RegisteredAgent } from "@/lib/observatoryApi";
 import {
   buildGenericMcpConfig,
@@ -73,7 +72,7 @@ export function ObservatoryConnectionSection({
             <h3 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
               MCP Connection Reference
             </h3>
-            <Badge variant="default">Generic · Client-Agnostic</Badge>
+            <ExpressiveBadge tone="neutral">Generic · Client-Agnostic</ExpressiveBadge>
           </div>
           <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
             Connect any compatible MCP client using Streamable HTTP and a workspace-scoped{" "}
@@ -81,24 +80,21 @@ export function ObservatoryConnectionSection({
           </p>
         </div>
 
-        <Button
+        <ExpressiveButton
           type="button"
           size="sm"
-          variant={copiedConfig ? "secondary" : "default"}
+          variant={copiedConfig ? "tonal" : "filled"}
+          leadingIcon={
+            copiedConfig ? (
+              <Check className="h-3.5 w-3.5 text-[var(--md-sys-color-success)]" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            )
+          }
           onClick={() => void copyText(configJson, setCopiedConfig, configTimerRef)}
         >
-          {copiedConfig ? (
-            <>
-              <Check className="h-3.5 w-3.5 text-[var(--md-sys-color-success)]" />
-              Copied Configuration
-            </>
-          ) : (
-            <>
-              <Copy className="h-3.5 w-3.5" />
-              Copy Configuration
-            </>
-          )}
-        </Button>
+          {copiedConfig ? "Copied Configuration" : "Copy Configuration"}
+        </ExpressiveButton>
       </div>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -146,11 +142,11 @@ export function ObservatoryConnectionSection({
             <ShieldCheck className="h-3 w-3" /> Credential Status
           </p>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-            <Badge variant={validCredentialCount > 0 ? "success" : "default"}>
+            <ExpressiveBadge tone={validCredentialCount > 0 ? "success" : "neutral"}>
               {validCredentialCount > 0
                 ? `${validCredentialCount} valid`
                 : "No valid credentials"}
-            </Badge>
+            </ExpressiveBadge>
             <span className="font-mono text-[10px] text-[var(--md-sys-color-on-surface-variant)]">
               {activeConnections} connected
             </span>

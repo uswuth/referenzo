@@ -1,53 +1,63 @@
-import { AlertCircle, Building2, FolderPlus, Layers, RefreshCw, Search } from "lucide-react";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+  AlertCircle,
+  Archive,
+  ArchiveRestore,
+  Building2,
+  FolderPlus,
+  Layers,
+  LayoutGrid,
+  List,
+  Network,
+  Pencil,
+  Search,
+} from "lucide-react";
+import { useState } from "react";
+import {
+  ExpressiveBadge,
+  ExpressiveButton,
+  ExpressiveCard,
+  ExpressiveDialog,
+  ExpressiveEmptyState,
+  ExpressiveIconButton,
+} from "@/components/expressive";
 import {
   useContextSpaceMutations,
   useContextSpacesListQuery,
 } from "@/hooks/context-spaces/useContextSpaces";
-import {
-  useCreateWorkspaceMutation,
-  useWorkspacesQuery,
-} from "@/hooks/workspaces/useWorkspaces";
+import { useWorkspacesQuery } from "@/hooks/workspaces/useWorkspaces";
 import { formatApiError } from "@/lib/api";
-import type { ContextSpace, CreateContextSpaceInput } from "@/types/api/contextSpaces";
 import { useWorkspaceSelectionStore } from "@/store/useWorkspaceSelectionStore";
+import type { ContextSpace, CreateContextSpaceInput } from "@/types/api/contextSpaces";
 import { ContextSpaceCard } from "./ContextSpaceCard";
-import { ContextSpaceDetailPanel } from "./ContextSpaceDetailPanel";
 import { ContextSpaceFormDialog } from "./ContextSpaceFormDialog";
-import { WorkspaceFormDialog } from "./WorkspaceFormDialog";
+
+function getSpaceMonogram(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "CS";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
 
 export interface ContextSpacesPageProps {
+  onSelectSpace?: (space: ContextSpace) => void;
   onOpenCanvas: (space: ContextSpace) => void;
-  onOpenDirectives: (space: ContextSpace) => void;
-  onOpenAssets: (space: ContextSpace) => void;
-  onOpenProposals: (space: ContextSpace) => void;
-  onOpenVerification: (space: ContextSpace) => void;
+  onOpenWorkspaces?: () => void;
+  onOpenDirectives?: (space: ContextSpace) => void;
+  onOpenAssets?: (space: ContextSpace) => void;
+  onOpenProposals?: (space: ContextSpace) => void;
+  onOpenVerification?: (space: ContextSpace) => void;
 }
 
 export function ContextSpacesPage({
+  onSelectSpace,
   onOpenCanvas,
-  onOpenDirectives,
-  onOpenAssets,
-  onOpenProposals,
-  onOpenVerification,
+  onOpenWorkspaces,
 }: ContextSpacesPageProps) {
   const selectedWorkspaceId = useWorkspaceSelectionStore((s) => s.selectedWorkspaceId);
   const selectedSpaceId = useWorkspaceSelectionStore((s) => s.selectedSpaceId);
-  const setSelectedWorkspaceId = useWorkspaceSelectionStore((s) => s.setSelectedWorkspaceId);
   const setSelectedSpaceId = useWorkspaceSelectionStore((s) => s.setSelectedSpaceId);
   const [includeArchived, setIncludeArchived] = useState(false);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [searchQuery, setSearchQuery] = useState("");
 
   const [formState, setFormState] = useState<{
@@ -56,20 +66,16 @@ export function ContextSpacesPage({
     target: ContextSpace | null;
   }>({ open: false, mode: "create", target: null });
   const [archiveTarget, setArchiveTarget] = useState<ContextSpace | null>(null);
-  const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
-  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
 
   const workspacesQuery = useWorkspacesQuery();
-
   const workspaces = workspacesQuery.data ?? [];
   const activeWorkspaceId = selectedWorkspaceId || workspaces[0]?.id || "";
+  const activeWorkspace = workspaces.find((ws) => ws.id === activeWorkspaceId) ?? null;
 
   const spacesQuery = useContextSpacesListQuery(activeWorkspaceId, includeArchived);
   const { createMutation, updateMutation, archiveMutation, restoreMutation } =
     useContextSpaceMutations(activeWorkspaceId);
-
-  const createWorkspaceMutation = useCreateWorkspaceMutation();
 
   const spaces = spacesQuery.data ?? [];
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -82,13 +88,16 @@ export function ContextSpacesPage({
       )
     : spaces;
 
-  const selectedSpace = spaces.find((s) => s.id === selectedSpaceId) ?? null;
-
   const anyBusy =
     createMutation.isPending ||
     updateMutation.isPending ||
     archiveMutation.isPending ||
     restoreMutation.isPending;
+
+  const handleSelectSpace = (space: ContextSpace) => {
+    setSelectedSpaceId(space.id);
+    onSelectSpace?.(space);
+  };
 
   const handleFormSubmit = (values: CreateContextSpaceInput) => {
     setMutationError(null);
@@ -116,200 +125,231 @@ export function ContextSpacesPage({
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--md-sys-color-on-surface)]">
+    <div className="mx-auto max-w-6xl space-y-6">
+      {/* Expressive Editorial Header */}
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-4 pb-1">
+        <div className="min-w-0 space-y-1.5">
+          {activeWorkspace ? (
+            <ExpressiveBadge tone="primary">{activeWorkspace.name}</ExpressiveBadge>
+          ) : null}
+          <h1 className="m3-type-display-medium text-[var(--md-sys-color-on-surface)]">
             Context Spaces
           </h1>
-          <p className="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-            Isolated knowledge domains inside your workspace. Each space owns one Context Graph.
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {workspaces.length > 0 ? (
-            <select
-              aria-label="Select workspace"
-              value={activeWorkspaceId}
-              onChange={(e) => setSelectedWorkspaceId(e.target.value)}
-              className="h-9 rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3 text-xs text-[var(--md-sys-color-on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
-            >
-              {workspaces.map((ws) => (
-                <option key={ws.id} value={ws.id}>
-                  {ws.name}
-                </option>
-              ))}
-            </select>
-          ) : null}
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setWorkspaceError(null);
-              setWorkspaceDialogOpen(true);
-            }}
-          >
-            <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-            New Workspace
-          </Button>
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={!activeWorkspaceId || spacesQuery.isFetching}
-            onClick={() => void spacesQuery.refetch()}
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Refresh
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            disabled={!activeWorkspaceId}
-            onClick={() => {
-              setMutationError(null);
-              setFormState({ open: true, mode: "create", target: null });
-            }}
-          >
-            <FolderPlus className="h-4 w-4" aria-hidden="true" />
-            New Space
-          </Button>
-        </div>
+        <ExpressiveButton
+          type="button"
+          size="lg"
+          shape="pill"
+          variant="filled"
+          disabled={!activeWorkspaceId}
+          leadingIcon={<FolderPlus className="h-4.5 w-4.5" />}
+          onClick={() => {
+            setMutationError(null);
+            setFormState({ open: true, mode: "create", target: null });
+          }}
+        >
+          New Space
+        </ExpressiveButton>
       </div>
 
-      {/* Filters Toolbar */}
+      {/* M3 Expressive Connected Filter Group + Search Pill + View Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-full max-w-sm">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label="Search context spaces"
-            placeholder="Search by name, slug, or description…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
-          />
+        <div
+          role="tablist"
+          aria-label="Filter Context Spaces"
+          className="inline-flex items-center gap-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!includeArchived}
+            onClick={() => setIncludeArchived(false)}
+            className={`h-10 cursor-pointer px-4 text-xs font-bold transition-[background-color,color,border-radius,transform] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-ease-shape)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] ${
+              !includeArchived
+                ? "rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+                : "rounded-[12px] bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] hover:text-[var(--md-sys-color-on-surface)]"
+            }`}
+          >
+            Active
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={includeArchived}
+            onClick={() => setIncludeArchived(true)}
+            className={`h-10 cursor-pointer px-4 text-xs font-bold transition-[background-color,color,border-radius,transform] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-ease-shape)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] ${
+              includeArchived
+                ? "rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+                : "rounded-[12px] bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] hover:text-[var(--md-sys-color-on-surface)]"
+            }`}
+          >
+            All (incl. archived)
+          </button>
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
-          <Switch
-            checked={includeArchived}
-            onCheckedChange={setIncludeArchived}
-            aria-label="Show archived context spaces"
-          />
-          Show archived
-        </label>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:flex-none">
+          <div className="relative min-w-0 flex-1 sm:w-48 sm:flex-none xl:w-64">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]"
+              aria-hidden="true"
+            />
+            <input
+              id="context-spaces-search"
+              name="context_spaces_search"
+              type="search"
+              autoComplete="off"
+              aria-label="Search context spaces"
+              placeholder="Search spaces…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="flex h-10 w-full rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-surface-container-low)] pr-4 pl-10 text-xs font-medium text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] ring-1 ring-[var(--md-sys-color-outline-variant)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
+            />
+          </div>
+
+          <div
+            role="group"
+            aria-label="View layout"
+            className="inline-flex items-center gap-1"
+          >
+            <button
+              type="button"
+              aria-label="Grid view"
+              aria-pressed={viewMode === "grid"}
+              onClick={() => setViewMode("grid")}
+              className={`flex h-10 w-10 cursor-pointer items-center justify-center transition-[background-color,color,border-radius,transform] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-ease-shape)] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] ${
+                viewMode === "grid"
+                  ? "rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                  : "rounded-[12px] bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] hover:text-[var(--md-sys-color-on-surface)]"
+              }`}
+            >
+              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="List view"
+              aria-pressed={viewMode === "list"}
+              onClick={() => setViewMode("list")}
+              className={`flex h-10 w-10 cursor-pointer items-center justify-center transition-[background-color,color,border-radius,transform] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-ease-shape)] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)] ${
+                viewMode === "list"
+                  ? "rounded-[var(--md-sys-shape-corner-full)] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                  : "rounded-[12px] bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] hover:text-[var(--md-sys-color-on-surface)]"
+              }`}
+            >
+              <List className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Workspace / Query States */}
       {workspacesQuery.isLoading ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-            Loading workspaces…
-          </CardContent>
-        </Card>
+        <ExpressiveCard surface="low" radius="expressive" className="py-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          Loading workspaces…
+        </ExpressiveCard>
       ) : workspacesQuery.isError ? (
-        <Card role="alert" className="border-[var(--md-sys-color-error)]">
-          <CardContent className="flex items-center gap-3 py-6 text-sm text-[var(--md-sys-color-error)]">
-            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{formatApiError(workspacesQuery.error)}</span>
-          </CardContent>
-        </Card>
+        <div
+          role="alert"
+          className="m3-shape-card flex items-center gap-3 bg-[var(--md-sys-color-error-container)] px-5 py-4 text-sm text-[var(--md-sys-color-on-error-container)]"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{formatApiError(workspacesQuery.error)}</span>
+        </div>
       ) : workspaces.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
-            <Layers className="h-8 w-8 text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true" />
-            <p className="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
-              No workspaces found
-            </p>
-            <p className="max-w-md text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              Context Spaces belong to a workspace. Create a workspace first to organize
-              isolated Context Graphs.
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              className="mt-2"
-              onClick={() => {
-                setWorkspaceError(null);
-                setWorkspaceDialogOpen(true);
-              }}
-            >
-              <Building2 className="h-4 w-4" aria-hidden="true" />
-              Create Workspace
-            </Button>
-          </CardContent>
-        </Card>
-      ) : spacesQuery.isLoading ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-            Loading Context Spaces…
-          </CardContent>
-        </Card>
-      ) : spacesQuery.isError ? (
-        <Card role="alert" className="border-[var(--md-sys-color-error)]">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-6 text-sm text-[var(--md-sys-color-error)]">
-            <span className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {formatApiError(spacesQuery.error)}
-            </span>
-            <Button variant="secondary" size="sm" onClick={() => void spacesQuery.refetch()}>
-              Retry
-            </Button>
-          </CardContent>
-        </Card>
-      ) : filteredSpaces.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <Layers className="h-8 w-8 text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true" />
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
-                {searchQuery.trim()
-                  ? "No Context Spaces match your search"
-                  : "No Context Spaces yet"}
-              </p>
-              <p className="max-w-md text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                {searchQuery.trim()
-                  ? "Try clearing your search filter or enabling archived spaces."
-                  : "Create your first Context Space to initialize an isolated Context Graph for directives, nodes, and agent proposals."}
-              </p>
-            </div>
-            {!searchQuery.trim() ? (
-              <Button
+        <ExpressiveEmptyState
+          variant="spaces"
+          icon={<Building2 className="h-7 w-7" />}
+          title="No workspaces found"
+          description="Context Spaces belong to a workspace. Create a workspace first to organize isolated Context Graphs."
+          action={
+            onOpenWorkspaces ? (
+              <ExpressiveButton
                 type="button"
-                size="sm"
+                size="lg"
+                shape="pill"
+                leadingIcon={<Building2 className="h-4 w-4" />}
+                onClick={onOpenWorkspaces}
+              >
+                Manage Workspaces
+              </ExpressiveButton>
+            ) : undefined
+          }
+        />
+      ) : spacesQuery.isLoading ? (
+        <ExpressiveCard surface="low" radius="expressive" className="py-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          Loading Context Spaces…
+        </ExpressiveCard>
+      ) : spacesQuery.isError ? (
+        <div
+          role="alert"
+          className="m3-shape-card flex flex-wrap items-center justify-between gap-3 bg-[var(--md-sys-color-error-container)] px-5 py-4 text-sm text-[var(--md-sys-color-on-error-container)]"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {formatApiError(spacesQuery.error)}
+          </span>
+          <ExpressiveButton
+            variant="tonal"
+            size="sm"
+            onClick={() => void spacesQuery.refetch()}
+          >
+            Retry
+          </ExpressiveButton>
+        </div>
+      ) : filteredSpaces.length === 0 ? (
+        <ExpressiveEmptyState
+          variant="spaces"
+          icon={<Layers className="h-7 w-7" />}
+          title={
+            searchQuery.trim()
+              ? "No Context Spaces match your search"
+              : "No Context Spaces yet"
+          }
+          description={
+            searchQuery.trim()
+              ? "Try clearing your search filter or enabling archived spaces."
+              : "Create your first Context Space to organize directives, nodes, and agent context."
+          }
+          action={
+            searchQuery.trim() ? (
+              <ExpressiveButton
+                type="button"
+                variant="tonal"
+                size="md"
+                shape="pill"
+                onClick={() => setSearchQuery("")}
+              >
+                Clear search
+              </ExpressiveButton>
+            ) : (
+              <ExpressiveButton
+                type="button"
+                size="lg"
+                shape="pill"
+                leadingIcon={<FolderPlus className="h-4 w-4" />}
                 onClick={() => {
                   setMutationError(null);
                   setFormState({ open: true, mode: "create", target: null });
                 }}
               >
-                <FolderPlus className="h-4 w-4" aria-hidden="true" />
                 Create First Space
-              </Button>
-            ) : null}
-          </CardContent>
-        </Card>
-      ) : (
+              </ExpressiveButton>
+            )
+          }
+        />
+      ) : viewMode === "grid" ? (
         <div
           className="grid gap-4"
-          style={{ gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}
+          style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}
         >
           {filteredSpaces.map((space) => (
             <ContextSpaceCard
               key={space.id}
               space={space}
-              selected={space.id === selectedSpace?.id}
+              selected={space.id === selectedSpaceId}
               busy={anyBusy}
-              onSelect={(next) => setSelectedSpaceId(next.id)}
+              onSelect={handleSelectSpace}
+              onOpenCanvas={(target) => onOpenCanvas(target)}
               onEdit={(target) => {
                 setMutationError(null);
                 setFormState({ open: true, mode: "edit", target });
@@ -328,59 +368,119 @@ export function ContextSpacesPage({
             />
           ))}
         </div>
+      ) : (
+        /* Borderless table-row layout with clean spacing & subtle hover tint */
+        <div className="min-w-0 space-y-1.5">
+          <div className="hidden grid-cols-[minmax(0,1fr)_96px_176px] items-center gap-4 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)] sm:grid">
+            <span>Space</span>
+            <span>Status</span>
+            <span className="text-right">Actions</span>
+          </div>
+
+          {filteredSpaces.map((space) => {
+            const archived = space.status === "archived";
+            const isSelected = space.id === selectedSpaceId;
+            return (
+              <div
+                key={space.id}
+                className={`group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-[24px] px-4 py-4 transition-[background-color,transform] duration-[var(--md-sys-motion-duration-short)] ease-[var(--md-sys-spring-effects)] sm:grid-cols-[minmax(0,1fr)_96px_176px] ${
+                  isSelected
+                    ? "bg-[var(--md-sys-color-surface-container-high)]"
+                    : "bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)]"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSelectSpace(space)}
+                  className="flex min-w-0 cursor-pointer items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--md-sys-shape-corner-medium)] text-xs font-bold ${
+                      archived
+                        ? "bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)]"
+                        : "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
+                    }`}
+                  >
+                    {getSpaceMonogram(space.name)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)]">
+                      {space.name}
+                    </span>
+                    <span className="block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      {space.description || "Structured context space."}
+                    </span>
+                  </span>
+                </button>
+
+                <div className="hidden sm:block">
+                  <ExpressiveBadge tone={archived ? "neutral" : "success"}>
+                    {archived ? "Archived" : "Active"}
+                  </ExpressiveBadge>
+                </div>
+
+                <div className="flex shrink-0 items-center justify-end gap-1.5">
+                  <ExpressiveButton
+                    type="button"
+                    variant="tonal"
+                    size="sm"
+                    shape="pill"
+                    leadingIcon={<Network className="h-3.5 w-3.5" />}
+                    onClick={() => onOpenCanvas(space)}
+                  >
+                    Canvas
+                  </ExpressiveButton>
+                  {!archived ? (
+                    <>
+                      <ExpressiveIconButton
+                        variant="standard"
+                        size="sm"
+                        disabled={anyBusy}
+                        label={`Edit ${space.name}`}
+                        onClick={() => {
+                          setMutationError(null);
+                          setFormState({ open: true, mode: "edit", target: space });
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </ExpressiveIconButton>
+                      <ExpressiveIconButton
+                        variant="standard"
+                        size="sm"
+                        disabled={anyBusy}
+                        label={`Archive ${space.name}`}
+                        onClick={() => {
+                          setMutationError(null);
+                          setArchiveTarget(space);
+                        }}
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                      </ExpressiveIconButton>
+                    </>
+                  ) : (
+                    <ExpressiveIconButton
+                      variant="standard"
+                      size="sm"
+                      disabled={anyBusy}
+                      label={`Restore ${space.name}`}
+                      onClick={() => {
+                        setMutationError(null);
+                        restoreMutation.mutate(space.id, {
+                          onSuccess: () => setMutationError(null),
+                          onError: (err) => setMutationError(formatApiError(err)),
+                        });
+                      }}
+                    >
+                      <ArchiveRestore className="h-3.5 w-3.5" />
+                    </ExpressiveIconButton>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
-
-      {selectedSpace ? (
-        <ContextSpaceDetailPanel
-          space={selectedSpace}
-          busy={anyBusy}
-          onClose={() => setSelectedSpaceId("")}
-          onOpenGraph={(target) => onOpenCanvas(target)}
-          onOpenDirectives={(target) => onOpenDirectives(target)}
-          onOpenAssets={(target) => onOpenAssets(target)}
-          onOpenProposals={(target) => onOpenProposals(target)}
-          onOpenVerification={(target) => onOpenVerification(target)}
-          onEdit={(target) => {
-            setMutationError(null);
-            setFormState({ open: true, mode: "edit", target });
-          }}
-          onArchive={(target) => {
-            setMutationError(null);
-            setArchiveTarget(target);
-          }}
-          onRestore={(target) => {
-            setMutationError(null);
-            restoreMutation.mutate(target.id, {
-              onSuccess: () => setMutationError(null),
-              onError: (err) => setMutationError(formatApiError(err)),
-            });
-          }}
-        />
-      ) : null}
-
-      {/* Create Workspace Dialog */}
-      <WorkspaceFormDialog
-        open={workspaceDialogOpen}
-        pending={createWorkspaceMutation.isPending}
-        errorMessage={workspaceError}
-        onOpenChange={(open) => {
-          if (!open) {
-            setWorkspaceError(null);
-            setWorkspaceDialogOpen(false);
-          }
-        }}
-        onSubmit={(values) => {
-          setWorkspaceError(null);
-          createWorkspaceMutation.mutate(values, {
-            onSuccess: (created) => {
-              setWorkspaceError(null);
-              setWorkspaceDialogOpen(false);
-              setSelectedWorkspaceId(created.id);
-            },
-            onError: (err) => setWorkspaceError(formatApiError(err)),
-          });
-        }}
-      />
 
       {/* Create / Edit Dialog */}
       <ContextSpaceFormDialog
@@ -399,7 +499,7 @@ export function ContextSpacesPage({
       />
 
       {/* Archive Confirmation Dialog */}
-      <Dialog
+      <ExpressiveDialog
         open={Boolean(archiveTarget)}
         onOpenChange={(open) => {
           if (!open) {
@@ -407,37 +507,39 @@ export function ContextSpacesPage({
             setArchiveTarget(null);
           }
         }}
+        size="md"
+        title="Archive Context Space?"
+        description={
+          archiveTarget
+            ? `"${archiveTarget.name}" and its Context Graph will be hidden from active lists. You can restore it anytime by selecting "All (incl. archived)".`
+            : undefined
+        }
       >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Archive Context Space?</DialogTitle>
-            <DialogDescription>
-              {archiveTarget
-                ? `"${archiveTarget.name}" and its Context Graph will be hidden from active lists. You can restore it anytime by enabling "Show archived".`
-                : ""}
-            </DialogDescription>
-          </DialogHeader>
+        <div className="space-y-4">
           {mutationError ? (
             <div
               role="alert"
-              className="rounded-[var(--md-sys-shape-corner-small)] border border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)] px-3 py-2 text-xs text-[var(--md-sys-color-on-error-container)]"
+              className="m3-shape-card bg-[var(--md-sys-color-error-container)] px-3.5 py-2.5 text-xs text-[var(--md-sys-color-on-error-container)]"
             >
               {mutationError}
             </div>
           ) : null}
-          <DialogFooter>
-            <Button
+          <div className="flex items-center justify-end gap-2">
+            <ExpressiveButton
               type="button"
-              variant="ghost"
+              variant="text"
+              size="md"
               disabled={archiveMutation.isPending}
               onClick={() => setArchiveTarget(null)}
             >
               Cancel
-            </Button>
-            <Button
+            </ExpressiveButton>
+            <ExpressiveButton
               type="button"
-              variant="destructive"
-              disabled={archiveMutation.isPending}
+              variant="danger"
+              size="md"
+              shape="pill"
+              loading={archiveMutation.isPending}
               onClick={() => {
                 if (archiveTarget) {
                   archiveMutation.mutate(archiveTarget.id, {
@@ -453,11 +555,11 @@ export function ContextSpacesPage({
                 }
               }}
             >
-              {archiveMutation.isPending ? "Archiving…" : "Archive Space"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              Archive Space
+            </ExpressiveButton>
+          </div>
+        </div>
+      </ExpressiveDialog>
     </div>
   );
 }

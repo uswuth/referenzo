@@ -46,6 +46,25 @@ export function outcomeBadgeVariant(
   }
 }
 
+export function outcomeBadgeTone(
+  outcome: RequestOutcome,
+): "success" | "warning" | "error" | "info" | "neutral" {
+  switch (outcome) {
+    case "succeeded":
+      return "success";
+    case "failed":
+    case "rejected":
+      return "error";
+    case "cancelled":
+      return "warning";
+    case "executing":
+    case "requested":
+      return "info";
+    default:
+      return "neutral";
+  }
+}
+
 export function formatRelativeTime(iso?: string | null): string {
   if (!iso) return "Never";
   const ts = new Date(iso).getTime();

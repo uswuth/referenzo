@@ -1,9 +1,7 @@
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { MCPAgentAvatar, MCPAgentStatus } from "@/components/mcp";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ExpressiveBadge, ExpressiveButton } from "@/components/expressive";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import type { RegisteredAgent } from "@/lib/observatoryApi";
 import { cn } from "@/lib/utils";
@@ -76,27 +74,34 @@ export function ObservatoryAgentsView({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]" />
-          <Input
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]"
+            aria-hidden="true"
+          />
+          <input
+            id="observatory-agents-search"
+            name="observatory_agents_search"
+            type="search"
+            autoComplete="off"
             aria-label="Filter agents"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search agents, vendors, or declared clients…"
-            className="pl-8"
+            className="m3-shape-field h-9 w-full bg-[var(--md-sys-color-surface-container-low)] pr-3 pl-9 text-xs text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] ring-1 ring-[var(--md-sys-color-outline-variant)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-focus-ring)]"
           />
         </div>
         <div className="flex items-center gap-1">
           {(["all", "connected", "disconnected", "revoked"] as const).map((filter) => (
-            <Button
+            <ExpressiveButton
               key={filter}
               type="button"
               size="sm"
-              variant={statusFilter === filter ? "default" : "ghost"}
+              variant={statusFilter === filter ? "filled" : "text"}
               onClick={() => setStatusFilter(filter)}
               className="capitalize"
             >
               {filter}
-            </Button>
+            </ExpressiveButton>
           ))}
         </div>
       </div>
@@ -156,9 +161,9 @@ export function ObservatoryAgentsView({
                       />
                     </td>
                     <td className="px-3 py-2.5 font-mono">
-                      <Badge variant={agent.active_connections > 0 ? "success" : "default"}>
+                      <ExpressiveBadge tone={agent.active_connections > 0 ? "success" : "neutral"}>
                         {agent.active_connections}
-                      </Badge>
+                      </ExpressiveBadge>
                     </td>
                     <td className="px-3 py-2.5 text-[var(--md-sys-color-on-surface-variant)]">
                       {agent.latest_client_name ? (
