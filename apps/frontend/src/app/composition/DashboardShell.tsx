@@ -110,7 +110,7 @@ export interface DashboardShellProps {
 
 /**
  * Custom Material 3 Expressive application shell (R3).
- * Uses zero legacy shadcn/Radix components.
+ * Uses native M3 Expressive components and tokens.
  * Adaptive rail: collapsed 80px on tablet (md), expanded 240px on desktop (lg+).
  */
 export function DashboardShell({

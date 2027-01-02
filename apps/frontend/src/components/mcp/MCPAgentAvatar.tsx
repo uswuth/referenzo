@@ -22,7 +22,7 @@ export interface MCPAgentAvatarProps extends Omit<ComponentProps<typeof Avatar>,
 }
 
 /**
- * Reusable MCP agent avatar built on the shadcn/Radix Avatar primitive.
+ * Reusable MCP agent avatar built on the M3 Expressive Avatar primitive (headless Radix behavior).
  * Resolves icons dynamically via client metadata -> local catalog manifest ->
  * animated MiniAgentAvatar fallback. Never injects untrusted SVG markup.
  */

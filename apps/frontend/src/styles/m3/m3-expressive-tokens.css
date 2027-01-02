@@ -230,12 +230,20 @@
   --md-sys-spring-spatial-fast: cubic-bezier(0.28, 1.48, 0.52, 1);
   --md-sys-spring-spatial-slow: cubic-bezier(0.32, 1.38, 0.54, 1);
   --md-sys-spring-effects: cubic-bezier(0.2, 0, 0, 1);
+  /* Official M3 Expressive transition easings */
+  --md-sys-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-sys-ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
   /* Non-overshooting spring deceleration for border-radius so corners never clamp to 0px */
   --md-sys-ease-shape: cubic-bezier(0.2, 0.9, 0.25, 1);
   --md-sys-ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
 
+  --md-sys-motion-duration-micro: 50ms;
+  --md-sys-motion-duration-short-2: 100ms;
   --md-sys-motion-duration-short: 180ms;
+  --md-sys-motion-duration-exit: 200ms;
   --md-sys-motion-duration-medium: 360ms;
+  --md-sys-motion-duration-enter: 400ms;
   --md-sys-motion-duration-long: 540ms;
   --md-sys-motion-duration-spatial: 480ms;
 
@@ -613,8 +621,12 @@
 
 /* ---------- Reduced Motion (System preference & explicit app setting) ---------- */
 [data-reduced-motion="true"] {
+  --md-sys-motion-duration-micro: 0ms;
+  --md-sys-motion-duration-short-2: 0ms;
   --md-sys-motion-duration-short: 0ms;
+  --md-sys-motion-duration-exit: 0ms;
   --md-sys-motion-duration-medium: 0ms;
+  --md-sys-motion-duration-enter: 0ms;
   --md-sys-motion-duration-long: 0ms;
   --md-sys-motion-duration-spatial: 0ms;
 }
@@ -630,8 +642,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-reduced-motion="false"]) {
+    --md-sys-motion-duration-micro: 0ms;
+    --md-sys-motion-duration-short-2: 0ms;
     --md-sys-motion-duration-short: 0ms;
+    --md-sys-motion-duration-exit: 0ms;
     --md-sys-motion-duration-medium: 0ms;
+    --md-sys-motion-duration-enter: 0ms;
     --md-sys-motion-duration-long: 0ms;
     --md-sys-motion-duration-spatial: 0ms;
   }

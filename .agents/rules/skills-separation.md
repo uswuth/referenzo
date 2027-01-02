@@ -19,7 +19,8 @@ Use only the skill group matching the active branch and task:
 
 ### Frontend (`feat/frontend`)
 
-- **Core stack:** `react`, `react-flow`, `react-hook-form`, `tanstack-query`, `tailwind`, `shadcn`, `typescript`, `zod`, `feature-arch`
+- **Core stack:** `react`, `react-flow`, `react-hook-form`, `tanstack-query`, `tailwind`, `typescript`, `zod`, `feature-arch`
+- **Design system & motion:** `referenzo-m3-expressive`, `material-3`, `emil-design-eng`, `choreograph`, `improve-animations`
 - **Composition & performance:** `vercel-composition-patterns`, `vercel-react-best-practices`
 - **Testing & QA:** `vitest`, `playwright`, `ui-review`
 - **Deprecated (Storybook removed from plan):** `storybook-setup`, `test-stories`, `write-stories` — do not use for new frontend work.
